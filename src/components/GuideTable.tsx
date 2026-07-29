@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import { GuideCandidate } from './SequenceMap';
-import { Filter, ArrowUpDown, ExternalLink, Dna, Info, AlertTriangle } from 'lucide-react';
+import { Filter, ArrowUpDown, Dna, AlertTriangle } from 'lucide-react';
 
 interface GuideTableProps {
   guides: GuideCandidate[];
@@ -53,14 +53,14 @@ export const GuideTable: React.FC<GuideTableProps> = ({
   });
 
   const getScoreBadge = (score: number, thresholdHigh = 70, thresholdMed = 50) => {
-    let color = '#f87171';
-    let bg = 'rgba(248, 113, 113, 0.15)';
+    let color = '#FF3366'; // Stark Crimson
+    let bg = 'rgba(255, 51, 102, 0.15)';
     if (score >= thresholdHigh) {
-      color = '#34d399';
-      bg = 'rgba(52, 211, 153, 0.15)';
+      color = '#39FF14'; // Bio-Green
+      bg = 'rgba(57, 255, 20, 0.15)';
     } else if (score >= thresholdMed) {
-      color = '#facc15';
-      bg = 'rgba(250, 204, 21, 0.15)';
+      color = '#FFC107'; // Vivid Amber
+      bg = 'rgba(255, 193, 7, 0.15)';
     }
 
     return (
@@ -73,7 +73,8 @@ export const GuideTable: React.FC<GuideTableProps> = ({
         background: bg,
         display: 'inline-block',
         minWidth: '36px',
-        textAlign: 'center'
+        textAlign: 'center',
+        boxShadow: `0 0 6px ${bg}`
       }}>
         {score}
       </span>
@@ -85,16 +86,16 @@ export const GuideTable: React.FC<GuideTableProps> = ({
       {/* Controls & Filter Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Filter size={18} /> Predicted Guide Sequences for Target PAMs
           </h3>
-          <p style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
             Ranked by Specificity (Hsu et al.) & Efficiency (Doench Azimuth / Moreno-Mateos / RS3).
           </p>
         </div>
 
         {/* Prefix Filter Checkboxes */}
-        <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: '#f1f5f9', background: 'rgba(15,23,42,0.8)', padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.2)' }}>
+        <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: 'var(--text-main)', background: 'var(--input-bg)', padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--panel-border)' }}>
           <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <input type="checkbox" checked={onlyG} onChange={(e) => setOnlyG(e.target.checked)} /> Only G-
           </label>
@@ -147,26 +148,26 @@ export const GuideTable: React.FC<GuideTableProps> = ({
                   onClick={() => onSelectGuide(g.id)}
                   style={{
                     borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
-                    background: isSelected ? 'rgba(56, 189, 248, 0.12)' : 'transparent',
+                    background: isSelected ? 'rgba(0, 229, 255, 0.12)' : 'transparent',
                     cursor: 'pointer',
                     transition: 'background 0.15s ease'
                   }}
                 >
-                  <td style={{ padding: '12px', fontWeight: 600, color: '#f1f5f9' }}>
+                  <td style={{ padding: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
                     {g.position} / {g.strand}
                   </td>
 
                   <td style={{ padding: '12px', fontFamily: 'monospace' }}>
-                    <div style={{ fontWeight: 700, fontSize: '14px', color: '#f1f5f9' }}>
-                      {g.sequence} <span style={{ color: '#a855f7' }}>{g.pam}</span>
+                    <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--text-main)' }}>
+                      {g.sequence} <span style={{ color: '#00E5FF' }}>{g.pam}</span>
                     </div>
                     {g.pol3Warning && (
-                      <div style={{ color: '#facc15', fontSize: '11px', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <AlertTriangle size={12} /> Pol III TT-motif warning
+                      <div style={{ color: '#FFC107', fontSize: '11px', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
+                        <AlertTriangle size={12} color="#FFC107" /> Pol III TT-motif warning
                       </div>
                     )}
                     {g.enzymes.length > 0 && (
-                      <div style={{ color: '#64748b', fontSize: '11px', marginTop: '2px' }}>
+                      <div style={{ color: 'var(--text-muted)', fontSize: '11px', marginTop: '2px' }}>
                         Enzymes: {g.enzymes.join(', ')}
                       </div>
                     )}
@@ -179,9 +180,9 @@ export const GuideTable: React.FC<GuideTableProps> = ({
                   <td style={{ padding: '12px' }}>{getScoreBadge(g.oofScore, 60, 40)}</td>
                   <td style={{ padding: '12px' }}>{getScoreBadge(g.lindelScore, 70, 50)}</td>
 
-                  <td style={{ padding: '12px', fontSize: '12px', color: '#94a3b8' }}>
+                  <td style={{ padding: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>
                     <div>{g.offTargetCount.join(' - ')}</div>
-                    <div style={{ color: '#64748b', fontSize: '11px' }}>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>
                       Seed: {g.offTargetsSeed.join(' - ')}
                     </div>
                   </td>

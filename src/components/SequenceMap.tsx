@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Target, Zap, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { Target, AlertTriangle } from 'lucide-react';
 
 export interface GuideCandidate {
   id: string;
@@ -40,31 +40,31 @@ export const SequenceMap: React.FC<SequenceMapProps> = ({
   const [hoveredPos, setHoveredPos] = useState<number | null>(null);
 
   const getScoreColor = (mitScore: number) => {
-    if (mitScore >= 70) return '#34d399'; // Green (High specificity)
-    if (mitScore >= 50) return '#facc15'; // Yellow (Medium specificity)
-    return '#f87171'; // Red (Low specificity / High off-target risk)
+    if (mitScore >= 70) return '#39FF14'; // Bio-Green (High specificity)
+    if (mitScore >= 50) return '#FFC107'; // Vivid Amber (Medium specificity)
+    return '#FF3366'; // Stark Crimson (Low specificity / High off-target risk)
   };
 
   return (
     <div className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Target size={18} /> Interactive PAM & Sequence Track
           </h3>
-          <p style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
             Click on any PAM site or guide highlight to inspect guide properties and off-target profiles.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '12px', fontSize: '12px' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#34d399' }}>
-            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#34d399', display: 'inline-block' }}></span> High Spec (&ge;70)
+        <div style={{ display: 'flex', gap: '14px', fontSize: '12px', fontWeight: 600 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#39FF14' }}>
+            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#39FF14', display: 'inline-block', boxShadow: '0 0 8px #39FF14' }}></span> Bio-Green (&ge;70)
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#facc15' }}>
-            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#facc15', display: 'inline-block' }}></span> Med Spec (50-69)
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#FFC107' }}>
+            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#FFC107', display: 'inline-block', boxShadow: '0 0 8px #FFC107' }}></span> Vivid Amber (50-69)
           </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#f87171' }}>
-            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#f87171', display: 'inline-block' }}></span> Low Spec (&lt;50)
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#FF3366' }}>
+            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#FF3366', display: 'inline-block', boxShadow: '0 0 8px #FF3366' }}></span> Stark Crimson (&lt;50)
           </span>
         </div>
       </div>
@@ -72,7 +72,7 @@ export const SequenceMap: React.FC<SequenceMapProps> = ({
       {/* Sequence Track Box */}
       <div style={{
         background: 'var(--input-bg)',
-        borderRadius: '8px',
+        borderRadius: '10px',
         padding: '16px',
         border: '1px solid var(--panel-border)',
         overflowX: 'auto',
@@ -101,7 +101,7 @@ export const SequenceMap: React.FC<SequenceMapProps> = ({
               const end = start + activeGuide.sequence.length;
               if (index >= start && index < end) {
                 isHighlighted = true;
-                highlightBg = activeGuide.strand === '+' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(168, 85, 247, 0.25)';
+                highlightBg = activeGuide.strand === '+' ? 'rgba(0, 229, 255, 0.25)' : 'rgba(176, 102, 255, 0.25)';
               }
             }
 
@@ -113,11 +113,12 @@ export const SequenceMap: React.FC<SequenceMapProps> = ({
                 style={{
                   width: '12px',
                   textAlign: 'center',
-                  color: isHighlighted ? '#34d399' : '#f1f5f9',
+                  color: isHighlighted ? '#39FF14' : 'var(--text-main)',
                   background: isHighlighted ? highlightBg : (hoveredPos === index ? 'rgba(255,255,255,0.1)' : 'transparent'),
                   borderRadius: '2px',
                   fontWeight: isHighlighted ? '700' : '400',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  textShadow: isHighlighted ? '0 0 6px rgba(57,255,20,0.6)' : 'none'
                 }}
               >
                 {char}
@@ -127,7 +128,7 @@ export const SequenceMap: React.FC<SequenceMapProps> = ({
         </div>
 
         {/* PAM & Guide Ribbons */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
           {guides.map((g) => {
             const isSelected = g.id === selectedGuideId;
             const scoreColor = getScoreColor(g.mitScore);
@@ -139,33 +140,33 @@ export const SequenceMap: React.FC<SequenceMapProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '12px',
-                  padding: '6px 12px',
+                  padding: '8px 12px',
                   borderRadius: '6px',
-                  background: isSelected ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.03)',
+                  background: isSelected ? 'rgba(0, 229, 255, 0.12)' : 'rgba(255,255,255,0.02)',
                   borderLeft: `4px solid ${scoreColor}`,
-                  border: isSelected ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid transparent',
+                  border: isSelected ? '1px solid rgba(0, 229, 255, 0.5)' : '1px solid transparent',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease'
                 }}
               >
-                <span style={{ fontSize: '11px', color: '#94a3b8', width: '50px' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)', width: '55px' }}>
                   Pos {g.position} ({g.strand})
                 </span>
 
                 <span style={{ color: scoreColor, fontWeight: 700, fontFamily: 'monospace' }}>
-                  {g.sequence} <span style={{ color: '#a855f7', textDecoration: 'underline' }}>{g.pam}</span>
+                  {g.sequence} <span style={{ color: '#00E5FF', textDecoration: 'underline' }}>{g.pam}</span>
                 </span>
 
                 {g.pol3Warning && (
-                  <span title="Contains TT-motif / Pol III termination warning" style={{ display: 'flex', alignItems: 'center', color: '#facc15', fontSize: '11px' }}>
+                  <span title="Contains TT-motif / Pol III termination warning" style={{ display: 'flex', alignItems: 'center', color: '#FFC107', fontSize: '11px', fontWeight: 600 }}>
                     <AlertTriangle size={13} style={{ marginRight: '4px' }} /> Pol III Warning
                   </span>
                 )}
 
                 <div style={{ marginLeft: 'auto', display: 'flex', gap: '16px', fontSize: '11px' }}>
-                  <span style={{ color: '#94a3b8' }}>MIT Spec: <strong style={{ color: scoreColor }}>{g.mitScore}</strong></span>
-                  <span style={{ color: '#94a3b8' }}>CFD Spec: <strong style={{ color: scoreColor }}>{g.cfdScore}</strong></span>
-                  <span style={{ color: '#94a3b8' }}>Doench '16: <strong style={{ color: '#38bdf8' }}>{g.doenchScore}</strong></span>
+                  <span style={{ color: 'var(--text-muted)' }}>MIT Spec: <strong style={{ color: scoreColor }}>{g.mitScore}</strong></span>
+                  <span style={{ color: 'var(--text-muted)' }}>CFD Spec: <strong style={{ color: scoreColor }}>{g.cfdScore}</strong></span>
+                  <span style={{ color: 'var(--text-muted)' }}>Doench &apos;16: <strong style={{ color: '#00E5FF' }}>{g.doenchScore}</strong></span>
                 </div>
               </div>
             );

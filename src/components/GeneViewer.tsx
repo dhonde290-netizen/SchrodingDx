@@ -20,20 +20,23 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
     const height = containerRef.current.clientHeight;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b0f19);
+    // 3D Canvas Background: Radial depth with Deep Slate (#0F172A) & Charcoal (#1E293B)
+    scene.background = new THREE.Color(0x0F172A);
 
     const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
     camera.position.set(0, 0, 18);
 
-    // Create lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    // Dynamic Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
     scene.add(ambientLight);
 
-    const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.5);
+    // Neon Cyan Key Light
+    const dirLight1 = new THREE.DirectionalLight(0x00E5FF, 1.8);
     dirLight1.position.set(10, 15, 10);
     scene.add(dirLight1);
 
-    const dirLight2 = new THREE.DirectionalLight(0xa855f7, 1.2);
+    // Bio-Green Fill Light
+    const dirLight2 = new THREE.DirectionalLight(0x39FF14, 1.5);
     dirLight2.position.set(-10, -15, -10);
     scene.add(dirLight2);
 
@@ -41,17 +44,36 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
     const dnaGroup = new THREE.Group();
     scene.add(dnaGroup);
 
-    const numBasePairs = 20;
-    const radius = 3;
-    const heightStep = 0.8;
-    const twistAngle = 0.4;
+    const numBasePairs = 22;
+    const radius = 3.2;
+    const heightStep = 0.75;
+    const twistAngle = 0.38;
 
-    const backboneGeo = new THREE.SphereGeometry(0.35, 16, 16);
-    const matStrandA = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.8 });
-    const matStrandB = new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.3, metalness: 0.8 });
+    const backboneGeo = new THREE.SphereGeometry(0.38, 16, 16);
+    // Neon Cyan Strand A (#00E5FF)
+    const matStrandA = new THREE.MeshStandardMaterial({ 
+      color: 0x00E5FF, 
+      roughness: 0.2, 
+      metalness: 0.8,
+      emissive: 0x00E5FF,
+      emissiveIntensity: 0.3
+    });
+    
+    // Bio-Green Strand B (#39FF14)
+    const matStrandB = new THREE.MeshStandardMaterial({ 
+      color: 0x39FF14, 
+      roughness: 0.2, 
+      metalness: 0.8,
+      emissive: 0x39FF14,
+      emissiveIntensity: 0.3
+    });
 
-    const rungGeo = new THREE.CylinderGeometry(0.12, 0.12, 1, 12);
-    const matRung = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.2, metalness: 0.5 });
+    const rungGeo = new THREE.CylinderGeometry(0.14, 0.14, 1, 12);
+    const matRung = new THREE.MeshStandardMaterial({ 
+      color: 0xb066ff, 
+      roughness: 0.3, 
+      metalness: 0.6 
+    });
 
     for (let i = 0; i < numBasePairs; i++) {
       const y = (i - numBasePairs / 2) * heightStep;
@@ -63,12 +85,12 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
       const x2 = Math.cos(angle + Math.PI) * radius;
       const z2 = Math.sin(angle + Math.PI) * radius;
 
-      // Strand A
+      // Strand A (Neon Cyan)
       const sphereA = new THREE.Mesh(backboneGeo, matStrandA);
       sphereA.position.set(x1, y, z1);
       dnaGroup.add(sphereA);
 
-      // Strand B
+      // Strand B (Bio-Green)
       const sphereB = new THREE.Mesh(backboneGeo, matStrandB);
       sphereB.position.set(x2, y, z2);
       dnaGroup.add(sphereB);
@@ -88,7 +110,7 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
     const initRenderer = async () => {
       let webgpuSuccess = false;
       
-      // Try initializing WebGPURenderer if available
+      // Try WebGPURenderer
       try {
         if ('gpu' in navigator) {
           const WebGPURendererModule = await import('three/addons/renderers/webgpu/WebGPURenderer.js' as any);
@@ -104,17 +126,17 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
             }
             activeRenderer = gpuRenderer;
             webgpuSuccess = true;
-            setRendererType("WebGPU (Snapdragon X Elite / Hardware Accelerated)");
-            setGpuCapabilities("WebGPU Native Pipeline Active (i8mm/bf16 direct access)");
+            setRendererType("WebGPU (Snapdragon X Elite Hardware Accelerated)");
+            setGpuCapabilities("WebGPU Direct Pipeline (i8mm/bf16)");
           }
         }
       } catch (err) {
-        console.warn("WebGPU initialization notice, falling back to WebGL:", err);
+        console.warn("WebGPU notice, falling back to WebGL:", err);
       }
 
-      // Fallback to standard WebGLRenderer for cross-platform compatibility
+      // WebGL Fallback
       if (!webgpuSuccess) {
-        const webglRenderer = new THREE.WebGLRenderer({ antialias: true });
+        const webglRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         webglRenderer.setSize(width, height);
         webglRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         
@@ -122,13 +144,13 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
           containerRef.current.appendChild(webglRenderer.domElement);
         }
         activeRenderer = webglRenderer;
-        setRendererType("WebGL (Universal Cross-Platform Fallback)");
-        setGpuCapabilities("WebGL 2.0 Active");
+        setRendererType("WebGL 2.0 (Universal Cross-Platform Fallback)");
+        setGpuCapabilities("WebGL Active");
       }
 
       const animate = () => {
-        dnaGroup.rotation.y += 0.01;
-        dnaGroup.rotation.x = Math.sin(Date.now() * 0.001) * 0.15;
+        dnaGroup.rotation.y += 0.008;
+        dnaGroup.rotation.x = Math.sin(Date.now() * 0.0008) * 0.12;
         
         if (activeRenderer) {
           if (activeRenderer.renderAsync) {
@@ -167,10 +189,18 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
   }, []);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: '400px' }}>
+    <div style={{ 
+      position: 'relative', 
+      width: '100%', 
+      height: '100%', 
+      minHeight: '400px', 
+      background: 'var(--canvas-gradient)', 
+      borderRadius: '12px', 
+      overflow: 'hidden' 
+    }}>
       <div 
         ref={containerRef} 
-        style={{ width: '100%', height: '100%', borderRadius: '12px', overflow: 'hidden' }} 
+        style={{ width: '100%', height: '100%' }} 
       />
       <div className="glass-panel" style={{
         position: 'absolute',
@@ -180,16 +210,16 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
         fontSize: '13px',
         maxWidth: '340px'
       }}>
-        <div style={{ fontWeight: 600, color: '#38bdf8', marginBottom: '4px' }}>
-          3D Engine Status
+        <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '4px' }}>
+          3D Canvas Status
         </div>
-        <div style={{ color: '#f1f5f9', marginBottom: '2px' }}>
-          <strong>Renderer:</strong> {rendererType}
+        <div style={{ color: 'var(--text-main)', marginBottom: '2px' }}>
+          <strong>Engine:</strong> {rendererType}
         </div>
-        <div style={{ color: '#94a3b8', fontSize: '12px' }}>
+        <div style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
           <strong>Pipeline:</strong> {gpuCapabilities}
         </div>
-        <div style={{ marginTop: '8px', color: '#34d399', fontSize: '12px', fontFamily: 'monospace' }}>
+        <div style={{ marginTop: '8px', color: 'var(--bio-green)', fontSize: '12px', fontFamily: 'monospace', fontWeight: 600 }}>
           Sequence: {sequence}
         </div>
       </div>
