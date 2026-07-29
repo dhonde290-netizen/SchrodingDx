@@ -7,9 +7,11 @@ import { GuideTable } from '../components/GuideTable';
 import { GeneViewer } from '../components/GeneViewer';
 import { PrimerModal } from '../components/PrimerModal';
 import { HeroDemo } from '../components/ui/demo';
-import { Dna, Download, Layers, Cpu, Sun, Moon } from 'lucide-react';
+import { Dna, Download, Layers, Cpu, Sun, Moon, Target, Database, Search, Sparkles, RefreshCw, FileText, CheckCircle2 } from 'lucide-react';
 
-const SAMPLE_SEQUENCE = "CTTCCTTTGTCCCCAATCTGGGCGCGCGCCGGCGCCCCCTGGCGGCCTAAGGACTCGGCGCGCCGGAAGTGGCCAGGGCGGGGGCGACCTCGGCTCACAGCGCGCCCGGCTATTCTCGCAGCTCACCATGGATGATGATATCGCCGCGCTCGTCGTCGACAACGGCTCCGGCATGTGCAAGGCCGGCTTCGCGGGCGACGATGCCCCCCGGGCCGTCTTCCCCTCCATCGTGGGGCGCC";
+const SAMPLE_BRCA1 = "CTTCCTTTGTCCCCAATCTGGGCGCGCGCCGGCGCCCCCTGGCGGCCTAAGGACTCGGCGCGCCGGAAGTGGCCAGGGCGGGGGCGACCTCGGCTCACAGCGCGCCCGGCTATTCTCGCAGCTCACCATGGATGATGATATCGCCGCGCTCGTCGTCGACAACGGCTCCGGCATGTGCAAGGCCGGCTTCGCGGGCGACGATGCCCCCCGGGCCGTCTTCCCCTCCATCGTGGGGCGCC";
+const SAMPLE_EGFR = "ATGCGACCCTCCGGGACGGCCGGGGCAGCGCTCCTGGCGCTGCTGGCTGCGCTCTGCCCGGCGAGTCGGGCTCTGGAGGAAAAGAAAGTTTGCCAAGGCACGAGTAACAAGCTCACGCAGTTGGGCACTTTTGAAGATCATTTTCTCAGCCTCCAGAGGATGTTCAATAACTGTGAGGTGGTCCTTGGGAATTTGGAAATTACCTATGTGCAGAGGAATTATGATCTTTCC";
+const SAMPLE_TP53 = "ATGGAGGAGCCGCAGTCAGATCCTAGCGTCGAGCCCCCTCTGAGTCAGGAAACATTTTCAGACCTATGGAAACTACTTCCTGAAAACAACGTTCTGTCCCCCTTGCCGTCCCAAGCAATGGATGATTTGATGCTGTCCCCGGACGATATTGAACAATGGTTCACTGAAGACCCAGGTCCAGATGAAGCTCCCAGAATGCCAGAGGCTGCTCCCCGCGTGGCCCCTGCACCAGCAGCTCCTACACCGGCG";
 
 const MOCK_GUIDES: GuideCandidate[] = [
   {
@@ -88,13 +90,14 @@ const MOCK_GUIDES: GuideCandidate[] = [
 ];
 
 export default function Home() {
-  const [sequence, setSequence] = useState<string>(SAMPLE_SEQUENCE);
+  const [sequence, setSequence] = useState<string>(SAMPLE_BRCA1);
   const [genome, setGenome] = useState<string>("hg19");
   const [pamType, setPamType] = useState<string>("20bp-NGG");
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>("s45-");
   const [selectedPrimerGuide, setSelectedPrimerGuide] = useState<GuideCandidate | null>(null);
   const [activeTab, setActiveTab] = useState<'2d' | '3d'>('2d');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [searchGene, setSearchGene] = useState<string>('');
 
   useEffect(() => {
     const savedTheme = (localStorage.getItem('theme') as 'dark' | 'light') || 'dark';
@@ -107,6 +110,25 @@ export default function Home() {
     setTheme(newTheme);
     localStorage.setItem('theme', newTheme);
     document.documentElement.setAttribute('data-theme', newTheme);
+  };
+
+  // Calculate live sequence stats
+  const countA = (sequence.match(/A/g) || []).length;
+  const countT = (sequence.match(/T/g) || []).length;
+  const countC = (sequence.match(/C/g) || []).length;
+  const countG = (sequence.match(/G/g) || []).length;
+  const gcPercent = sequence.length > 0 ? (((countG + countC) / sequence.length) * 100).toFixed(1) : '0.0';
+
+  const handleGeneSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const query = searchGene.trim().toUpperCase();
+    if (query === 'EGFR') {
+      setSequence(SAMPLE_EGFR);
+    } else if (query === 'TP53') {
+      setSequence(SAMPLE_TP53);
+    } else {
+      setSequence(SAMPLE_BRCA1);
+    }
   };
 
   const selectedGuide = MOCK_GUIDES.find(g => g.id === selectedGuideId) || MOCK_GUIDES[0];
@@ -175,24 +197,71 @@ export default function Home() {
           <HeroDemo />
         </section>
 
-        {/* Target Input & Organism Configuration Panel */}
-        <section className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
-                Genome & Assembly:
+        {/* ENHANCED TARGET INPUT & ORGANISM CONFIGURATION CARD */}
+        <section className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Card Header & Fast Gene Lookup Bar */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', borderBottom: '1px solid var(--panel-border)', paddingBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ background: 'rgba(0, 229, 255, 0.15)', padding: '8px', borderRadius: '8px', display: 'flex' }}>
+                <Target size={20} color="#00E5FF" />
+              </div>
+              <div>
+                <h2 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--accent-cyan)' }}>
+                  Target Sequence & Organism Parameters
+                </h2>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  Configure genome assembly, PAM motifs, and load target genomic coordinates.
+                </p>
+              </div>
+            </div>
+
+            {/* Gene Search Input */}
+            <form onSubmit={handleGeneSearch} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div style={{ position: 'relative' }}>
+                <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  placeholder="Search Gene (e.g. BRCA1, EGFR, TP53)..."
+                  value={searchGene}
+                  onChange={(e) => setSearchGene(e.target.value)}
+                  style={{
+                    padding: '8px 12px 8px 32px',
+                    borderRadius: '8px',
+                    background: 'var(--input-bg)',
+                    border: '1px solid var(--panel-border)',
+                    color: 'var(--text-main)',
+                    fontSize: '12px',
+                    width: '240px',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+              <button type="submit" className="btn-primary" style={{ padding: '8px 14px', fontSize: '12px' }}>
+                Fetch Sequence
+              </button>
+            </form>
+          </div>
+
+          {/* Parameter Selectors Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+            {/* Genome & Assembly */}
+            <div style={{ background: 'rgba(255, 255, 255, 0.02)', padding: '14px', borderRadius: '10px', border: '1px solid var(--panel-border)' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '8px' }}>
+                <Dna size={15} /> Genome & Assembly
               </label>
               <select
                 value={genome}
                 onChange={(e) => setGenome(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '10px',
+                  padding: '9px 12px',
                   borderRadius: '8px',
                   background: 'var(--input-bg)',
                   border: '1px solid var(--panel-border)',
                   color: 'var(--text-main)',
-                  outline: 'none'
+                  fontSize: '13px',
+                  outline: 'none',
+                  cursor: 'pointer'
                 }}
               >
                 <option value="hg19">Homo sapiens (hg19 / GRCh37)</option>
@@ -202,21 +271,24 @@ export default function Home() {
               </select>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
-                Protospacer Adjacent Motif (PAM):
+            {/* Protospacer Adjacent Motif (PAM) */}
+            <div style={{ background: 'rgba(255, 255, 255, 0.02)', padding: '14px', borderRadius: '10px', border: '1px solid var(--panel-border)' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '8px' }}>
+                <Sparkles size={15} /> PAM & Nuclease Engine
               </label>
               <select
                 value={pamType}
                 onChange={(e) => setPamType(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '10px',
+                  padding: '9px 12px',
                   borderRadius: '8px',
                   background: 'var(--input-bg)',
                   border: '1px solid var(--panel-border)',
                   color: 'var(--text-main)',
-                  outline: 'none'
+                  fontSize: '13px',
+                  outline: 'none',
+                  cursor: 'pointer'
                 }}
               >
                 <option value="20bp-NGG">SpCas9 (20bp guide, 5&apos;-NGG)</option>
@@ -225,19 +297,22 @@ export default function Home() {
               </select>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
-                Variant Database:
+            {/* Variant Database */}
+            <div style={{ background: 'rgba(255, 255, 255, 0.02)', padding: '14px', borderRadius: '10px', border: '1px solid var(--panel-border)' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '8px' }}>
+                <Database size={15} /> Variant Database Overlay
               </label>
               <select
                 style={{
                   width: '100%',
-                  padding: '10px',
+                  padding: '9px 12px',
                   borderRadius: '8px',
                   background: 'var(--input-bg)',
                   border: '1px solid var(--panel-border)',
                   color: 'var(--text-main)',
-                  outline: 'none'
+                  fontSize: '13px',
+                  outline: 'none',
+                  cursor: 'pointer'
                 }}
               >
                 <option value="1000g">1000 Genomes (Phase 3)</option>
@@ -247,28 +322,81 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Input Target Sequence Text Area */}
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
-              Target DNA Sequence ({sequence.length} bp):
-            </label>
-            <textarea
-              value={sequence}
-              onChange={(e) => setSequence(e.target.value.toUpperCase().replace(/[^ATCG]/g, ''))}
-              rows={3}
-              style={{
-                width: '100%',
-                padding: '12px',
-                borderRadius: '8px',
-                background: 'var(--input-bg)',
-                border: '1px solid var(--panel-border)',
-                color: 'var(--accent-emerald)',
-                fontFamily: 'monospace',
-                fontSize: '13px',
-                lineHeight: '1.5',
-                outline: 'none'
-              }}
-            />
+          {/* Sequence Input & Live Analytics Header */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <FileText size={16} /> Target DNA Sequence Input
+              </label>
+
+              {/* Sample Presets Buttons */}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  onClick={() => setSequence(SAMPLE_BRCA1)}
+                  style={{ background: 'rgba(0, 229, 255, 0.1)', border: '1px solid rgba(0, 229, 255, 0.3)', color: '#00E5FF', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Load BRCA1 Exon
+                </button>
+                <button
+                  onClick={() => setSequence(SAMPLE_EGFR)}
+                  style={{ background: 'rgba(57, 255, 20, 0.1)', border: '1px solid rgba(57, 255, 20, 0.3)', color: '#39FF14', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Load EGFR Exon
+                </button>
+                <button
+                  onClick={() => setSequence(SAMPLE_TP53)}
+                  style={{ background: 'rgba(176, 102, 255, 0.1)', border: '1px solid rgba(176, 102, 255, 0.3)', color: '#b066ff', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Load TP53 Exon
+                </button>
+                <button
+                  onClick={() => setSequence('')}
+                  style={{ background: 'rgba(255, 51, 102, 0.1)', border: '1px solid rgba(255, 51, 102, 0.3)', color: '#FF3366', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            {/* Sequence Editor Box */}
+            <div style={{ position: 'relative' }}>
+              <textarea
+                value={sequence}
+                onChange={(e) => setSequence(e.target.value.toUpperCase().replace(/[^ATCG]/g, ''))}
+                rows={4}
+                placeholder="Paste DNA sequence here (A, T, C, G)..."
+                style={{
+                  width: '100%',
+                  padding: '14px',
+                  borderRadius: '10px',
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--panel-border)',
+                  color: 'var(--bio-green)',
+                  fontFamily: 'Source Code Pro, monospace',
+                  fontSize: '13px',
+                  letterSpacing: '1px',
+                  lineHeight: '1.6',
+                  outline: 'none',
+                  boxShadow: 'inset 0 2px 8px rgba(0, 0, 0, 0.4)'
+                }}
+              />
+            </div>
+
+            {/* Live Nucleotide Analytics Badges */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', background: 'rgba(0, 0, 0, 0.2)', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--panel-border)', fontSize: '12px' }}>
+              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', fontWeight: 600 }}>
+                <span>Length: <strong style={{ color: 'var(--accent-cyan)' }}>{sequence.length} bp</strong></span>
+                <span>GC Content: <strong style={{ color: 'var(--bio-green)' }}>{gcPercent}%</strong></span>
+              </div>
+
+              {/* Nucleotide Breakdown Badges */}
+              <div style={{ display: 'flex', gap: '12px', fontFamily: 'monospace', fontSize: '11px' }}>
+                <span style={{ color: '#00E5FF' }}>A: {countA}</span>
+                <span style={{ color: '#39FF14' }}>T: {countT}</span>
+                <span style={{ color: '#FFC107' }}>C: {countC}</span>
+                <span style={{ color: '#b066ff' }}>G: {countG}</span>
+              </div>
+            </div>
           </div>
         </section>
 
