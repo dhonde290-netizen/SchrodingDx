@@ -9,6 +9,7 @@ import { PrimerModal } from '../components/PrimerModal';
 import { HeroDemo } from '../components/ui/demo';
 import FooterDemo from '../components/ui/footer-demo';
 import { FloatingAiAssistant } from '../components/ui/glowing-ai-chat-assistant';
+import GradientCardDemo from '../components/ui/gradient-card-demo';
 import { Dna, Download, Layers, Cpu, Sun, Moon, Target, Database, Search, Sparkles, RefreshCw, FileText, CheckCircle2 } from 'lucide-react';
 
 const SAMPLE_BRCA1 = "CTTCCTTTGTCCCCAATCTGGGCGCGCGCCGGCGCCCCCTGGCGGCCTAAGGACTCGGCGCGCCGGAAGTGGCCAGGGCGGGGGCGACCTCGGCTCACAGCGCGCCCGGCTATTCTCGCAGCTCACCATGGATGATGATATCGCCGCGCTCGTCGTCGACAACGGCTCCGGCATGTGCAAGGCCGGCTTCGCGGGCGACGATGCCCCCCGGGCCGTCTTCCCCTCCATCGTGGGGCGCC";
@@ -215,6 +216,9 @@ export default function Home() {
         <section className="glass-panel overflow-hidden">
           <HeroDemo onLaunch3D={handleLaunch3D} onAnalyze={handleAnalyze} />
         </section>
+
+        {/* 6 Feature Gradient Cards Grid */}
+        <GradientCardDemo onLaunch3D={handleLaunch3D} onAnalyze={handleAnalyze} />
 
         {/* ENHANCED TARGET INPUT & ORGANISM CONFIGURATION CARD */}
         <section id="paramForm" className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
