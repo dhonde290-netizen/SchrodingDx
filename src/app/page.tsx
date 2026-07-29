@@ -112,196 +112,199 @@ export default function Home() {
   const selectedGuide = MOCK_GUIDES.find(g => g.id === selectedGuideId) || MOCK_GUIDES[0];
 
   return (
-    <main style={{ padding: '20px', minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: '20px', background: 'var(--bg-color)', color: 'var(--text-main)' }}>
-      {/* Header Bar */}
-      <header className="glass-panel" style={{ padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ background: 'linear-gradient(135deg, #0284c7, #a855f7)', padding: '10px', borderRadius: '12px', display: 'flex' }}>
-            <Dna size={26} color="#ffffff" />
+    <main style={{ padding: '24px 16px', minHeight: '100vh', background: 'var(--bg-color)', color: 'var(--text-main)' }}>
+      {/* Centered Main Layout Container */}
+      <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        
+        {/* Header Bar */}
+        <header className="glass-panel" style={{ padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div style={{ background: 'linear-gradient(135deg, #0284c7, #a855f7)', padding: '10px', borderRadius: '12px', display: 'flex' }}>
+              <Dna size={26} color="#ffffff" />
+            </div>
+            <div>
+              <h1 style={{ fontSize: '22px', fontWeight: '800', background: 'linear-gradient(to right, #38bdf8, #34d399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                CRISPR Guide RNA Designer & Analyzer
+              </h1>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                CRISPOR Engine • Off-Target & Specificity Scoring • WebGPU 3D Biomolecular Viewer
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 style={{ fontSize: '22px', fontWeight: '800', background: 'linear-gradient(to right, #38bdf8, #34d399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              CRISPR Guide RNA Designer & Analyzer
-            </h1>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              CRISPOR Engine • Off-Target & Specificity Scoring • WebGPU 3D Biomolecular Viewer
-            </p>
+
+          {/* Action Controls */}
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+            <button
+              onClick={toggleTheme}
+              title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
+              style={{
+                background: 'rgba(255, 255, 255, 0.08)',
+                border: '1px solid var(--panel-border)',
+                borderRadius: '10px',
+                padding: '10px 14px',
+                color: 'var(--text-main)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontWeight: 600,
+                fontSize: '13px',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              {theme === 'dark' ? <Sun size={18} color="#facc15" /> : <Moon size={18} color="#38bdf8" />}
+              <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab(activeTab === '2d' ? '3d' : '2d')}
+              className="btn-primary"
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.08)', border: '1px solid var(--panel-border)', color: 'var(--text-main)' }}
+            >
+              <Layers size={16} /> Switch to {activeTab === '2d' ? '3D Structure View' : '2D Sequence Map'}
+            </button>
+
+            <button className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Download size={16} /> Export XLS / FASTA
+            </button>
           </div>
-        </div>
+        </header>
 
-        {/* Action Controls */}
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          {/* Theme Toggle Button */}
-          <button
-            onClick={toggleTheme}
-            title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid var(--panel-border)',
-              borderRadius: '10px',
-              padding: '10px 14px',
-              color: 'var(--text-main)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontWeight: 600,
-              fontSize: '13px',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            {theme === 'dark' ? <Sun size={18} color="#facc15" /> : <Moon size={18} color="#38bdf8" />}
-            <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
-          </button>
+        {/* Hero Showcase Section */}
+        <section className="glass-panel overflow-hidden">
+          <HeroDemo />
+        </section>
 
-          <button
-            onClick={() => setActiveTab(activeTab === '2d' ? '3d' : '2d')}
-            className="btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.08)', border: '1px solid var(--panel-border)', color: 'var(--text-main)' }}
-          >
-            <Layers size={16} /> Switch to {activeTab === '2d' ? '3D Structure View' : '2D Sequence Map'}
-          </button>
+        {/* Target Input & Organism Configuration Panel */}
+        <section className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
+                Genome & Assembly:
+              </label>
+              <select
+                value={genome}
+                onChange={(e) => setGenome(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  borderRadius: '8px',
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--panel-border)',
+                  color: 'var(--text-main)',
+                  outline: 'none'
+                }}
+              >
+                <option value="hg19">Homo sapiens (hg19 / GRCh37)</option>
+                <option value="hg38">Homo sapiens (hg38 / GRCh38)</option>
+                <option value="mm10">Mus musculus (mm10 / GRCm38)</option>
+                <option value="danRer11">Zebrafish (danRer11)</option>
+              </select>
+            </div>
 
-          <button className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Download size={16} /> Export XLS / FASTA
-          </button>
-        </div>
-      </header>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
+                Protospacer Adjacent Motif (PAM):
+              </label>
+              <select
+                value={pamType}
+                onChange={(e) => setPamType(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  borderRadius: '8px',
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--panel-border)',
+                  color: 'var(--text-main)',
+                  outline: 'none'
+                }}
+              >
+                <option value="20bp-NGG">SpCas9 (20bp guide, 5&apos;-NGG)</option>
+                <option value="21bp-TTTN">SaCas9 (21bp guide, 5&apos;-NNGRRT)</option>
+                <option value="Cas12a">Cas12a / Cpf1 (20bp guide, 5&apos;-TTTV)</option>
+              </select>
+            </div>
 
-      {/* Hero Showcase Section */}
-      <section className="glass-panel overflow-hidden">
-        <HeroDemo />
-      </section>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
+                Variant Database:
+              </label>
+              <select
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  borderRadius: '8px',
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--panel-border)',
+                  color: 'var(--text-main)',
+                  outline: 'none'
+                }}
+              >
+                <option value="1000g">1000 Genomes (Phase 3)</option>
+                <option value="exac">ExAC 0.3.1</option>
+                <option value="clinvar">ClinVar Pathogenic Variants</option>
+              </select>
+            </div>
+          </div>
 
-      {/* Target Input & Organism Configuration Panel */}
-      <section className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+          {/* Input Target Sequence Text Area */}
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
-              Genome & Assembly:
+              Target DNA Sequence ({sequence.length} bp):
             </label>
-            <select
-              value={genome}
-              onChange={(e) => setGenome(e.target.value)}
+            <textarea
+              value={sequence}
+              onChange={(e) => setSequence(e.target.value.toUpperCase().replace(/[^ATCG]/g, ''))}
+              rows={3}
               style={{
                 width: '100%',
-                padding: '10px',
+                padding: '12px',
                 borderRadius: '8px',
                 background: 'var(--input-bg)',
                 border: '1px solid var(--panel-border)',
-                color: 'var(--text-main)',
+                color: 'var(--accent-emerald)',
+                fontFamily: 'monospace',
+                fontSize: '13px',
+                lineHeight: '1.5',
                 outline: 'none'
               }}
-            >
-              <option value="hg19">Homo sapiens (hg19 / GRCh37)</option>
-              <option value="hg38">Homo sapiens (hg38 / GRCh38)</option>
-              <option value="mm10">Mus musculus (mm10 / GRCm38)</option>
-              <option value="danRer11">Zebrafish (danRer11)</option>
-            </select>
+            />
           </div>
+        </section>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
-              Protospacer Adjacent Motif (PAM):
-            </label>
-            <select
-              value={pamType}
-              onChange={(e) => setPamType(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '8px',
-                background: 'var(--input-bg)',
-                border: '1px solid var(--panel-border)',
-                color: 'var(--text-main)',
-                outline: 'none'
-              }}
-            >
-              <option value="20bp-NGG">SpCas9 (20bp guide, 5&apos;-NGG)</option>
-              <option value="21bp-TTTN">SaCas9 (21bp guide, 5&apos;-NNGRRT)</option>
-              <option value="Cas12a">Cas12a / Cpf1 (20bp guide, 5&apos;-TTTV)</option>
-            </select>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
-              Variant Database:
-            </label>
-            <select
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '8px',
-                background: 'var(--input-bg)',
-                border: '1px solid var(--panel-border)',
-                color: 'var(--text-main)',
-                outline: 'none'
-              }}
-            >
-              <option value="1000g">1000 Genomes (Phase 3)</option>
-              <option value="exac">ExAC 0.3.1</option>
-              <option value="clinvar">ClinVar Pathogenic Variants</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Input Target Sequence Text Area */}
-        <div>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
-            Target DNA Sequence ({sequence.length} bp):
-          </label>
-          <textarea
-            value={sequence}
-            onChange={(e) => setSequence(e.target.value.toUpperCase().replace(/[^ATCG]/g, ''))}
-            rows={3}
-            style={{
-              width: '100%',
-              padding: '12px',
-              borderRadius: '8px',
-              background: 'var(--input-bg)',
-              border: '1px solid var(--panel-border)',
-              color: 'var(--accent-emerald)',
-              fontFamily: 'monospace',
-              fontSize: '13px',
-              lineHeight: '1.5',
-              outline: 'none'
-            }}
+        {/* Main Viewport: 2D Track Map vs 3D Biomolecular Structure */}
+        {activeTab === '2d' ? (
+          <SequenceMap
+            sequence={sequence}
+            guides={MOCK_GUIDES}
+            selectedGuideId={selectedGuideId}
+            onSelectGuide={(id) => setSelectedGuideId(id)}
           />
-        </div>
-      </section>
+        ) : (
+          <section className="glass-panel" style={{ padding: '20px', height: '480px', display: 'flex', flexDirection: 'column' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Cpu size={18} /> 3D Double Helix & Guide Region (WebGPU / WebGL)
+            </h3>
+            <div style={{ flex: 1, borderRadius: '8px', overflow: 'hidden' }}>
+              <GeneViewer sequence={selectedGuide.sequence} theme={theme} />
+            </div>
+          </section>
+        )}
 
-      {/* Main Viewport: 2D Track Map vs 3D Biomolecular Structure */}
-      {activeTab === '2d' ? (
-        <SequenceMap
-          sequence={sequence}
+        {/* CRISPOR Guide Candidate Table */}
+        <GuideTable
           guides={MOCK_GUIDES}
           selectedGuideId={selectedGuideId}
           onSelectGuide={(id) => setSelectedGuideId(id)}
+          onOpenPrimers={(guide) => setSelectedPrimerGuide(guide)}
         />
-      ) : (
-        <section className="glass-panel" style={{ padding: '20px', height: '480px', display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Cpu size={18} /> 3D Double Helix & Guide Region (WebGPU / WebGL)
-          </h3>
-          <div style={{ flex: 1, borderRadius: '8px', overflow: 'hidden' }}>
-            <GeneViewer sequence={selectedGuide.sequence} />
-          </div>
-        </section>
-      )}
 
-      {/* CRISPOR Guide Candidate Table */}
-      <GuideTable
-        guides={MOCK_GUIDES}
-        selectedGuideId={selectedGuideId}
-        onSelectGuide={(id) => setSelectedGuideId(id)}
-        onOpenPrimers={(guide) => setSelectedPrimerGuide(guide)}
-      />
-
-      {/* Primers Modal Trigger */}
-      <PrimerModal
-        guide={selectedPrimerGuide}
-        onClose={() => setSelectedPrimerGuide(null)}
-      />
+        {/* Primers Modal Trigger */}
+        <PrimerModal
+          guide={selectedPrimerGuide}
+          onClose={() => setSelectedPrimerGuide(null)}
+        />
+      </div>
     </main>
   );
 }
