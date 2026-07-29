@@ -1,0 +1,30 @@
+# dependencies
+/node_modules
+/.pnpm
+/.yarn
+
+# next.js build output
+/.next/
+/out/
+
+# Tauri build output
+/src-tauri/target/
+
+# Python / PyTorch
+__pycache__/
+*.py[cod]
+*$py.class
+/backend/venv/
+/backend/env/
+.venv/
+*.so
+
+# IDE & OS files
+.DS_Store
+*.pem
+.vscode/
+.idea/
+
+# local env files
+.env*.local
+.env

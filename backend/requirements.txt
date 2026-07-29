@@ -1,0 +1,8 @@
+# Core AI & Gene Editing Dependencies
+langgraph>=0.0.10
+langchain>=0.1.0
+fastapi>=0.110.0
+uvicorn>=0.28.0
+numpy>=1.26.0
+safetensors>=0.4.0
+pydantic>=2.6.0
