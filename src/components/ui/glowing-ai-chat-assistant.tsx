@@ -333,24 +333,6 @@ const FloatingAiAssistant = () => {
           </div>
         </div>
       )}
-      
-      {/* CSS Animations */}
-      <style jsx>{`
-        @keyframes popIn {
-          0% {
-            opacity: 0;
-            transform: scale(0.8) translateY(20px);
-          }
-          100% {
-            opacity: 1;
-            transform: scale(1) translateY(0);
-          }
-        }
-        
-        .floating-ai-button:hover {
-          box-shadow: 0 0 35px rgba(56, 189, 248, 0.8), 0 0 55px rgba(168, 85, 247, 0.6), 0 0 75px rgba(147, 51, 234, 0.4);
-        }
-      `}</style>
     </div>
   );
 };
