@@ -108,10 +108,10 @@ export const GuideTable: React.FC<GuideTableProps> = ({
       </div>
 
       {/* Guide Table */}
-      <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
+      <div style={{ overflowX: 'auto', borderRadius: '8px', border: '1px solid var(--panel-border)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
           <thead>
-            <tr style={{ background: '#0b0f19', color: '#94a3b8', borderBottom: '1px solid rgba(56, 189, 248, 0.3)' }}>
+            <tr style={{ background: 'var(--table-header-bg)', color: 'var(--text-muted)', borderBottom: '1px solid var(--panel-border)' }}>
               <th style={{ padding: '12px', cursor: 'pointer' }} onClick={() => handleSort('position')}>
                 Position / Strand <ArrowUpDown size={12} />
               </th>

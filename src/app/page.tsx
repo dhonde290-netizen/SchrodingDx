@@ -1,12 +1,12 @@
 'use me';
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { SequenceMap, GuideCandidate } from '../components/SequenceMap';
 import { GuideTable } from '../components/GuideTable';
 import { GeneViewer } from '../components/GeneViewer';
 import { PrimerModal } from '../components/PrimerModal';
-import { Dna, Sparkles, Download, Layers, Activity, Search, RefreshCw, Cpu, Server } from 'lucide-react';
+import { Dna, Download, Layers, Cpu, Sun, Moon } from 'lucide-react';
 
 const SAMPLE_SEQUENCE = "CTTCCTTTGTCCCCAATCTGGGCGCGCGCCGGCGCCCCCTGGCGGCCTAAGGACTCGGCGCGCCGGAAGTGGCCAGGGCGGGGGCGACCTCGGCTCACAGCGCGCCCGGCTATTCTCGCAGCTCACCATGGATGATGATATCGCCGCGCTCGTCGTCGACAACGGCTCCGGCATGTGCAAGGCCGGCTTCGCGGGCGACGATGCCCCCCGGGCCGTCTTCCCCTCCATCGTGGGGCGCC";
 
@@ -93,11 +93,25 @@ export default function Home() {
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>("s45-");
   const [selectedPrimerGuide, setSelectedPrimerGuide] = useState<GuideCandidate | null>(null);
   const [activeTab, setActiveTab] = useState<'2d' | '3d'>('2d');
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+
+  useEffect(() => {
+    const savedTheme = (localStorage.getItem('theme') as 'dark' | 'light') || 'dark';
+    setTheme(savedTheme);
+    document.documentElement.setAttribute('data-theme', savedTheme);
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+    document.documentElement.setAttribute('data-theme', newTheme);
+  };
 
   const selectedGuide = MOCK_GUIDES.find(g => g.id === selectedGuideId) || MOCK_GUIDES[0];
 
   return (
-    <main style={{ padding: '20px', minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: '20px', background: '#0b0f19', color: '#f1f5f9' }}>
+    <main style={{ padding: '20px', minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: '20px', background: 'var(--bg-color)', color: 'var(--text-main)' }}>
       {/* Header Bar */}
       <header className="glass-panel" style={{ padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -108,18 +122,41 @@ export default function Home() {
             <h1 style={{ fontSize: '22px', fontWeight: '800', background: 'linear-gradient(to right, #38bdf8, #34d399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
               CRISPR Guide RNA Designer & Analyzer
             </h1>
-            <p style={{ fontSize: '12px', color: '#94a3b8' }}>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
               CRISPOR Engine • Off-Target & Specificity Scoring • WebGPU 3D Biomolecular Viewer
             </p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div style={{ display: 'flex', gap: '12px' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          {/* Theme Toggle Button */}
+          <button
+            onClick={toggleTheme}
+            title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
+            style={{
+              background: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid var(--panel-border)',
+              borderRadius: '10px',
+              padding: '10px 14px',
+              color: 'var(--text-main)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontWeight: 600,
+              fontSize: '13px',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            {theme === 'dark' ? <Sun size={18} color="#facc15" /> : <Moon size={18} color="#38bdf8" />}
+            <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+          </button>
+
           <button
             onClick={() => setActiveTab(activeTab === '2d' ? '3d' : '2d')}
             className="btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(56,189,248,0.3)' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.08)', border: '1px solid var(--panel-border)', color: 'var(--text-main)' }}
           >
             <Layers size={16} /> Switch to {activeTab === '2d' ? '3D Structure View' : '2D Sequence Map'}
           </button>
@@ -134,7 +171,7 @@ export default function Home() {
       <section className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#38bdf8', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
               Genome & Assembly:
             </label>
             <select
@@ -144,9 +181,9 @@ export default function Home() {
                 width: '100%',
                 padding: '10px',
                 borderRadius: '8px',
-                background: '#0f172a',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
-                color: '#f1f5f9',
+                background: 'var(--input-bg)',
+                border: '1px solid var(--panel-border)',
+                color: 'var(--text-main)',
                 outline: 'none'
               }}
             >
@@ -158,7 +195,7 @@ export default function Home() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#38bdf8', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
               Protospacer Adjacent Motif (PAM):
             </label>
             <select
@@ -168,9 +205,9 @@ export default function Home() {
                 width: '100%',
                 padding: '10px',
                 borderRadius: '8px',
-                background: '#0f172a',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
-                color: '#f1f5f9',
+                background: 'var(--input-bg)',
+                border: '1px solid var(--panel-border)',
+                color: 'var(--text-main)',
                 outline: 'none'
               }}
             >
@@ -181,7 +218,7 @@ export default function Home() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#38bdf8', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
               Variant Database:
             </label>
             <select
@@ -189,9 +226,9 @@ export default function Home() {
                 width: '100%',
                 padding: '10px',
                 borderRadius: '8px',
-                background: '#0f172a',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
-                color: '#f1f5f9',
+                background: 'var(--input-bg)',
+                border: '1px solid var(--panel-border)',
+                color: 'var(--text-main)',
                 outline: 'none'
               }}
             >
@@ -204,7 +241,7 @@ export default function Home() {
 
         {/* Input Target Sequence Text Area */}
         <div>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#38bdf8', marginBottom: '6px' }}>
+          <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
             Target DNA Sequence ({sequence.length} bp):
           </label>
           <textarea
@@ -215,9 +252,9 @@ export default function Home() {
               width: '100%',
               padding: '12px',
               borderRadius: '8px',
-              background: 'rgba(11, 15, 25, 0.95)',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
-              color: '#34d399',
+              background: 'var(--input-bg)',
+              border: '1px solid var(--panel-border)',
+              color: 'var(--accent-emerald)',
               fontFamily: 'monospace',
               fontSize: '13px',
               lineHeight: '1.5',
@@ -237,7 +274,7 @@ export default function Home() {
         />
       ) : (
         <section className="glass-panel" style={{ padding: '20px', height: '480px', display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#38bdf8', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Cpu size={18} /> 3D Double Helix & Guide Region (WebGPU / WebGL)
           </h3>
           <div style={{ flex: 1, borderRadius: '8px', overflow: 'hidden' }}>

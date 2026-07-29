@@ -71,17 +71,17 @@ export const SequenceMap: React.FC<SequenceMapProps> = ({
 
       {/* Sequence Track Box */}
       <div style={{
-        background: 'rgba(11, 15, 25, 0.95)',
+        background: 'var(--input-bg)',
         borderRadius: '8px',
         padding: '16px',
-        border: '1px solid rgba(56, 189, 248, 0.2)',
+        border: '1px solid var(--panel-border)',
         overflowX: 'auto',
         fontFamily: 'monospace',
         fontSize: '13px',
         lineHeight: '1.6'
       }}>
         {/* Ruler Position Markers */}
-        <div style={{ color: '#64748b', fontSize: '11px', display: 'flex', marginBottom: '4px', userSelect: 'none' }}>
+        <div style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'flex', marginBottom: '4px', userSelect: 'none' }}>
           {Array.from({ length: Math.ceil(sequence.length / 10) }).map((_, i) => (
             <span key={i} style={{ width: '100px', display: 'inline-block' }}>
               {i * 10}bp
