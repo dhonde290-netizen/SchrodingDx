@@ -6,6 +6,7 @@ import * as THREE from 'three';
 
 export interface GeneViewerProps {
   sequence?: string;
+  theme?: 'dark' | 'light';
 }
 
 export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" }) => {
