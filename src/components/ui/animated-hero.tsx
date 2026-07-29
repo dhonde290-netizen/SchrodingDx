@@ -27,15 +27,15 @@ function Hero() {
   return (
     <div className="w-full">
       <div className="container mx-auto">
-        <div className="flex gap-8 py-16 lg:py-24 items-center justify-center flex-col">
+        <div className="flex gap-8 py-14 lg:py-20 items-center justify-center flex-col">
           <div>
-            <Button variant="secondary" size="sm" className="gap-2 bg-sky-950/60 border border-sky-400/30 text-sky-300 hover:bg-sky-900/60">
+            <Button variant="secondary" size="sm" className="gap-2 bg-cyan-950/40 border border-cyan-400/40 text-cyan-300 hover:bg-cyan-900/40">
               <Sparkles className="w-4 h-4 text-cyan-400" /> Explore CRISPR v2.0 Platform <MoveRight className="w-4 h-4" />
             </Button>
           </div>
           <div className="flex gap-4 flex-col">
             <h1 className="text-4xl md:text-6xl max-w-3xl tracking-tighter text-center font-bold">
-              <span className="text-slate-100">Next-Gen Gene Editing is</span>
+              <span className="text-[var(--text-main)]">Next-Gen Gene Editing is</span>
               <span className="relative flex w-full justify-center overflow-hidden text-center md:pb-4 md:pt-1">
                 &nbsp;
                 {titles.map((title, index) => (
@@ -62,15 +62,15 @@ function Hero() {
               </span>
             </h1>
 
-            <p className="text-base md:text-lg leading-relaxed tracking-tight text-slate-300 max-w-2xl text-center">
+            <p className="text-base md:text-lg leading-relaxed tracking-tight text-[var(--text-muted)] max-w-2xl text-center">
               Accelerate gRNA design, off-target cleavage scoring, and micro-homology repair predictions. Powered by PyTorch models, LangGraph AI agents, and WebGPU 3D biomolecular acceleration.
             </p>
           </div>
           <div className="flex flex-row gap-3">
-            <Button size="lg" className="gap-2 border-cyan-500/40 text-cyan-300 hover:bg-cyan-950/40" variant="outline">
+            <Button size="lg" className="gap-2 border-cyan-500/40 text-cyan-400 hover:bg-cyan-950/40" variant="outline">
               <Dna className="w-4 h-4 text-cyan-400" /> Launch 3D Visualizer
             </Button>
-            <Button size="lg" className="gap-2 bg-cyan-500 text-slate-950 font-bold hover:bg-cyan-400">
+            <Button size="lg" className="gap-2 bg-cyan-400 text-slate-950 font-bold hover:bg-cyan-300">
               Analyze Target Sequence <MoveRight className="w-4 h-4" />
             </Button>
           </div>
