@@ -24,7 +24,7 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA", t
     
     // Warm Eye-Comforting 3D Canvas Backgrounds
     const isLight = theme === 'light';
-    scene.background = new THREE.Color(isLight ? 0xF6F4EF : 0x0F172A);
+    scene.background = new THREE.Color(isLight ? 0xF8F6F0 : 0x0B0F19);
 
     const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
     camera.position.set(0, 0, 18);
@@ -74,7 +74,7 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA", t
 
     const rungGeo = new THREE.CylinderGeometry(0.14, 0.14, 1, 12);
     const matRung = new THREE.MeshStandardMaterial({ 
-      color: isLight ? 0x7C3AED : 0xA78BFA, 
+      color: isLight ? 0x7C3AED : 0xC084FC, 
       roughness: 0.3, 
       metalness: isLight ? 0.3 : 0.5 
     });
@@ -197,9 +197,9 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA", t
       position: 'relative', 
       width: '100%', 
       height: '100%', 
-      minHeight: '400px', 
+      minHeight: '420px', 
       background: 'var(--canvas-gradient)', 
-      borderRadius: '12px', 
+      borderRadius: '16px', 
       overflow: 'hidden' 
     }}>
       <div 
@@ -208,22 +208,26 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA", t
       />
       <div className="glass-panel" style={{
         position: 'absolute',
-        top: '16px',
-        left: '16px',
-        padding: '12px 16px',
+        top: '18px',
+        left: '18px',
+        padding: '14px 18px',
         fontSize: '13px',
-        maxWidth: '340px'
+        maxWidth: '360px',
+        backdropFilter: 'blur(20px)',
+        border: '1px solid rgba(255, 255, 255, 0.15)',
+        boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
       }}>
-        <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '4px' }}>
+        <div style={{ fontWeight: 800, color: 'var(--accent-cyan)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
           3D Canvas Status ({theme === 'light' ? 'Warm Linen' : 'Warm Slate'})
         </div>
-        <div style={{ color: 'var(--text-main)', marginBottom: '2px' }}>
+        <div style={{ color: 'var(--text-main)', marginBottom: '3px' }}>
           <strong>Engine:</strong> {rendererType}
         </div>
         <div style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
           <strong>Pipeline:</strong> {gpuCapabilities}
         </div>
-        <div style={{ marginTop: '8px', color: 'var(--bio-green)', fontSize: '12px', fontFamily: 'monospace', fontWeight: 600 }}>
+        <div style={{ marginTop: '10px', color: 'var(--bio-green)', fontSize: '12px', fontFamily: 'monospace', fontWeight: 700 }}>
           Sequence: {sequence}
         </div>
       </div>

@@ -221,15 +221,15 @@ export default function Home() {
         <GradientCardDemo onLaunch3D={handleLaunch3D} onAnalyze={handleAnalyze} />
 
         {/* ENHANCED TARGET INPUT & ORGANISM CONFIGURATION CARD */}
-        <section id="paramForm" className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <section id="paramForm" className="glass-panel" style={{ padding: '28px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Card Header & Fast Gene Lookup Bar */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', borderBottom: '1px solid var(--panel-border)', paddingBottom: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div style={{ background: 'rgba(0, 229, 255, 0.15)', padding: '8px', borderRadius: '8px', display: 'flex' }}>
-                <Target size={20} color="#00E5FF" />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ background: 'rgba(56, 189, 248, 0.15)', border: '1px solid rgba(56, 189, 248, 0.3)', padding: '10px', borderRadius: '12px', display: 'flex', boxShadow: '0 0 15px rgba(56, 189, 248, 0.2)' }}>
+                <Target size={22} className="text-sky-400" />
               </div>
               <div>
-                <h2 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--accent-cyan)' }}>
+                <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.01em' }}>
                   Target Sequence & Organism Parameters
                 </h2>
                 <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
@@ -239,27 +239,28 @@ export default function Home() {
             </div>
 
             {/* Gene Search Input */}
-            <form onSubmit={handleGeneSearch} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <form onSubmit={handleGeneSearch} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
               <div style={{ position: 'relative' }}>
-                <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input
                   type="text"
                   placeholder="Search Gene (e.g. BRCA1, EGFR, TP53)..."
                   value={searchGene}
                   onChange={(e) => setSearchGene(e.target.value)}
                   style={{
-                    padding: '8px 12px 8px 32px',
-                    borderRadius: '8px',
+                    padding: '9px 14px 9px 36px',
+                    borderRadius: '10px',
                     background: 'var(--input-bg)',
                     border: '1px solid var(--panel-border)',
                     color: 'var(--text-main)',
                     fontSize: '12px',
-                    width: '240px',
-                    outline: 'none'
+                    width: '260px',
+                    outline: 'none',
+                    backdropFilter: 'blur(10px)'
                   }}
                 />
               </div>
-              <button type="submit" className="btn-primary" style={{ padding: '8px 14px', fontSize: '12px' }}>
+              <button type="submit" className="btn-primary" style={{ padding: '9px 16px', fontSize: '12px' }}>
                 Fetch Sequence
               </button>
             </form>
