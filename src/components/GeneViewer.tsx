@@ -22,24 +22,24 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA", t
 
     const scene = new THREE.Scene();
     
-    // Clinical Light Theme vs Scientific Dark Theme background
+    // Warm Eye-Comforting 3D Canvas Backgrounds
     const isLight = theme === 'light';
-    scene.background = new THREE.Color(isLight ? 0xF8FAFC : 0x0F172A);
+    scene.background = new THREE.Color(isLight ? 0xF6F4EF : 0x0F172A);
 
     const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
     camera.position.set(0, 0, 18);
 
-    // Dynamic Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, isLight ? 1.2 : 0.6);
+    // Dynamic Lighting with Warm Soft Key & Fill Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, isLight ? 1.1 : 0.65);
     scene.add(ambientLight);
 
-    // Key Light
-    const dirLight1 = new THREE.DirectionalLight(isLight ? 0x0284C7 : 0x00E5FF, isLight ? 2.0 : 1.8);
+    // Key Light (Warm Sky Cyan)
+    const dirLight1 = new THREE.DirectionalLight(isLight ? 0x0284C7 : 0x38BDF8, isLight ? 1.8 : 1.6);
     dirLight1.position.set(10, 15, 10);
     scene.add(dirLight1);
 
-    // Fill Light
-    const dirLight2 = new THREE.DirectionalLight(isLight ? 0x16A34A : 0x39FF14, isLight ? 1.8 : 1.5);
+    // Fill Light (Warm Emerald)
+    const dirLight2 = new THREE.DirectionalLight(isLight ? 0x059669 : 0x34D399, isLight ? 1.6 : 1.4);
     dirLight2.position.set(-10, -15, -10);
     scene.add(dirLight2);
 
@@ -54,29 +54,29 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA", t
 
     const backboneGeo = new THREE.SphereGeometry(0.38, 16, 16);
     
-    // Strand A Material
+    // Strand A Material (Soft Cyan)
     const matStrandA = new THREE.MeshStandardMaterial({ 
-      color: isLight ? 0x0284C7 : 0x00E5FF, 
-      roughness: isLight ? 0.3 : 0.2, 
-      metalness: isLight ? 0.4 : 0.8,
-      emissive: isLight ? 0x0284C7 : 0x00E5FF,
-      emissiveIntensity: isLight ? 0.1 : 0.3
+      color: isLight ? 0x0284C7 : 0x38BDF8, 
+      roughness: 0.3, 
+      metalness: isLight ? 0.3 : 0.6,
+      emissive: isLight ? 0x0284C7 : 0x38BDF8,
+      emissiveIntensity: isLight ? 0.08 : 0.2
     });
     
-    // Strand B Material
+    // Strand B Material (Soft Emerald)
     const matStrandB = new THREE.MeshStandardMaterial({ 
-      color: isLight ? 0x16A34A : 0x39FF14, 
-      roughness: isLight ? 0.3 : 0.2, 
-      metalness: isLight ? 0.4 : 0.8,
-      emissive: isLight ? 0x16A34A : 0x39FF14,
-      emissiveIntensity: isLight ? 0.1 : 0.3
+      color: isLight ? 0x059669 : 0x34D399, 
+      roughness: 0.3, 
+      metalness: isLight ? 0.3 : 0.6,
+      emissive: isLight ? 0x059669 : 0x34D399,
+      emissiveIntensity: isLight ? 0.08 : 0.2
     });
 
     const rungGeo = new THREE.CylinderGeometry(0.14, 0.14, 1, 12);
     const matRung = new THREE.MeshStandardMaterial({ 
-      color: isLight ? 0x7C3AED : 0xb066ff, 
+      color: isLight ? 0x7C3AED : 0xA78BFA, 
       roughness: 0.3, 
-      metalness: isLight ? 0.3 : 0.6 
+      metalness: isLight ? 0.3 : 0.5 
     });
 
     for (let i = 0; i < numBasePairs; i++) {
@@ -215,7 +215,7 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA", t
         maxWidth: '340px'
       }}>
         <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '4px' }}>
-          3D Canvas Status ({theme === 'light' ? 'Clinical Light' : 'Scientific Dark'})
+          3D Canvas Status ({theme === 'light' ? 'Warm Linen' : 'Warm Slate'})
         </div>
         <div style={{ color: 'var(--text-main)', marginBottom: '2px' }}>
           <strong>Engine:</strong> {rendererType}
