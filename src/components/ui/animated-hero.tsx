@@ -6,7 +6,12 @@ import { motion } from "framer-motion";
 import { MoveRight, Dna, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-function Hero() {
+interface HeroProps {
+  onLaunch3D?: () => void;
+  onAnalyze?: () => void;
+}
+
+function Hero({ onLaunch3D, onAnalyze }: HeroProps) {
   const [titleNumber, setTitleNumber] = useState(0);
   const titles = useMemo(
     () => ["precise", "intelligent", "predictive", "targeted", "scalable"],
@@ -67,10 +72,19 @@ function Hero() {
             </p>
           </div>
           <div className="flex flex-row gap-3">
-            <Button size="lg" className="gap-2 border-cyan-500/40 text-cyan-400 hover:bg-cyan-950/40" variant="outline">
+            <Button
+              onClick={onLaunch3D}
+              size="lg"
+              className="gap-2 border-cyan-500/40 text-cyan-400 hover:bg-cyan-950/40 cursor-pointer"
+              variant="outline"
+            >
               <Dna className="w-4 h-4 text-cyan-400" /> Launch 3D Visualizer
             </Button>
-            <Button size="lg" className="gap-2 bg-cyan-400 text-slate-950 font-bold hover:bg-cyan-300">
+            <Button
+              onClick={onAnalyze}
+              size="lg"
+              className="gap-2 bg-cyan-400 text-slate-950 font-bold hover:bg-cyan-300 cursor-pointer"
+            >
               Analyze Target Sequence <MoveRight className="w-4 h-4" />
             </Button>
           </div>

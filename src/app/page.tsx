@@ -135,6 +135,23 @@ export default function Home() {
 
   const selectedGuide = MOCK_GUIDES.find(g => g.id === selectedGuideId) || MOCK_GUIDES[0];
 
+  const handleLaunch3D = () => {
+    setActiveTab('3d');
+    setTimeout(() => {
+      const visualizerEl = document.getElementById('visualizer-section');
+      if (visualizerEl) {
+        visualizerEl.scrollIntoView({ behavior: 'smooth' });
+      }
+    }, 100);
+  };
+
+  const handleAnalyze = () => {
+    const paramFormEl = document.getElementById('paramForm');
+    if (paramFormEl) {
+      paramFormEl.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
     <main style={{ padding: '24px 16px', minHeight: '100vh', background: 'var(--bg-color)', color: 'var(--text-main)' }}>
       {/* Centered Main Layout Container */}
@@ -181,7 +198,7 @@ export default function Home() {
             </button>
 
             <button
-              onClick={() => setActiveTab(activeTab === '2d' ? '3d' : '2d')}
+              onClick={handleLaunch3D}
               className="btn-primary"
               style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.08)', border: '1px solid var(--panel-border)', color: 'var(--text-main)' }}
             >
@@ -196,11 +213,11 @@ export default function Home() {
 
         {/* Hero Showcase Section */}
         <section className="glass-panel overflow-hidden">
-          <HeroDemo />
+          <HeroDemo onLaunch3D={handleLaunch3D} onAnalyze={handleAnalyze} />
         </section>
 
         {/* ENHANCED TARGET INPUT & ORGANISM CONFIGURATION CARD */}
-        <section className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <section id="paramForm" className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Card Header & Fast Gene Lookup Bar */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', borderBottom: '1px solid var(--panel-border)', paddingBottom: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -411,7 +428,7 @@ export default function Home() {
             onSelectGuide={(id) => setSelectedGuideId(id)}
           />
         ) : (
-          <section className="glass-panel" style={{ padding: '20px', height: '480px', display: 'flex', flexDirection: 'column' }}>
+          <section id="visualizer-section" className="glass-panel" style={{ padding: '20px', height: '480px', display: 'flex', flexDirection: 'column' }}>
             <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Cpu size={18} /> 3D Double Helix & Guide Region (WebGPU / WebGL)
             </h3>
