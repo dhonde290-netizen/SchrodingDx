@@ -6,6 +6,7 @@ import { SequenceMap, GuideCandidate } from '../components/SequenceMap';
 import { GuideTable } from '../components/GuideTable';
 import { GeneViewer } from '../components/GeneViewer';
 import { PrimerModal } from '../components/PrimerModal';
+import { HeroDemo } from '../components/ui/demo';
 import { Dna, Download, Layers, Cpu, Sun, Moon } from 'lucide-react';
 
 const SAMPLE_SEQUENCE = "CTTCCTTTGTCCCCAATCTGGGCGCGCGCCGGCGCCCCCTGGCGGCCTAAGGACTCGGCGCGCCGGAAGTGGCCAGGGCGGGGGCGACCTCGGCTCACAGCGCGCCCGGCTATTCTCGCAGCTCACCATGGATGATGATATCGCCGCGCTCGTCGTCGACAACGGCTCCGGCATGTGCAAGGCCGGCTTCGCGGGCGACGATGCCCCCCGGGCCGTCTTCCCCTCCATCGTGGGGCGCC";
@@ -166,6 +167,11 @@ export default function Home() {
           </button>
         </div>
       </header>
+
+      {/* Hero Showcase Section */}
+      <section className="glass-panel overflow-hidden">
+        <HeroDemo />
+      </section>
 
       {/* Target Input & Organism Configuration Panel */}
       <section className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>

@@ -1,3 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
   --bg-color: #0F172A;
   --panel-bg: rgba(30, 41, 59, 0.75);
@@ -81,18 +85,4 @@ body {
   filter: brightness(1.15);
   transform: translateY(-1px);
   box-shadow: 0 0 25px rgba(0, 229, 255, 0.5);
-}
-
-/* Custom glowing neon badges */
-.neon-glow-cyan {
-  text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-}
-
-.neon-glow-green {
-  text-shadow: 0 0 10px rgba(57, 255, 20, 0.6);
-}
-
-.stark-warning {
-  color: var(--stark-crimson);
-  text-shadow: 0 0 10px rgba(255, 51, 102, 0.5);
 }
