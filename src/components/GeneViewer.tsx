@@ -9,7 +9,7 @@ export interface GeneViewerProps {
   theme?: 'dark' | 'light';
 }
 
-export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" }) => {
+export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA", theme = 'dark' }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [rendererType, setRendererType] = useState<string>("Initializing...");
   const [gpuCapabilities, setGpuCapabilities] = useState<string>("Detecting environment...");
@@ -21,23 +21,25 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
     const height = containerRef.current.clientHeight;
 
     const scene = new THREE.Scene();
-    // 3D Canvas Background: Radial depth with Deep Slate (#0F172A) & Charcoal (#1E293B)
-    scene.background = new THREE.Color(0x0F172A);
+    
+    // Clinical Light Theme vs Scientific Dark Theme background
+    const isLight = theme === 'light';
+    scene.background = new THREE.Color(isLight ? 0xF8FAFC : 0x0F172A);
 
     const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
     camera.position.set(0, 0, 18);
 
     // Dynamic Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    const ambientLight = new THREE.AmbientLight(0xffffff, isLight ? 1.2 : 0.6);
     scene.add(ambientLight);
 
-    // Neon Cyan Key Light
-    const dirLight1 = new THREE.DirectionalLight(0x00E5FF, 1.8);
+    // Key Light
+    const dirLight1 = new THREE.DirectionalLight(isLight ? 0x0284C7 : 0x00E5FF, isLight ? 2.0 : 1.8);
     dirLight1.position.set(10, 15, 10);
     scene.add(dirLight1);
 
-    // Bio-Green Fill Light
-    const dirLight2 = new THREE.DirectionalLight(0x39FF14, 1.5);
+    // Fill Light
+    const dirLight2 = new THREE.DirectionalLight(isLight ? 0x16A34A : 0x39FF14, isLight ? 1.8 : 1.5);
     dirLight2.position.set(-10, -15, -10);
     scene.add(dirLight2);
 
@@ -51,29 +53,30 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
     const twistAngle = 0.38;
 
     const backboneGeo = new THREE.SphereGeometry(0.38, 16, 16);
-    // Neon Cyan Strand A (#00E5FF)
+    
+    // Strand A Material
     const matStrandA = new THREE.MeshStandardMaterial({ 
-      color: 0x00E5FF, 
-      roughness: 0.2, 
-      metalness: 0.8,
-      emissive: 0x00E5FF,
-      emissiveIntensity: 0.3
+      color: isLight ? 0x0284C7 : 0x00E5FF, 
+      roughness: isLight ? 0.3 : 0.2, 
+      metalness: isLight ? 0.4 : 0.8,
+      emissive: isLight ? 0x0284C7 : 0x00E5FF,
+      emissiveIntensity: isLight ? 0.1 : 0.3
     });
     
-    // Bio-Green Strand B (#39FF14)
+    // Strand B Material
     const matStrandB = new THREE.MeshStandardMaterial({ 
-      color: 0x39FF14, 
-      roughness: 0.2, 
-      metalness: 0.8,
-      emissive: 0x39FF14,
-      emissiveIntensity: 0.3
+      color: isLight ? 0x16A34A : 0x39FF14, 
+      roughness: isLight ? 0.3 : 0.2, 
+      metalness: isLight ? 0.4 : 0.8,
+      emissive: isLight ? 0x16A34A : 0x39FF14,
+      emissiveIntensity: isLight ? 0.1 : 0.3
     });
 
     const rungGeo = new THREE.CylinderGeometry(0.14, 0.14, 1, 12);
     const matRung = new THREE.MeshStandardMaterial({ 
-      color: 0xb066ff, 
+      color: isLight ? 0x7C3AED : 0xb066ff, 
       roughness: 0.3, 
-      metalness: 0.6 
+      metalness: isLight ? 0.3 : 0.6 
     });
 
     for (let i = 0; i < numBasePairs; i++) {
@@ -86,12 +89,12 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
       const x2 = Math.cos(angle + Math.PI) * radius;
       const z2 = Math.sin(angle + Math.PI) * radius;
 
-      // Strand A (Neon Cyan)
+      // Strand A
       const sphereA = new THREE.Mesh(backboneGeo, matStrandA);
       sphereA.position.set(x1, y, z1);
       dnaGroup.add(sphereA);
 
-      // Strand B (Bio-Green)
+      // Strand B
       const sphereB = new THREE.Mesh(backboneGeo, matStrandB);
       sphereB.position.set(x2, y, z2);
       dnaGroup.add(sphereB);
@@ -187,7 +190,7 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
         if (activeRenderer.dispose) activeRenderer.dispose();
       }
     };
-  }, []);
+  }, [theme]);
 
   return (
     <div style={{ 
@@ -212,7 +215,7 @@ export const GeneViewer: React.FC<GeneViewerProps> = ({ sequence = "ATCGGCTA" })
         maxWidth: '340px'
       }}>
         <div style={{ fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '4px' }}>
-          3D Canvas Status
+          3D Canvas Status ({theme === 'light' ? 'Clinical Light' : 'Scientific Dark'})
         </div>
         <div style={{ color: 'var(--text-main)', marginBottom: '2px' }}>
           <strong>Engine:</strong> {rendererType}
