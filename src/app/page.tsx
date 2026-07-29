@@ -7,6 +7,7 @@ import { GuideTable } from '../components/GuideTable';
 import { GeneViewer } from '../components/GeneViewer';
 import { PrimerModal } from '../components/PrimerModal';
 import { HeroDemo } from '../components/ui/demo';
+import FooterDemo from '../components/ui/footer-demo';
 import { Dna, Download, Layers, Cpu, Sun, Moon, Target, Database, Search, Sparkles, RefreshCw, FileText, CheckCircle2 } from 'lucide-react';
 
 const SAMPLE_BRCA1 = "CTTCCTTTGTCCCCAATCTGGGCGCGCGCCGGCGCCCCCTGGCGGCCTAAGGACTCGGCGCGCCGGAAGTGGCCAGGGCGGGGGCGACCTCGGCTCACAGCGCGCCCGGCTATTCTCGCAGCTCACCATGGATGATGATATCGCCGCGCTCGTCGTCGACAACGGCTCCGGCATGTGCAAGGCCGGCTTCGCGGGCGACGATGCCCCCCGGGCCGTCTTCCCCTCCATCGTGGGGCGCC";
@@ -426,6 +427,9 @@ export default function Home() {
           onSelectGuide={(id) => setSelectedGuideId(id)}
           onOpenPrimers={(guide) => setSelectedPrimerGuide(guide)}
         />
+
+        {/* Footer Section */}
+        <FooterDemo />
 
         {/* Primers Modal Trigger */}
         <PrimerModal
