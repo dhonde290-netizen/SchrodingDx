@@ -10,7 +10,8 @@ import { HeroDemo } from '../components/ui/demo';
 import FooterDemo from '../components/ui/footer-demo';
 import { FloatingAiAssistant } from '../components/ui/glowing-ai-chat-assistant';
 import GradientCardDemo from '../components/ui/gradient-card-demo';
-import { Dna, Download, Layers, Cpu, Sun, Moon, Target, Database, Search, Sparkles, RefreshCw, FileText, CheckCircle2 } from 'lucide-react';
+import { checkBackendHealth, analyzeGeneSequence, uploadAndParseBioFile } from '../lib/api';
+import { Dna, Download, Layers, Cpu, Sun, Moon, Target, Database, Search, Sparkles, RefreshCw, FileText, CheckCircle2, Server } from 'lucide-react';
 
 const SAMPLE_BRCA1 = "CTTCCTTTGTCCCCAATCTGGGCGCGCGCCGGCGCCCCCTGGCGGCCTAAGGACTCGGCGCGCCGGAAGTGGCCAGGGCGGGGGCGACCTCGGCTCACAGCGCGCCCGGCTATTCTCGCAGCTCACCATGGATGATGATATCGCCGCGCTCGTCGTCGACAACGGCTCCGGCATGTGCAAGGCCGGCTTCGCGGGCGACGATGCCCCCCGGGCCGTCTTCCCCTCCATCGTGGGGCGCC";
 const SAMPLE_EGFR = "ATGCGACCCTCCGGGACGGCCGGGGCAGCGCTCCTGGCGCTGCTGGCTGCGCTCTGCCCGGCGAGTCGGGCTCTGGAGGAAAAGAAAGTTTGCCAAGGCACGAGTAACAAGCTCACGCAGTTGGGCACTTTTGAAGATCATTTTCTCAGCCTCCAGAGGATGTTCAATAACTGTGAGGTGGTCCTTGGGAATTTGGAAATTACCTATGTGCAGAGGAATTATGATCTTTCC";
@@ -101,11 +102,18 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<'2d' | '3d'>('2d');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [searchGene, setSearchGene] = useState<string>('');
+  const [backendStatus, setBackendStatus] = useState<{ online: boolean; engine?: string }>({ online: false });
+  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
 
   useEffect(() => {
     const savedTheme = (localStorage.getItem('theme') as 'dark' | 'light') || 'dark';
     setTheme(savedTheme);
     document.documentElement.setAttribute('data-theme', savedTheme);
+
+    // Check backend health
+    checkBackendHealth().then((status) => {
+      setBackendStatus(status);
+    });
   }, []);
 
   const toggleTheme = () => {
@@ -122,9 +130,22 @@ export default function Home() {
   const countG = (sequence.match(/G/g) || []).length;
   const gcPercent = sequence.length > 0 ? (((countG + countC) / sequence.length) * 100).toFixed(1) : '0.0';
 
-  const handleGeneSearch = (e: React.FormEvent) => {
+  const handleGeneSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const query = searchGene.trim().toUpperCase();
+    setIsAnalyzing(true);
+    
+    // Try backend API first if online
+    if (backendStatus.online) {
+      const apiRes = await analyzeGeneSequence(sequence, query || 'CUSTOM_LOCUS', genome, pamType);
+      if (apiRes && apiRes.sequence) {
+        setSequence(apiRes.sequence);
+        setIsAnalyzing(false);
+        return;
+      }
+    }
+
+    // Local fallback sequence query
     if (query === 'EGFR') {
       setSequence(SAMPLE_EGFR);
     } else if (query === 'TP53') {
@@ -132,6 +153,7 @@ export default function Home() {
     } else {
       setSequence(SAMPLE_BRCA1);
     }
+    setIsAnalyzing(false);
   };
 
   const selectedGuide = MOCK_GUIDES.find(g => g.id === selectedGuideId) || MOCK_GUIDES[0];
@@ -165,9 +187,15 @@ export default function Home() {
               <Dna size={26} color="#ffffff" />
             </div>
             <div>
-              <h1 style={{ fontSize: '22px', fontWeight: '800', background: 'linear-gradient(to right, #38bdf8, #34d399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                CRISPR Guide RNA Designer & Analyzer
-              </h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <h1 style={{ fontSize: '22px', fontWeight: '800', background: 'linear-gradient(to right, #38bdf8, #34d399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                  CRISPR Guide RNA Designer & Analyzer
+                </h1>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '3px 10px', borderRadius: '12px', background: backendStatus.online ? 'rgba(52, 211, 153, 0.15)' : 'rgba(148, 163, 184, 0.15)', border: `1px solid ${backendStatus.online ? '#34D39940' : '#94A3B840'}`, fontSize: '11px', fontWeight: 700, color: backendStatus.online ? '#34D399' : '#94A3B8' }}>
+                  <Server size={12} />
+                  <span>{backendStatus.online ? 'FastAPI + LangGraph: Online' : 'Standalone Client Mode'}</span>
+                </div>
+              </div>
               <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                 CRISPOR Engine • Off-Target & Specificity Scoring • WebGPU 3D Biomolecular Viewer
               </p>
