@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bioinformatics": {
+      "command": "python",
+      "args": [
+        "./.agents/mcp/bioinformatics_mcp_server.py"
+      ],
+      "description": "Local bioinformatics tools: NCBI gene fetch, PAM site finder, DNA encoder, GC content, poly-T checker, gRNA candidate generation"
+    }
+  }
+}

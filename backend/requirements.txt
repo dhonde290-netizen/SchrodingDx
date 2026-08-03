@@ -2,7 +2,19 @@
 langgraph>=0.0.10
 langchain>=0.1.0
 fastapi>=0.110.0
-uvicorn>=0.28.0
+uvicorn[standard]>=0.23.0
 numpy>=1.26.0
 safetensors>=0.4.0
 pydantic>=2.6.0
+
+# PyTorch & ML Model Dependencies
+torch>=2.0.0
+pytorch-lightning>=2.0.0
+pandas
+scikit-learn
+httpx>=0.24.0
+requests
+
+# Bioinformatics & MCP Dependencies
+biopython>=1.81
+mcp>=1.0.0
