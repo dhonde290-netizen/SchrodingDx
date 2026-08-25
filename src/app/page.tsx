@@ -1,10 +1,9 @@
-'use me';
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useDeferredValue } from 'react';
+import dynamic from 'next/dynamic';
 import { SequenceMap, GuideCandidate } from '../components/SequenceMap';
 import { GuideTable } from '../components/GuideTable';
-import { GeneViewer } from '../components/GeneViewer';
 import { PrimerModal } from '../components/PrimerModal';
 import { HeroDemo } from '../components/ui/demo';
 import FooterDemo from '../components/ui/footer-demo';
@@ -12,6 +11,21 @@ import { FloatingAiAssistant } from '../components/ui/glowing-ai-chat-assistant'
 import GradientCardDemo from '../components/ui/gradient-card-demo';
 import { checkBackendHealth, analyzeGeneSequence, uploadAndParseBioFile } from '../lib/api';
 import { Dna, Download, Layers, Cpu, Sun, Moon, Target, Database, Search, Sparkles, RefreshCw, FileText, CheckCircle2, Server } from 'lucide-react';
+
+// ── Lazy-load 3D Viewer: only downloaded when user clicks "Switch to 3D" ───
+// Saves ~200KB+ from the initial page bundle when the viewer is never opened.
+const GeneViewer = dynamic(
+  () => import('../components/GeneViewer').then(m => ({ default: m.GeneViewer })),
+  {
+    loading: () => (
+      <div className="flex items-center justify-center h-64 rounded-lg bg-black/20 text-white/60 text-sm animate-pulse">
+        Loading 3D Helix Viewer…
+      </div>
+    ),
+    ssr: false,
+  }
+);
+
 
 const SAMPLE_BRCA1 = "CTTCCTTTGTCCCCAATCTGGGCGCGCGCCGGCGCCCCCTGGCGGCCTAAGGACTCGGCGCGCCGGAAGTGGCCAGGGCGGGGGCGACCTCGGCTCACAGCGCGCCCGGCTATTCTCGCAGCTCACCATGGATGATGATATCGCCGCGCTCGTCGTCGACAACGGCTCCGGCATGTGCAAGGCCGGCTTCGCGGGCGACGATGCCCCCCGGGCCGTCTTCCCCTCCATCGTGGGGCGCC";
 const SAMPLE_EGFR = "ATGCGACCCTCCGGGACGGCCGGGGCAGCGCTCCTGGCGCTGCTGGCTGCGCTCTGCCCGGCGAGTCGGGCTCTGGAGGAAAAGAAAGTTTGCCAAGGCACGAGTAACAAGCTCACGCAGTTGGGCACTTTTGAAGATCATTTTCTCAGCCTCCAGAGGATGTTCAATAACTGTGAGGTGGTCCTTGGGAATTTGGAAATTACCTATGTGCAGAGGAATTATGATCTTTCC";
@@ -95,6 +109,9 @@ const MOCK_GUIDES: GuideCandidate[] = [
 
 export default function Home() {
   const [sequence, setSequence] = useState<string>(SAMPLE_BRCA1);
+  // useDeferredValue: analytics (GC%, base counts) only recalculate when user
+  // pauses typing — prevents janky re-renders on every keystroke for long sequences.
+  const deferredSequence = useDeferredValue(sequence);
   const [genome, setGenome] = useState<string>("hg19");
   const [pamType, setPamType] = useState<string>("20bp-NGG");
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>("s45-");
