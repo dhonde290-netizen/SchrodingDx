@@ -1,4 +1,4 @@
-﻿# 02 — Complete System Architecture
+# 02 — Complete System Architecture
 
 > This document explains every single component of the platform — what it does, how it connects to everything else, and why we built it that way. Written for someone who has never seen the codebase before.
 
@@ -22,57 +22,325 @@
 
 ## 1. Big Picture — How Everything Connects
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        USER INTERFACE                               │
-│  Next.js 14 App (TypeScript) inside Tauri v2 Desktop Shell         │
-│                                                                     │
-│  [Hero Section] [Sequence Input] [Guide Table] [3D Viewer]         │
-│  [Feature Cards] [AI Chat Assistant] [Footer]                       │
-└──────────────────────────┬──────────────────────────────────────────┘
-                           │ HTTP REST Calls
-                           ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                        BACKEND API                                  │
-│  FastAPI (Python) — main.py                                         │
-│                                                                     │
-│  POST /api/analyze          ← Run full pipeline synchronously       │
-│  POST /api/pipeline/start   ← Start async pipeline                 │
-│  GET  /api/pipeline/status  ← Poll task progress                   │
-│  POST /api/pipeline/human-review ← Human override                  │
-│  POST /api/parse-file       ← Upload GenBank/FASTA/VCF             │
-└──────────────────────────┬──────────────────────────────────────────┘
-                           │ Function calls
-                           ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                   LANGGRAPH STATE MACHINE                           │
-│  langgraph_engine.py — LangGraphCRISPRPipeline                      │
-│                                                                     │
-│  Node 1: LitAgent      → Fetch sequence from NCBI + literature      │
-│  Node 2: DesignAgent   → Find PAM sites, design gRNA candidates     │
-│  Node 3: SafetyAgent   → Score gRNAs algorithmically + v3 DL model  │
-│  Node 4: RepairPredictor → Predict NHEJ/HDR/MMEJ probabilities      │
-│  Node 5: Orchestrator  → Route: success / retry / human_review      │
-└──────────┬──────────────────────────────────────────┬───────────────┘
-           │ Calls MCP tools                          │ Loads PyTorch models
-           ▼                                          ▼
-┌─────────────────────────┐          ┌─────────────────────────────────┐
-│  BIOINFORMATICS MCP     │          │  PYTORCH MODEL CLUSTER          │
-│  .agents/mcp/           │          │  backend/src/models/            │
-│                         │          │                                 │
-│  find_pam_sites()       │          │  OffTargetPredictorV3           │
-│  fetch_gene_sequence()  │          │  (CNN-BiLSTM-Transformer)       │
-│  encode_dna_sequence()  │          │  3-model ensemble               │
-│  calculate_gc_content() │          │                                 │
-│  check_poly_t()         │          │  RepairOutcomePredictor         │
-│  generate_candidates()  │          │  (CNN-BiGRU multi-head)         │
-└─────────────────────────┘          │                                 │
-                                     │  CRISPRActivityModel            │
-                                     │  (gateway.py — on-target score) │
-                                     └─────────────────────────────────┘
+> Four diagrams are provided below. Read them in order — each one zooms into a specific layer of the system.
+
+---
+
+### Diagram A — Full System Overview
+
+```mermaid
+graph TB
+    subgraph UI["🖥️ USER INTERFACE — Next.js 14 + Tauri v2 Desktop"]
+        Hero["Animated Hero Section"]
+        SeqInput["Sequence Input Panel<br/>(paste / gene search / file upload)"]
+        ParamPanel["Parameter Panel<br/>(Genome · PAM · Variant DB)"]
+        GuideTable["Guide RNA Candidate Table<br/>(MIT · CFD · Doench · Lindel · v3 Risk)"]
+        SeqMap["2D Sequence Track Map"]
+        Viewer3D["3D WebGPU Helix Viewer"]
+        PrimerModal["Primer Designer Modal"]
+        AiChat["Floating AI Chat Assistant"]
+        ThemeToggle["Dark / Light Mode Toggle"]
+        StatusBadge["Backend Status Badge"]
+    end
+
+    subgraph API["⚡ BACKEND API — FastAPI  ·  main.py  ·  port 8000"]
+        EP1["POST /api/analyze<br/>Synchronous full pipeline"]
+        EP2["POST /api/pipeline/start<br/>Async pipeline — returns task_id"]
+        EP3["GET /api/pipeline/status/:id<br/>Polling for async results"]
+        EP4["POST /api/pipeline/human-review<br/>Human override endpoint"]
+        EP5["POST /api/parse-file<br/>GenBank · VCF · FASTA parser"]
+        EP6["POST /predict/activity<br/>CRISPRActivityModel gateway"]
+    end
+
+    subgraph LG["🧠 LANGGRAPH STATE MACHINE — langgraph_engine.py"]
+        N1["Node 1 · LitAgent<br/>NCBI sequence fetch + literature citations"]
+        N2["Node 2 · DesignAgent<br/>PAM site scan · gRNA design · PAM validation"]
+        N3["Node 3 · SafetyAgent<br/>6 algorithmic scores + v3 ensemble DL scoring"]
+        N4["Node 4 · RepairPredictor<br/>NHEJ / HDR / MMEJ pathway probabilities"]
+        N5["Node 5 · Orchestrator<br/>Route: success ↔ retry ↔ needs_human"]
+        State[("GeneEditState<br/>Shared dictionary<br/>passed through all nodes")]
+    end
+
+    subgraph MCP["🧰 BIOINFORMATICS MCP SERVER — .agents/mcp/"]
+        T1["find_pam_sites()"]
+        T2["fetch_gene_sequence()"]
+        T3["encode_dna_sequence()"]
+        T4["calculate_gc_content()"]
+        T5["check_poly_t()"]
+        T6["generate_grna_candidates()"]
+        NCBI["🌐 NCBI E-utilities API<br/>(external)"]
+    end
+
+    subgraph ML["⚙️ PYTORCH MODEL CLUSTER — backend/src/models/"]
+        V3["OffTargetPredictorV3<br/>CNN → BiLSTM → Transformer<br/>3-model ensemble · ROC-AUC 0.94"]
+        Repair["RepairOutcomePredictor<br/>CNN → BiGRU → 3 heads<br/>NHEJ · HDR · MMEJ · Frameshift"]
+        Activity["CRISPRActivityModel<br/>CNN · On-target efficiency<br/>gateway.py"]
+        Ckpts[("📦 Trained Checkpoints<br/>member_1_seed42.ckpt<br/>member_2_seed123.ckpt<br/>member_3_seed777.ckpt<br/>repair_outcome_predictor.pt")]
+    end
+
+    subgraph Storage["💾 IN-MEMORY STATE STORE"]
+        DB[("STATE_CHECKPOINT_DB<br/>dict keyed by task_id<br/>holds GeneEditState snapshots")]
+    end
+
+    %% Frontend → API
+    SeqInput -->|"HTTP POST /api/analyze"| EP1
+    SeqInput -->|"HTTP POST /api/pipeline/start"| EP2
+    StatusBadge -->|"HTTP GET /"| API
+
+    %% API → LangGraph
+    EP1 -->|"run_full_pipeline()"| N1
+    EP2 -->|"initialize_state()"| N1
+    EP3 -->|"reads"| DB
+    EP4 -->|"step_orchestrator(override)"| N5
+
+    %% LangGraph node chain
+    N1 --> N2 --> N3 --> N4 --> N5
+    N5 -->|"score < 40 AND retries ≤ 5"| N2
+    N5 -->|"retries > 5"| HumanReview["👤 Human Review Required"]
+
+    %% State flows through all nodes
+    N1 & N2 & N3 & N4 & N5 <-->|"read/write"| State
+    State -->|"checkpoint after each node"| DB
+
+    %% LangGraph → MCP
+    N1 -->|"fetch_gene_sequence()"| T2
+    N2 -->|"find_pam_sites()"| T1
+    N2 -->|"calculate_gc_content()"| T4
+    N2 -->|"check_poly_t()"| T5
+    N2 -->|"encode_dna_sequence()"| T3
+    T2 -->|"Biopython Entrez"| NCBI
+
+    %% LangGraph → PyTorch
+    N3 -->|"predict_batch()"| V3
+    N4 -->|"predict_repair_outcome()"| Repair
+    EP6 -->|"forward()"| Activity
+
+    %% Models → Checkpoints
+    V3 & Repair & Activity <-->|"load/save"| Ckpts
+
+    %% File parser
+    EP5 -->|"strips headers"| SeqInput
+
+    %% Results back to UI
+    EP1 -->|"JSON response"| GuideTable
+    EP1 -->|"JSON response"| SeqMap
+    DB -->|"via /api/pipeline/status"| GuideTable
 ```
 
 ---
+
+### Diagram B — LangGraph Pipeline Node Flow (Detailed)
+
+```mermaid
+flowchart TD
+    Start(["🟢 Pipeline Start\nLangGraphCRISPRPipeline.run_full_pipeline()"])
+
+    subgraph Init["Initialize State"]
+        IS["Create GeneEditState\ntask_id · gene_symbol · sequence\npam_type · genome_assembly\nretry_count = 0\ncurrent_status = initializing"]
+    end
+
+    subgraph Node1["Node 1 — LitAgent  📚"]
+        L1{"Is sequence\nprovided?"}
+        L2["Call _fetch_gene_sequence_ncbi()\nBiopython → NCBI E-utilities\nReturns FASTA sequence"]
+        L3["Append literature citations\nto state['literature_context']"]
+        L4["Update status:\nliterature_search"]
+    end
+
+    subgraph Node2["Node 2 — DesignAgent  🔬"]
+        D1["Determine PAM type\nNGG · NNGRRT · TTTV · NAG"]
+        D2["Call _find_pam_sites(sequence, pam_pattern)\nScan + strand AND - strand with regex"]
+        D3{"For each candidate:\n_validate_pam(full_23bp, pam)?"}
+        D4["❌ Rejected — hard reject\nLog to state['errors']"]
+        D5["✅ Accepted\nCompute: GC%, poly-T check\nencode_dna_sequence()"]
+        D6["Auto-populate on_target_cut_site\n60bp context around first candidate"]
+        D7["Store up to 6 candidates\nstate['proposed_grnas']"]
+        D8["Update status: designing"]
+    end
+
+    subgraph Node3["Node 3 — SafetyAgent  🛡️"]
+        S1["For each gRNA candidate:"]
+        S2["Algorithmic Scores\ncompute_mit_score()\ncompute_cfd_score()\ncompute_doench_score()\ncompute_lindel_score()"]
+        S3["Generate 24 mismatch variants\n_generate_mismatch_variants()\n1-mm · 2-mm · 3-mm · PAM variants"]
+        S4{"v3 ensemble\ncheckpoints found?"}
+        S5["Load 3 PyTorch models\n(lazy, cached after first load)"]
+        S6["predict_batch() × 3 models\nAverage predictions\nTemperature calibrate"]
+        S7["Assign risk level\nHIGH ≥ 0.7 · MEDIUM ≥ 0.4 · LOW"]
+        S8["Fallback: risk = UNKNOWN"]
+        S9["Update state with all scores\nUpdate status: validating"]
+    end
+
+    subgraph Node4["Node 4 — RepairPredictor  🔧"]
+        R1{"on_target_cut_site\nset and ≥ 20bp?"}
+        R2["Encode 60bp sequence\ncompute 6 global scalars"]
+        R3["Run RepairOutcomePredictor\nCNN → BiGRU → 3 heads"]
+        R4["Output:\npathway_probabilities (NHEJ/HDR/MMEJ/Other)\nframeshift_probability\nestimated_deletion_bp\nko_efficiency_estimate"]
+        R5["Generate recommendation\nbased on desired_repair_outcome"]
+        R6["Update state['repair_outcome_prediction']"]
+        R7["Log: cut_site too short\nSkip prediction"]
+    end
+
+    subgraph Node5["Node 5 — Orchestrator  🎛️"]
+        O1{"human_override\nset?"}
+        O2["✅ status = success\nPipeline complete"]
+        O3{"highest MIT score\n≥ 40?"}
+        O4["✅ status = success"]
+        O5["retry_count += 1\nAppend error to state"]
+        O6{"retry_count > 5?"}
+        O7["⚠️ status = needs_human\nEscalate to human review"]
+        O8["🔄 status = designing\nLoop back to Node 2"]
+    end
+
+    End(["🏁 Return GeneEditState\nto FastAPI → JSON response"])
+
+    Start --> Init --> Node1
+    L1 -->|No sequence| L2 --> L3 --> L4
+    L1 -->|Has sequence| L3 --> L4
+    L4 --> Node2
+    D1 --> D2 --> D3
+    D3 -->|"PAM invalid"| D4 --> D3
+    D3 -->|"PAM valid"| D5 --> D6 --> D7 --> D8 --> Node3
+    S1 --> S2 --> S3 --> S4
+    S4 -->|"Yes"| S5 --> S6 --> S7 --> S9
+    S4 -->|"No"| S8 --> S9
+    S9 --> Node4
+    R1 -->|"Yes"| R2 --> R3 --> R4 --> R5 --> R6 --> Node5
+    R1 -->|"No"| R7 --> Node5
+    O1 -->|"Yes"| O2 --> End
+    O1 -->|"No"| O3
+    O3 -->|"Yes"| O4 --> End
+    O3 -->|"No"| O5 --> O6
+    O6 -->|"Yes"| O7 --> End
+    O6 -->|"No"| O8 --> Node2
+```
+
+---
+
+### Diagram C — PyTorch Model Architectures
+
+```mermaid
+graph LR
+    subgraph V3["OffTargetPredictorV3  —  off_target_predictor_v3.py"]
+        direction TB
+        IN3["Input: gRNA 23bp + DNA 23bp\n+ mismatch_flags + bulge_flags"]
+        FE["Feature Engineering\n14 biological channels per position\n4x gRNA one-hot · 4x DNA one-hot\nmatch · transition · transversion\nbulge · PAM zone · seed zone"]
+        GS["9 Global Scalars\nGC gRNA · GC DNA · n_mismatches\nn_seed_mm · n_bulge · PAM strength\ntransition ratio · seed GC · has_GG"]
+        CNN3["Multi-scale CNN\n3 parallel Conv1d\nkernels: 3, 5, 7\n→ 96 channels"]
+        LSTM["BiLSTM\n2 layers · hidden=64\nbidirectional\n→ 128 channels"]
+        TRANS["Transformer Encoder\n2 layers · 4 heads\nd_model=128\npre-norm"]
+        ATTN["Attention-Weighted Pooling\n→ 128-dim vector\n(attention weights = XAI heatmap)"]
+        CONCAT["Concat with 9 scalars\n→ 137-dim vector"]
+        MLP3["MLP Head\n137 → 128 → 64 → 1\nGELU · LayerNorm · Dropout 0.2"]
+        TEMP["Temperature Scaling\nlogit / T  (T is learnable)"]
+        OUT3["Output:\ncleavage_prob [0,1]\nattn_heatmap [23 values]"]
+        IN3 --> FE & GS
+        FE --> CNN3 --> LSTM --> TRANS --> ATTN
+        ATTN --> CONCAT
+        GS --> CONCAT
+        CONCAT --> MLP3 --> TEMP --> OUT3
+    end
+
+    subgraph ROP["RepairOutcomePredictor  —  repair_outcome_predictor.py"]
+        direction TB
+        INR["Input: 60bp cut-site sequence\n20bp upstream + PAM + 37bp downstream"]
+        OH["One-hot encoding\n[60 × 4] FloatTensor"]
+        SC6["6 Global Scalars\nGC at cut site · GC overall\nmicrohomology score · poly-A flag\nGC seed · purine ratio"]
+        CNNR["Multi-scale CNN\nkernels: 2, 3, 4\nAdaptiveMaxPool → 60\n→ 96 channels"]
+        GRU["BiGRU\n2 layers · hidden=64\nbidirectional\n→ 128 channels"]
+        ATTNR["Attention Pooling\n→ 128-dim vector"]
+        CONCATR["Concat with 6 scalars\n→ 134-dim vector"]
+        H1["pathway_head\n134→64→32→4\nSoftmax\nNHEJ·HDR·MMEJ·Other"]
+        H2["frameshift_head\n134→32→1\nSigmoid\nP(frameshift)"]
+        H3["deletion_head\n134→32→1\nReLU\nEstimated bp deleted"]
+        INR --> OH & SC6
+        OH --> CNNR --> GRU --> ATTNR --> CONCATR
+        SC6 --> CONCATR
+        CONCATR --> H1 & H2 & H3
+    end
+
+    subgraph ACT["CRISPRActivityModel  —  crispr_activity_model.py"]
+        direction TB
+        INA["Input: 23bp guide sequence\ninteger-encoded [0-4]"]
+        EMB["Embedding layer\nvocab_size=5, dim=8"]
+        CNNA["CNN layers\nextract sequence motifs"]
+        OUTA["Output: activity score [0, 1]\non-target cleavage efficiency"]
+        INA --> EMB --> CNNA --> OUTA
+    end
+```
+
+---
+
+### Diagram D — Full Data Lifecycle (One Analysis Request)
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant FE as Next.js Frontend
+    participant API as FastAPI (main.py)
+    participant LG as LangGraph Engine
+    participant MCP as MCP Server
+    participant NCBI as NCBI E-utilities
+    participant V3 as OffTargetPredictorV3
+    participant RP as RepairOutcomePredictor
+    participant DB as StateCheckpointDB
+
+    User->>FE: Type "BRCA1", click Fetch Sequence
+    FE->>API: POST /api/analyze<br/>{sequence, gene_symbol, genome_assembly, pam_type}
+    API->>LG: run_full_pipeline("BRCA1", seq, "hg38", "20bp-NGG")
+
+    Note over LG: Node 1 — LitAgent
+    LG->>MCP: _fetch_gene_sequence_ncbi("BRCA1")
+    MCP->>NCBI: Entrez.esearch("BRCA1 mRNA")
+    NCBI-->>MCP: NM_007294 record
+    MCP->>NCBI: Entrez.efetch(id, rettype=fasta)
+    NCBI-->>MCP: FASTA sequence (3.8kb)
+    MCP-->>LG: {sequence: "ATCG...", length_bp: 3800}
+    LG->>DB: checkpoint state (status=literature_search)
+
+    Note over LG: Node 2 — DesignAgent
+    LG->>MCP: _find_pam_sites(sequence, "NGG")
+    MCP-->>LG: [{position:14, strand:"+", grna:"ATCG...", pam:"AGG"}, ...]
+    loop For each PAM candidate
+        LG->>LG: _validate_pam(full_23bp, "NGG") → regex check
+        LG->>MCP: _calculate_gc_content(protospacer)
+        LG->>MCP: _check_poly_t(protospacer)
+        LG->>MCP: _encode_dna_sequence(full_23bp)
+    end
+    LG->>DB: checkpoint (6 candidates, status=designing)
+
+    Note over LG: Node 3 — SafetyAgent
+    loop For each of 6 gRNA candidates
+        LG->>LG: compute_mit_score(), compute_doench_score(), etc.
+        LG->>LG: _generate_mismatch_variants(gRNA, n=24)
+        LG->>V3: predict_batch(gRNA, 24 variants) × 3 ensemble members
+        V3-->>LG: [{cleavage_prob, risk_level, attention_heatmap}, ...]
+        LG->>LG: Average ensemble predictions, apply temperature calibration
+    end
+    LG->>DB: checkpoint (all scores attached, status=validating)
+
+    Note over LG: Node 4 — RepairPredictor
+    LG->>RP: predict_repair_outcome(on_target_cut_site_60bp)
+    RP-->>LG: {NHEJ:0.65, HDR:0.20, MMEJ:0.12, frameshift_prob:0.72, ...}
+    LG->>DB: checkpoint (repair prediction added)
+
+    Note over LG: Node 5 — Orchestrator
+    LG->>LG: Check highest MIT score
+    alt MIT ≥ 40
+        LG->>DB: checkpoint (status=success)
+    else MIT < 40 AND retries ≤ 5
+        LG->>DB: checkpoint (retry_count++)
+        LG->>LG: Loop back to Node 2
+    else retries > 5
+        LG->>DB: checkpoint (status=needs_human)
+    end
+
+    LG-->>API: Return final GeneEditState
+    API-->>FE: JSON {task_id, candidates, safety_evaluations, repair_prediction}
+    FE->>User: Render GuideTable + SequenceMap + scores
+```
+
+---
+
+
 
 ## 2. Layer 1: Frontend (What the User Sees)
 
