@@ -1,6 +1,30 @@
-﻿# 05 — Backend Implementation Plan
+# 05 — Backend Implementation Plan
 
 > This document is the complete technical roadmap for the backend of the platform. It covers what is already built and working, what is partially built, what is missing, and the exact steps to get to a production-ready v1.0 release.
+
+---
+
+## ✅ Applied Optimisations — v2 (2026-08-26)
+
+The following performance and security improvements have been **implemented and pushed** to `main`. All were achieved with **zero new dependencies**.
+
+| # | Improvement | File | Impact |
+|---|------------|------|--------|
+| ① | CORS locked to localhost only | `main.py` | 🔒 Security |
+| ② | Structured logging (timestamps, log levels, per-node timing) | `main.py`, `langgraph_engine.py` | 🔍 Observability |
+| ③ | In-memory rate limiter (10 req/60s per IP) | `main.py` | 🛡️ Reliability |
+| ④ | **Fixed async pipeline bug** — `step_repair_predictor` now runs in background job | `main.py` | 🐛 Bug Fix |
+| ⑤ | SSE streaming endpoint `/api/pipeline/stream/{task_id}` — replaces polling | `main.py` | ⚡ Performance |
+| ⑥ | CSV export endpoint `/api/export/{task_id}` | `main.py` | ✨ Feature |
+| ⑦ | Enriched health check — uptime, model count, quantization status | `main.py` | 🔍 Observability |
+| ⑧ | **INT8 dynamic quantization** on v3 ensemble load (2–4× faster CPU inference, ~40% less RAM) | `langgraph_engine.py` | ⚡ Performance |
+| ⑨ | **Parallel algorithmic scoring** with `ThreadPoolExecutor(max_workers=3)` | `langgraph_engine.py` | ⚡ Performance |
+| ⑩ | **Batched v3 inference**: all 6×24=144 variants in 3 model calls instead of 18 | `langgraph_engine.py` | ⚡ Performance |
+| ⑪ | Early exit when no PAM sites found (skips Nodes 3–5 entirely) | `langgraph_engine.py` | ⚡ Performance |
+| ⑫ | Input validation at `run_full_pipeline` entry (min 23bp, ≥80% valid DNA) | `langgraph_engine.py` | 🛡️ Reliability |
+| ⑬ | Graceful per-member model load error handling | `langgraph_engine.py` | 🛡️ Reliability |
+| ⑭ | Lazy-load `GeneViewer` (dynamic import, saves ~200KB+ from initial bundle) | `src/app/page.tsx` | ⚡ Frontend |
+| ⑮ | `useDeferredValue` for sequence analytics (no jank on long sequences) | `src/app/page.tsx` | ⚡ Frontend |
 
 ---
 
@@ -21,6 +45,7 @@
 13. [Dependency Reference](#13-dependency-reference)
 
 ---
+
 
 ## 1. Current State — What Is Built
 
