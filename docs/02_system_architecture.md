@@ -340,7 +340,112 @@ sequenceDiagram
 
 ---
 
+## Why Each Node Matters — Plain English
 
+The 5 LangGraph nodes together form the "brain" of the platform. Here is why each one exists and what would go wrong if it were removed.
+
+---
+
+### 🟦 Node 1 — LitAgent (The Librarian)
+
+**What it does in one sentence:** Finds and loads the raw DNA sequence if you only gave a gene name, and gathers published research context about the gene.
+
+**Why it matters:**
+Most researchers don't have a raw DNA sequence ready — they just know the gene they want to edit (e.g. *BRCA1* or *TP53*). Without this node, the user would have to manually visit NCBI's website, search for the gene, download the FASTA file, strip the header, and paste it into the app. That's a 5-step manual process replaced by typing one word.
+
+The literature context it adds (citation summaries) also reminds the scientist which published studies are relevant to their experiment — especially useful when choosing between multiple candidate gRNAs that score similarly.
+
+**What breaks without it:** You'd have to supply the full DNA sequence manually every time. Gene-name-only searches would fail entirely.
+
+**Analogy:** It's like a research assistant who goes to the library, finds the right textbook chapter, photocopies it, and brings it to your desk — so you can start working immediately instead of spending hours hunting for source material.
+
+---
+
+### 🟩 Node 2 — DesignAgent (The Engineer)
+
+**What it does in one sentence:** Scans the entire DNA sequence to find every valid cut site, then selects the best candidate guide RNA sequences.
+
+**Why it matters:**
+CRISPR doesn't cut at random — Cas9 can only cut at specific positions where a PAM sequence exists (e.g., `NGG` for SpCas9). In a 3,000-letter gene, there might be 200+ possible PAM sites, spread across both the forward and reverse strands. Checking each one manually would take hours.
+
+This node also performs **deterministic PAM validation** — it uses a regex pattern match to guarantee 100% that every candidate actually has a valid PAM. This is a critical safety measure: it prevents the AI from "hallucinating" PAM sites, which is a real risk when LLMs generate gRNA candidates without hard validation rules.
+
+**What breaks without it:** You'd have no guide RNA candidates at all. The rest of the pipeline has nothing to score or evaluate.
+
+**Analogy:** It's like a locksmith who first inspects an entire wall of locks to find all the ones that fit a specific key shape, rather than randomly trying keys and hoping one works.
+
+---
+
+### 🟥 Node 3 — SafetyAgent (The Safety Inspector)
+
+**What it does in one sentence:** Scores every candidate guide RNA for how likely it is to accidentally cut the wrong part of the genome — using both mathematical formulas and a trained AI model.
+
+**Why it matters:**
+This is arguably the most important node in the pipeline. Off-target cutting is the single biggest safety concern in CRISPR experiments. If your guide RNA cuts an unintended gene — especially a tumour suppressor gene — it could cause cancer or cell death in the cells being treated.
+
+The node runs **two layers of safety checks in sequence:**
+
+1. **Six algorithmic scores** (MIT, CFD, Doench, Lindel, Moreno, OOF) — fast, rule-based, catch obvious problems
+2. **v3 deep learning ensemble** — the 3-model CNN-BiLSTM-Transformer, trained and tested against published experimental data (ROC-AUC 0.94) — catches subtle off-target risks the algorithms alone would miss
+
+It generates 24 synthetic mismatch variant sequences per gRNA (simulating real genomic off-target sites) and scores each one. This is equivalent to checking 144 potential off-target sites (24 variants × 6 gRNAs) in milliseconds.
+
+**What breaks without it:** You'd be designing gRNAs blind to their safety profile. You might recommend a guide that looks good on paper (high MIT score) but is secretly dangerous because it matches and cuts 3 other places in the genome.
+
+**Analogy:** It's like a flight safety engineer who doesn't just check if the engine turns on, but runs 24 simulated failure scenarios to make sure the plane won't crash under realistic conditions.
+
+---
+
+### 🟨 Node 4 — RepairPredictor (The Fortune Teller)
+
+**What it does in one sentence:** Predicts what the cell will actually do after Cas9 makes the cut — which repair pathway it will use, and whether the final result will be a useful edit.
+
+**Why it matters:**
+Here is a misconception many people have about CRISPR: *Cas9 does not edit DNA — it only cuts it. The cell does the actual editing through its own repair machinery.*
+
+And the cell has 3 different repair choices (NHEJ, HDR, MMEJ), each producing a completely different biological outcome:
+
+| Repair Pathway | What It Does | When You Want It |
+|---------------|-------------|-----------------|
+| NHEJ | Fast, sloppy — creates random insertions/deletions | Knocking OUT (disabling) a gene |
+| HDR | Precise — uses a template to fix the sequence | Correcting a broken gene |
+| MMEJ | Predictable deletion based on nearby repeats | Specific engineering applications |
+
+Without this node, a scientist might design a perfect cut site but end up with the wrong repair outcome. For example: you want to knock out a cancer gene, so you need NHEJ with a frameshift mutation — but if this particular DNA sequence strongly promotes HDR, the cell will repair it cleanly and the cancer gene keeps working. Your experiment fails silently.
+
+**What breaks without it:** Researchers would have no prediction of repair outcome. They'd discover the mistake in the wet lab weeks later, after sequencing hundreds of cells. This node saves weeks of failed experiments.
+
+**Analogy:** It's like predicting whether a broken vase will be glued back together (HDR — precise repair), swept into the bin (NHEJ → disruptive mutation), or partially patched leaving a visible gap (MMEJ). You want to know *before* you break it, not after.
+
+---
+
+### 🟪 Node 5 — Orchestrator (The Quality Controller)
+
+**What it does in one sentence:** Decides whether the results are good enough to return to the user, or whether the pipeline should retry — and escalates to a human scientist if repeated retries all fail.
+
+**Why it matters:**
+Not every DNA sequence has good CRISPR target sites. Some genes sit in regions with poor GC content, no suitable PAM sites, or unavoidable off-target risk. Without a quality check, the system would silently return bad results — guides with an MIT score of 15, or guides flagged HIGH risk — and the researcher might not notice.
+
+The Orchestrator enforces a **minimum quality threshold** (MIT score ≥ 40). If the threshold is not met, it sends the pipeline back to Node 2 to try again with different parameters (up to 5 times). If all 5 retries fail, instead of giving up silently, it sets `status = "needs_human"` — alerting the researcher that manual intervention is required, perhaps by choosing a different target region or switching to a different Cas9 variant.
+
+The **human-in-the-loop (HITL) design** is a deliberate safety principle: the system should never autonomously recommend dangerous or low-quality guides without a human having the final say.
+
+**What breaks without it:** The pipeline would return the very first result it finds, no matter how poor the quality. There would be no retry logic, no minimum quality bar, and no escalation path. You could silently receive junk results and not know it.
+
+**Analogy:** It's like a quality control manager at the end of a factory assembly line — inspecting every product before it ships. If a product fails inspection, they send it back for rework. If it keeps failing, they call the senior engineer instead of shipping defective units.
+
+---
+
+### 🔁 Why the Retry Loop Exists
+
+The retry loop (`Node 5 → back to Node 2`) is subtle but important. On each retry, the system can try variations of the approach:
+- Target a different region of the sequence (if a longer sequence was provided)
+- Try a different PAM type (e.g. switch from strict NGG to relaxed NAG)
+- Loosen the GC content filter slightly to find more candidates
+
+This mimics what an experienced scientist would actually do: if the first set of guide designs fails quality control, you don't give up — you try a different approach. The system does this automatically, up to 5 times, before calling for human help.
+
+---
 
 ## 2. Layer 1: Frontend (What the User Sees)
 
