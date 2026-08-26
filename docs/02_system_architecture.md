@@ -32,8 +32,8 @@
 graph TB
     subgraph UI["🖥️ USER INTERFACE — Next.js 14 + Tauri v2 Desktop"]
         Hero["Animated Hero Section"]
-        SeqInput["Sequence Input Panel<br/>(paste / gene search / file upload)"]
-        ParamPanel["Parameter Panel<br/>(Genome · PAM · Variant DB)"]
+        SeqInput["Sequence Input Panel<br/>(upload report / gene search / paste)"]
+        ParamPanel["Parameter Panel<br/>(Genome · AI Nuclease Recommender · Variant DB)"]
         GuideTable["Guide RNA Candidate Table<br/>(MIT · CFD · Doench · Lindel · v3 Risk)"]
         SeqMap["2D Sequence Track Map"]
         Viewer3D["3D WebGPU Helix Viewer"]
@@ -54,10 +54,11 @@ graph TB
 
     subgraph LG["🧠 LANGGRAPH STATE MACHINE — langgraph_engine.py"]
         N1["Node 1 · LitAgent<br/>NCBI sequence fetch + literature citations"]
-        N2["Node 2 · DesignAgent<br/>PAM site scan · gRNA design · PAM validation"]
-        N3["Node 3 · SafetyAgent<br/>6 algorithmic scores + v3 ensemble DL scoring"]
-        N4["Node 4 · RepairPredictor<br/>NHEJ / HDR / MMEJ pathway probabilities"]
-        N5["Node 5 · Orchestrator<br/>Route: success ↔ retry ↔ needs_human"]
+        N2["Node 2 · NucleaseRecommender<br/>AI recommends optimal Cas enzyme"]
+        N3["Node 3 · DesignAgent<br/>PAM site scan · gRNA design · PAM validation"]
+        N4["Node 4 · SafetyAgent<br/>6 algorithmic scores + v3 ensemble DL scoring"]
+        N5["Node 5 · RepairPredictor<br/>NHEJ / HDR / MMEJ pathway probabilities"]
+        N6["Node 6 · Orchestrator<br/>Route: success ↔ retry ↔ needs_human"]
         State[("GeneEditState<br/>Shared dictionary<br/>passed through all nodes")]
     end
 
@@ -91,28 +92,28 @@ graph TB
     EP1 -->|"run_full_pipeline()"| N1
     EP2 -->|"initialize_state()"| N1
     EP3 -->|"reads"| DB
-    EP4 -->|"step_orchestrator(override)"| N5
+    EP4 -->|"step_orchestrator(override)"| N6
 
     %% LangGraph node chain
-    N1 --> N2 --> N3 --> N4 --> N5
-    N5 -->|"score < 40 AND retries ≤ 5"| N2
-    N5 -->|"retries > 5"| HumanReview["👤 Human Review Required"]
+    N1 --> N2 --> N3 --> N4 --> N5 --> N6
+    N6 -->|"score < 40 AND retries ≤ 5"| N3
+    N6 -->|"retries > 5"| HumanReview["👤 Human Review Required"]
 
     %% State flows through all nodes
-    N1 & N2 & N3 & N4 & N5 <-->|"read/write"| State
+    N1 & N2 & N3 & N4 & N5 & N6 <-->|"read/write"| State
     State -->|"checkpoint after each node"| DB
 
     %% LangGraph → MCP
     N1 -->|"fetch_gene_sequence()"| T2
-    N2 -->|"find_pam_sites()"| T1
-    N2 -->|"calculate_gc_content()"| T4
-    N2 -->|"check_poly_t()"| T5
-    N2 -->|"encode_dna_sequence()"| T3
+    N3 -->|"find_pam_sites()"| T1
+    N3 -->|"calculate_gc_content()"| T4
+    N3 -->|"check_poly_t()"| T5
+    N3 -->|"encode_dna_sequence()"| T3
     T2 -->|"Biopython Entrez"| NCBI
 
     %% LangGraph → PyTorch
-    N3 -->|"predict_batch()"| V3
-    N4 -->|"predict_repair_outcome()"| Repair
+    N4 -->|"predict_batch()"| V3
+    N5 -->|"predict_repair_outcome()"| Repair
     EP6 -->|"forward()"| Activity
 
     %% Models → Checkpoints
@@ -146,7 +147,13 @@ flowchart TD
         L4["Update status:\nliterature_search"]
     end
 
-    subgraph Node2["Node 2 — DesignAgent  🔬"]
+    subgraph Node2["Node 2 — NucleaseRecommender  🤖"]
+        NR1["Analyze sequence characteristics\n(GC content, AT-rich regions)"]
+        NR2["AI Model predicts optimal Cas enzyme\n(e.g., SpCas9, SaCas9)"]
+        NR3["Update state['pam_type']\nUpdate status: recommending"]
+    end
+
+    subgraph Node3["Node 3 — DesignAgent  🔬"]
         D1["Determine PAM type\nNGG · NNGRRT · TTTV · NAG"]
         D2["Call _find_pam_sites(sequence, pam_pattern)\nScan + strand AND - strand with regex"]
         D3{"For each candidate:\n_validate_pam(full_23bp, pam)?"}
@@ -157,7 +164,7 @@ flowchart TD
         D8["Update status: designing"]
     end
 
-    subgraph Node3["Node 3 — SafetyAgent  🛡️"]
+    subgraph Node4["Node 4 — SafetyAgent  🛡️"]
         S1["For each gRNA candidate:"]
         S2["Algorithmic Scores\ncompute_mit_score()\ncompute_cfd_score()\ncompute_doench_score()\ncompute_lindel_score()"]
         S3["Generate 24 mismatch variants\n_generate_mismatch_variants()\n1-mm · 2-mm · 3-mm · PAM variants"]
@@ -169,7 +176,7 @@ flowchart TD
         S9["Update state with all scores\nUpdate status: validating"]
     end
 
-    subgraph Node4["Node 4 — RepairPredictor  🔧"]
+    subgraph Node5["Node 5 — RepairPredictor  🔧"]
         R1{"on_target_cut_site\nset and ≥ 20bp?"}
         R2["Encode 60bp sequence\ncompute 6 global scalars"]
         R3["Run RepairOutcomePredictor\nCNN → BiGRU → 3 heads"]
@@ -179,7 +186,7 @@ flowchart TD
         R7["Log: cut_site too short\nSkip prediction"]
     end
 
-    subgraph Node5["Node 5 — Orchestrator  🎛️"]
+    subgraph Node6["Node 6 — Orchestrator  🎛️"]
         O1{"human_override\nset?"}
         O2["✅ status = success\nPipeline complete"]
         O3{"highest MIT score\n≥ 40?"}
@@ -187,7 +194,7 @@ flowchart TD
         O5["retry_count += 1\nAppend error to state"]
         O6{"retry_count > 5?"}
         O7["⚠️ status = needs_human\nEscalate to human review"]
-        O8["🔄 status = designing\nLoop back to Node 2"]
+        O8["🔄 status = designing\nLoop back to Node 3"]
     end
 
     End(["🏁 Return GeneEditState\nto FastAPI → JSON response"])
@@ -196,21 +203,22 @@ flowchart TD
     L1 -->|No sequence| L2 --> L3 --> L4
     L1 -->|Has sequence| L3 --> L4
     L4 --> Node2
+    NR1 --> NR2 --> NR3 --> Node3
     D1 --> D2 --> D3
     D3 -->|"PAM invalid"| D4 --> D3
-    D3 -->|"PAM valid"| D5 --> D6 --> D7 --> D8 --> Node3
+    D3 -->|"PAM valid"| D5 --> D6 --> D7 --> D8 --> Node4
     S1 --> S2 --> S3 --> S4
     S4 -->|"Yes"| S5 --> S6 --> S7 --> S9
     S4 -->|"No"| S8 --> S9
-    S9 --> Node4
-    R1 -->|"Yes"| R2 --> R3 --> R4 --> R5 --> R6 --> Node5
-    R1 -->|"No"| R7 --> Node5
+    S9 --> Node5
+    R1 -->|"Yes"| R2 --> R3 --> R4 --> R5 --> R6 --> Node6
+    R1 -->|"No"| R7 --> Node6
     O1 -->|"Yes"| O2 --> End
     O1 -->|"No"| O3
     O3 -->|"Yes"| O4 --> End
     O3 -->|"No"| O5 --> O6
     O6 -->|"Yes"| O7 --> End
-    O6 -->|"No"| O8 --> Node2
+    O6 -->|"No"| O8 --> Node3
 ```
 
 ---
@@ -296,7 +304,12 @@ sequenceDiagram
     MCP-->>LG: {sequence: "ATCG...", length_bp: 3800}
     LG->>DB: checkpoint state (status=literature_search)
 
-    Note over LG: Node 2 — DesignAgent
+    Note over LG: Node 2 — NucleaseRecommender
+    LG->>LG: Analyze sequence characteristics (GC%, AT-rich)
+    LG->>LG: Recommend optimal Cas enzyme
+    LG->>DB: checkpoint (status=recommending)
+
+    Note over LG: Node 3 — DesignAgent
     LG->>MCP: _find_pam_sites(sequence, "NGG")
     MCP-->>LG: [{position:14, strand:"+", grna:"ATCG...", pam:"AGG"}, ...]
     loop For each PAM candidate
@@ -307,7 +320,7 @@ sequenceDiagram
     end
     LG->>DB: checkpoint (6 candidates, status=designing)
 
-    Note over LG: Node 3 — SafetyAgent
+    Note over LG: Node 4 — SafetyAgent
     loop For each of 6 gRNA candidates
         LG->>LG: compute_mit_score(), compute_doench_score(), etc.
         LG->>LG: _generate_mismatch_variants(gRNA, n=24)
@@ -317,18 +330,18 @@ sequenceDiagram
     end
     LG->>DB: checkpoint (all scores attached, status=validating)
 
-    Note over LG: Node 4 — RepairPredictor
+    Note over LG: Node 5 — RepairPredictor
     LG->>RP: predict_repair_outcome(on_target_cut_site_60bp)
     RP-->>LG: {NHEJ:0.65, HDR:0.20, MMEJ:0.12, frameshift_prob:0.72, ...}
     LG->>DB: checkpoint (repair prediction added)
 
-    Note over LG: Node 5 — Orchestrator
+    Note over LG: Node 6 — Orchestrator
     LG->>LG: Check highest MIT score
     alt MIT ≥ 40
         LG->>DB: checkpoint (status=success)
     else MIT < 40 AND retries ≤ 5
         LG->>DB: checkpoint (retry_count++)
-        LG->>LG: Loop back to Node 2
+        LG->>LG: Loop back to Node 3
     else retries > 5
         LG->>DB: checkpoint (status=needs_human)
     end
@@ -342,7 +355,7 @@ sequenceDiagram
 
 ## Why Each Node Matters — Plain English
 
-The 5 LangGraph nodes together form the "brain" of the platform. Here is why each one exists and what would go wrong if it were removed.
+The 6 LangGraph nodes together form the "brain" of the platform. Here is why each one exists and what would go wrong if it were removed.
 
 ---
 
@@ -361,7 +374,20 @@ The literature context it adds (citation summaries) also reminds the scientist w
 
 ---
 
-### 🟩 Node 2 — DesignAgent (The Engineer)
+### 🤖 Node 2 — NucleaseRecommender (The Consultant)
+
+**What it does in one sentence:** Analyzes the target DNA and automatically recommends the optimal Cas enzyme for the experiment (e.g., SpCas9 vs SaCas9 vs Cas12a).
+
+**Why it matters:**
+Different Cas enzymes have different requirements. SpCas9 is the standard, but it requires a very specific PAM sequence (NGG) and struggles in AT-rich regions. Cas12a is better for AT-rich genomes and produces staggered cuts which are favorable for certain repairs. Without this node, a scientist would manually select an enzyme, potentially choosing one that is suboptimal or mathematically guaranteed to fail for that specific region.
+By using an AI recommendation, the system ensures the foundation of the CRISPR edit is matched to the biological reality of the patient's DNA.
+
+**What breaks without it:** The user has to manually select a PAM type and Cas engine from a dropdown, guessing which is best.
+**Analogy:** It's like asking a master builder which type of saw to use before you start cutting a specific type of wood, instead of just grabbing the default saw and hoping it doesn't splinter.
+
+---
+
+### 🟩 Node 3 — DesignAgent (The Engineer)
 
 **What it does in one sentence:** Scans the entire DNA sequence to find every valid cut site, then selects the best candidate guide RNA sequences.
 
@@ -376,7 +402,7 @@ This node also performs **deterministic PAM validation** — it uses a regex pat
 
 ---
 
-### 🟥 Node 3 — SafetyAgent (The Safety Inspector)
+### 🟥 Node 4 — SafetyAgent (The Safety Inspector)
 
 **What it does in one sentence:** Scores every candidate guide RNA for how likely it is to accidentally cut the wrong part of the genome — using both mathematical formulas and a trained AI model.
 
@@ -396,7 +422,7 @@ It generates 24 synthetic mismatch variant sequences per gRNA (simulating real g
 
 ---
 
-### 🟨 Node 4 — RepairPredictor (The Fortune Teller)
+### 🟨 Node 5 — RepairPredictor (The Fortune Teller)
 
 **What it does in one sentence:** Predicts what the cell will actually do after Cas9 makes the cut — which repair pathway it will use, and whether the final result will be a useful edit.
 
@@ -419,7 +445,7 @@ Without this node, a scientist might design a perfect cut site but end up with t
 
 ---
 
-### 🟪 Node 5 — Orchestrator (The Quality Controller)
+### 🟪 Node 6 — Orchestrator (The Quality Controller)
 
 **What it does in one sentence:** Decides whether the results are good enough to return to the user, or whether the pipeline should retry — and escalates to a human scientist if repeated retries all fail.
 

@@ -1,4 +1,4 @@
-﻿# 01 — Project Concept & Complete Details
+# 01 — Project Concept & Complete Details
 
 > **What is this project?**
 > An AI-powered desktop and web platform that automates the full workflow of designing a CRISPR gene-editing experiment — from loading a raw DNA sequence all the way to predicting how the cell will repair itself after the cut. It runs as a Progressive Web App (PWA) installable on any device, and also as a native desktop application via Tauri.
@@ -131,7 +131,7 @@ There are 3 major challenges:
 | Finding efficient targets | 6 algorithmic scores: MIT, Doench, CFD, Lindel, Moreno, OOF — run in parallel |
 | Off-target screening | OffTargetPredictorV3 — CNN-BiLSTM-Transformer ensemble, ROC-AUC 0.94, 144 variants per run |
 | Repair outcome prediction | RepairOutcomePredictor — CNN-BiGRU (NHEJ/HDR/MMEJ probabilities) |
-| Pipeline orchestration | LangGraph 5-node State Machine with retry loop and human-in-the-loop |
+| Pipeline orchestration | LangGraph 6-node State Machine with retry loop and human-in-the-loop |
 | Literature context | LitAgent queries NCBI Entrez databases at pipeline start |
 | Developer tooling | Bioinformatics MCP Server with 6 reusable AI agent tools |
 
@@ -140,15 +140,18 @@ There are 3 major challenges:
 ## 6. The Full Project Vision
 
 ```
-User Input: Gene name (e.g. BRCA1) OR raw DNA sequence
-                    |
+User Input: 1. Upload Patient DNA Report (VCF, clinical TXT, GenBank) [Primary]
+            2. Search by Gene Name [Secondary]
+            3. Paste raw DNA sequence [Backup]
+                    ↓
 System automatically:
-  Node 1 LitAgent:        Fetches sequence from NCBI + literature context
-  Node 2 DesignAgent:     Scans for PAM sites, designs up to 6 candidate gRNAs
-  Node 3 SafetyAgent:     Scores each gRNA via 6 algorithms (parallel) + v3 DL (batched)
-  Node 4 RepairPredictor: Predicts NHEJ/HDR/MMEJ probability + frameshift risk
-  Node 5 Orchestrator:    Routes to success / retry (up to 5x) / needs_human
-                    |
+  Node 1 → LitAgent: Parses the patient report OR fetches sequence from NCBI + literature context
+  Node 2 → NucleaseRecommender: AI analyzes the sequence and recommends the optimal Cas enzyme (e.g., SpCas9)
+  Node 3 → DesignAgent: Scans for PAM sites, designs up to 6 candidate gRNAs
+  Node 4 → SafetyAgent: Scores each gRNA with 6 algorithms (parallel) + v3 deep learning (batched)
+  Node 5 → RepairPredictor: Predicts NHEJ/HDR/MMEJ probability + frameshift risk
+  Node 6 → Orchestrator: Routes to success / retry (up to 5x) / needs_human
+                    ↓
 User Gets:
   - Ranked gRNA candidates with all 6 algorithmic scores + v3 off-target risk
   - Repair outcome predictions (frameshift probability, dominant pathway)
@@ -167,6 +170,26 @@ Retry Logic:
 ## 7. Feature List
 
 ### 7.1 Backend Features (FastAPI + LangGraph + PyTorch)
+
+*(Backend features are detailed in the backend plan)*
+
+### 7.2 Frontend (Next.js / Tauri Desktop App)
+| Feature | Description |
+|---------|-------------|
+| Animated Hero | Landing section with CRISPR branding and animated elements |
+| Sequence Input | Upload a patient's DNA report (VCF, TXT, GenBank) directly. Fallbacks: search by gene name or manual paste. |
+| Live Nucleotide Analytics | Real-time GC%, A/T/C/G counts as data is loaded |
+| Gene Search | Type a gene name → backend fetches sequence from NCBI |
+| Genome Selector | hg38, hg19, mm10 (mouse), danRer11 (zebrafish) |
+| AI Nuclease Recommender | AI analyzes the DNA and automatically recommends the best Cas enzyme (SpCas9, SaCas9, Cas12a) with manual override |
+| Variant Overlay | 1000 Genomes, ExAC, ClinVar variant database |
+| 2D Sequence Map | Visual track showing gRNA positions on the DNA string |
+| 3D Biomolecular Viewer | WebGPU/WebGL double helix, toggle between 2D and 3D |
+| Guide RNA Table | Sortable, scored gRNA table with all 6 metrics |
+| Primer Designer | Generates PCR primers for lab validation |
+| AI Assistant | Floating FAQ chat assistant with tabbed knowledge base |
+| Dark / Light Mode | Persistent theme toggle |
+| Backend Status Badge | Live indicator if FastAPI is online |
 
 | Feature | Status | Details |
 |---------|--------|---------|

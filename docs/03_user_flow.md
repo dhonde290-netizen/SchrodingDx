@@ -21,16 +21,16 @@
 
 ## 1. Overview — The Two Modes
 
-The platform is designed to work in **two modes**:
+The platform is designed to work in **two modes** (think of them like "Demo Mode" vs "Live AI Mode"):
 
-| Mode | When | What Works | What Does Not |
-|------|------|-----------|---------------|
-| **Standalone Client Mode** | Backend is offline / not started | UI, sequence input, mock data, 3D viewer, scoring with mock guides | Real AI pipeline, NCBI fetch, v3 DL model |
-| **Full AI Mode** | FastAPI backend running on port 8000 | Everything — real AI pipeline, NCBI, deep learning, repair prediction | Nothing — full functionality |
+| Mode | When it happens | What it feels like |
+|------|------|-----------|
+| **Demo Mode (Standalone)** | When the backend is offline | Like a sandbox. You can explore the UI, load preset DNA sequences, and see mock CRISPR guides, but the real AI engine is turned off. |
+| **Live AI Mode (Full)** | When the FastAPI backend is running | The real deal. The platform parses clinical reports, fetches live data from NCBI, runs the deep learning models, and predicts actual biological repair outcomes. |
 
 The **backend status badge** in the top-right of the header shows which mode is active:
-- 🟢 `FastAPI + LangGraph: Online` — Full mode active
-- ⚪ `Standalone Client Mode` — No backend
+- 🟢 `FastAPI + LangGraph: Online` — Live AI Mode active
+- ⚪ `Standalone Client Mode` — Demo Mode active
 
 ---
 
@@ -102,35 +102,23 @@ Frontend loads → useEffect fires → checkBackendHealth() → GET / → badge 
 
 ### Step 2: Choose Your Input Method
 
-You have 3 ways to provide a DNA sequence:
+You have 3 ways to provide a DNA sequence, ordered by convenience:
 
-#### Option A: Load a Preset Gene
-Click one of: `Load BRCA1 Exon`, `Load EGFR Exon`, `Load TP53 Exon`
+#### Option A: Upload Patient DNA Report (Primary)
+1. Drag and drop a patient's clinical DNA report (e.g., standard VCF, GenBank, or clinical TXT file) into the upload zone.
+2. The system automatically parses the file, strips out headers or irrelevant data, and extracts the raw DNA sequence.
+3. This is the fastest and most reliable way to analyze real patient data without manual copy-pasting.
 
-These are hardcoded ~200bp exon sequences used for quick demo. Selecting one:
-- Populates the sequence textarea
-- Updates the live nucleotide analytics instantly
+#### Option B: Search by Gene Name (Secondary)
+1. Type a gene name (e.g. `BRCA1`, `TP53`, `EGFR`) in the search bar.
+2. Click `Fetch Sequence`.
+3. If the backend is online → the real DNA sequence is fetched live from the NCBI database.
+4. If the backend is offline → falls back to a preset demo sequence.
 
-#### Option B: Search by Gene Name
-1. Type a gene name (e.g. `BRCA1`, `TP53`, `EGFR`) in the search bar
-2. Click `Fetch Sequence`
-3. If backend is online → real NCBI sequence is fetched via API
-4. If backend offline → falls back to preset BRCA1 sequence
-
-**Behind the scenes (backend online path):**
-```
-handleGeneSearch() → analyzeGeneSequence(sequence, gene, genome, pam)
-  → POST /api/analyze
-  → LangGraph Node 1: _fetch_gene_sequence_ncbi(gene)
-  → Biopython → NCBI E-utilities
-  → Returns FASTA → state["target_sequence_fasta"] updated
-  → Response → setSequence(apiRes.sequence)
-```
-
-#### Option C: Paste Your Own Sequence
-- Click in the textarea and paste any DNA sequence
-- The input automatically filters non-ATCG characters (uppercase only)
-- Live analytics update as you type
+#### Option C: Paste Your Own Sequence (Backup)
+- If you don't have a report and NCBI is unavailable, you can manually paste a DNA string into the text box.
+- The input automatically filters non-ATCG characters (uppercase only) so you can't accidentally break it.
+- Live analytics update as you type.
 
 ---
 
@@ -143,10 +131,10 @@ handleGeneSearch() → analyzeGeneSequence(sequence, gene, genome, pam)
 
 > **Note:** `danRer11` (zebrafish) is not implemented in the backend and has been removed from supported options.
 
-**PAM & Nuclease Engine** (dropdown):
-- `SpCas9 (20bp guide, 5'-NGG)` — most common, default
-- `SaCas9 (21bp guide, 5'-NNGRRT)` — smaller, fits in AAV vectors
-- `Cas12a / Cpf1 (20bp guide, 5'-TTTV)` — cuts downstream, useful for AT-rich regions
+**AI Nuclease Recommender** (Automated):
+- You do *not* need to manually select a PAM type or Cas enzyme from a dropdown. 
+- The AI automatically analyzes the sequence (e.g., checking if it's AT-rich or GC-rich) and recommends the best Cas enzyme (`SpCas9`, `SaCas9`, or `Cas12a`).
+- You can manually override the AI's recommendation if your specific experiment requires a different enzyme.
 
 **Variant Database Overlay** (dropdown):
 - `1000 Genomes (Phase 3)` — population genetics
@@ -168,10 +156,11 @@ Click `Fetch Sequence` (or the sequence is already loaded) → the analysis star
 │                    PIPELINE EXECUTION                            │
 │                                                                  │
 │  [Node 1] Literature & Sequence  ──── ~0.2s                     │
-│  [Node 2] PAM Design             ──── ~0.1s                     │
-│  [Node 3] Safety + v3 DL Model   ──── ~0.5–2s (GPU/CPU)         │
-│  [Node 4] Repair Prediction      ──── ~0.1s                     │
-│  [Node 5] Orchestrator           ──── ~0.01s                    │
+│  [Node 2] Nuclease Recommender   ──── ~0.1s                     │
+│  [Node 3] PAM Design             ──── ~0.1s                     │
+│  [Node 4] Safety + v3 DL Model   ──── ~0.5–2s (GPU/CPU)         │
+│  [Node 5] Repair Prediction      ──── ~0.1s                     │
+│  [Node 6] Orchestrator           ──── ~0.01s                    │
 │                                                                  │
 │  Total: typically 1–3 seconds on CPU, <1s on GPU                │
 └──────────────────────────────────────────────────────────────────┘
@@ -391,12 +380,14 @@ Frontend (page.tsx)              FastAPI (main.py)          LangGraph Engine
        |   POST /api/analyze           |── run_full_pipeline() ───>|
        |   { sequence, gene, ... }     |                           |── Node 1: LitAgent
        |                               |                           |   NCBI fetch
-       |                               |                           |── Node 2: DesignAgent
+       |                               |                           |── Node 2: NucleaseRecommender
+       |                               |                           |   AI enzyme prediction
+       |                               |                           |── Node 3: DesignAgent
        |                               |                           |   PAM scan
-       |                               |                           |── Node 3: SafetyAgent
+       |                               |                           |── Node 4: SafetyAgent
        |                               |                           |   v3 DL model
-       |                               |                           |── Node 4: RepairPredictor
-       |                               |                           |── Node 5: Orchestrator
+       |                               |                           |── Node 5: RepairPredictor
+       |                               |                           |── Node 6: Orchestrator
        |                               |<── GeneEditState dict ───|
        |<── { candidates, scores } ───|                           |
        |                               |                           |

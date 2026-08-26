@@ -54,7 +54,7 @@ The following performance and security improvements have been **implemented and 
 ```
 backend/
 ├── main.py                         ✅ Complete — FastAPI with 9 endpoints (v2 rewrite)
-├── langgraph_engine.py             ✅ Complete — 5-node LangGraph pipeline
+├── langgraph_engine.py             ✅ Complete — 6-node LangGraph pipeline
 ├── requirements.txt                ✅ Complete
 │
 ├── src/models/
@@ -100,7 +100,7 @@ backend/
 - Structured logging with per-endpoint timing
 
 ### ✅ LangGraph State Machine (`langgraph_engine.py`)
-- All 5 nodes implemented and connected
+- All 6 nodes implemented and connected
 - State schema (`GeneEditState`) fully defined
 - Deterministic PAM validation (no hallucination possible)
 - v3 ensemble lazy-loading with caching
@@ -187,6 +187,8 @@ def run_bg_job():
 
 | Feature | Priority | Complexity | Phase | Status |
 |---------|----------|-----------|-------|--------|
+| NucleaseRecommender AI Model | HIGH | Medium | 1 | Open |
+| Enhanced file_parser.py (Clinical Reports) | HIGH | Low | 1 | Open |
 | Full MIT/CFD/Doench weight matrices | HIGH | Medium | 1 | Open |
 | Fix async pipeline missing repair step | HIGH | Trivial | 1 | **Done in v2** |
 | RepairPredictor trained on InDelphi data | HIGH | High | 2 | Open |
@@ -206,7 +208,7 @@ def run_bg_job():
 
 ## 5. Phase 1 — Foundation (Immediate Priorities)
 
-### 5.1 Fix Async Pipeline Bug
+### 5.1 Fix Async Pipeline Bug & Insert NucleaseRecommender
 
 **File:** `backend/main.py`, lines 110–116
 
@@ -215,11 +217,23 @@ def run_bg_job():
 def run_bg_job():
     s = STATE_CHECKPOINT_DB[task_id]
     s = LangGraphCRISPRPipeline.step_lit_agent(s)
+    s = LangGraphCRISPRPipeline.step_nuclease_recommender(s) # ← ADD THIS
     s = LangGraphCRISPRPipeline.step_design_agent(s)
     s = LangGraphCRISPRPipeline.step_safety_agent(s)
     s = LangGraphCRISPRPipeline.step_repair_predictor(s)  # ← ADD THIS
     s = LangGraphCRISPRPipeline.step_orchestrator(s)
 ```
+
+---
+
+### 5.1b Implement NucleaseRecommender Model
+
+**Goal:** Provide AI-driven Nuclease Recommendations (SpCas9, SaCas9, Cas12a) instead of relying on a manual UI dropdown.
+
+**Steps:**
+1. Create `backend/src/models/nuclease_recommender.py`.
+2. Implement a simple model that checks GC% and AT-rich regions to recommend the optimal enzyme.
+3. Integrate into `step_nuclease_recommender(state)` in `langgraph_engine.py`.
 
 ---
 

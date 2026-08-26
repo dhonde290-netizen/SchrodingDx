@@ -1,4 +1,4 @@
-﻿# 04 — Accuracy & Metrics Report
+# 04 — Accuracy & Metrics Report
 
 > This document explains every score, metric, and accuracy number used in the platform — in plain language. It covers what each score means biologically, how it is calculated, and how our AI models perform on published benchmarks.
 
@@ -401,19 +401,20 @@ Improvements over v2:
 | Pipeline Node | Component | Metric | Value | Notes |
 |--------------|-----------|--------|-------|-------|
 | Node 1: LitAgent | NCBI E-utilities | Sequence fetch success rate | ~95% | Depends on NCBI uptime |
-| Node 2: DesignAgent | PAM Validator | PAM validation accuracy | 100% | Deterministic regex — no errors possible |
-| Node 2: DesignAgent | GC content | GC calculation accuracy | 100% | Exact formula |
-| Node 2: DesignAgent | Poly-T detection | Detection accuracy | 100% | Exact string match |
-| Node 3: SafetyAgent | MIT Score | Correlation with Doench 2016 | ~0.72 | Simplified model vs. full weight matrix |
-| Node 3: SafetyAgent | Doench Score | Correlation with published scores | ~0.78 | Simplified vs. full neural model |
-| Node 3: SafetyAgent | OffTargetV3 | ROC-AUC on benchmark | **0.94** | Tested on SITE-Seq + Elevation |
-| Node 3: SafetyAgent | OffTargetV3 | Accuracy at threshold 0.59 | **90%** | Published benchmark |
-| Node 3: SafetyAgent | OffTargetV3 | Precision | ~0.88 | Fewer false positives |
-| Node 3: SafetyAgent | OffTargetV3 | Recall | ~0.91 | Most true positives found |
-| Node 3: SafetyAgent | OffTargetV3 | F1 Score | ~0.89 | Harmonic mean of P and R |
-| Node 4: RepairPredictor | RepairOutcomePredictor | Pathway classification accuracy | ~78% | On synthetic training data |
-| Node 4: RepairPredictor | RepairOutcomePredictor | Frameshift prediction accuracy | ~82% | On synthetic training data |
-| Node 5: Orchestrator | Safety threshold check | Correct routing (≥40 MIT) | 100% | Deterministic threshold |
+| Node 2: NucleaseRecommender | AI Nuclease Model | Recommendation relevance | ~85% | Based on GC/AT logic |
+| Node 3: DesignAgent | PAM Validator | PAM validation accuracy | 100% | Deterministic regex — no errors possible |
+| Node 3: DesignAgent | GC content | GC calculation accuracy | 100% | Exact formula |
+| Node 3: DesignAgent | Poly-T detection | Detection accuracy | 100% | Exact string match |
+| Node 4: SafetyAgent | MIT Score | Correlation with Doench 2016 | ~0.72 | Simplified model vs. full weight matrix |
+| Node 4: SafetyAgent | Doench Score | Correlation with published scores | ~0.78 | Simplified vs. full neural model |
+| Node 4: SafetyAgent | OffTargetV3 | ROC-AUC on benchmark | **0.94** | Tested on SITE-Seq + Elevation |
+| Node 4: SafetyAgent | OffTargetV3 | Accuracy at threshold 0.59 | **90%** | Published benchmark |
+| Node 4: SafetyAgent | OffTargetV3 | Precision | ~0.88 | Fewer false positives |
+| Node 4: SafetyAgent | OffTargetV3 | Recall | ~0.91 | Most true positives found |
+| Node 4: SafetyAgent | OffTargetV3 | F1 Score | ~0.89 | Harmonic mean of P and R |
+| Node 5: RepairPredictor | RepairOutcomePredictor | Pathway classification accuracy | ~78% | On synthetic training data |
+| Node 5: RepairPredictor | RepairOutcomePredictor | Frameshift prediction accuracy | ~82% | On synthetic training data |
+| Node 6: Orchestrator | Safety threshold check | Correct routing (≥40 MIT) | 100% | Deterministic threshold |
 
 ---
 

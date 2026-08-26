@@ -1,4 +1,4 @@
-﻿# 06 — Frontend Plan: CRISPR Guide RNA Designer PWA
+# 06 — Frontend Plan: CRISPR Guide RNA Designer PWA
 
 > **Purpose**: This document is the complete blueprint for building the frontend of the CRISPR Guide RNA Designer platform from scratch. Any developer — even someone new to the project — can read this and build the entire frontend without asking any questions.
 
@@ -33,7 +33,7 @@
 
 ### What We Are Building
 
-A **Progressive Web App (PWA)** for designing CRISPR guide RNAs (gRNAs). Scientists paste a DNA sequence, the system runs it through a 5-node AI pipeline, and returns ranked guide RNA candidates with safety scores, off-target predictions, and repair outcome forecasts.
+A **Progressive Web App (PWA)** for designing CRISPR guide RNAs (gRNAs). Scientists paste a DNA sequence, the system runs it through a 6-node AI pipeline, and returns ranked guide RNA candidates with safety scores, off-target predictions, and repair outcome forecasts.
 
 | Property | Value |
 |----------|-------|
@@ -343,7 +343,7 @@ The landing page makes a strong first impression, explains what the tool does, a
 
 | # | Icon | Title | Description |
 |---|------|-------|-------------|
-| 1 | 🧬 | AI Sequence Analysis | LangGraph 5-node pipeline: Literature → Design → Safety → Repair → Orchestration |
+| 1 | 🧬 | AI Sequence Analysis | LangGraph 6-node pipeline: Literature → Nuclease → Design → Safety → Repair → Orchestration |
 | 2 | 🎯 | Off-Target Prediction | 94% ROC-AUC v3 ensemble. Multi-scale CNN + BiLSTM + Transformer. 144 variants scored. |
 | 3 | ⚡ | Repair Outcome Prediction | CNN-BiGRU predicts NHEJ/HDR/MMEJ probabilities and frameshift risk at the cut site. |
 | 4 | 📊 | 6 Safety Scores | MIT specificity, CFD, Doench Rule Set 2, Moreno-Mateos, Off-Off-Target, Lindel. |
@@ -356,7 +356,7 @@ The landing page makes a strong first impression, explains what the tool does, a
 
 #### Section C — How It Works
 
-Step-by-step breakdown of the 5 LangGraph pipeline nodes.
+Step-by-step breakdown of the 6 LangGraph pipeline nodes.
 
 **Desktop**: Horizontal timeline, dashed connector line, numbered circle badges.
 **Mobile**: Vertical timeline, line on the left, circles, text on the right.
@@ -365,19 +365,22 @@ Step-by-step breakdown of the 5 LangGraph pipeline nodes.
 ① Literature Search
    NCBI fetches the gene sequence. ClinVar and PubMed provide context for the target gene.
 
-② PAM Site Scanning
+② Nuclease Recommender
+   AI analyzes GC% and sequence properties to recommend the optimal Cas enzyme (SpCas9, SaCas9, Cas12a).
+
+③ PAM Site Scanning
    Every valid PAM site in your sequence is found using deterministic regex.
    Up to 6 best candidates are selected.
 
-③ Safety Scoring (Parallel + Batched)
+④ Safety Scoring (Parallel + Batched)
    The v3 ensemble scores 144 synthetic variants across all candidates in 3 model calls.
    MIT, CFD, Doench, Lindel calculated in parallel (ThreadPoolExecutor x3).
 
-④ Repair Prediction
+⑤ Repair Prediction
    CNN-BiGRU predicts NHEJ/HDR/MMEJ from the 60bp cut-site context.
    Frameshift probability calculated for KO objective.
 
-⑤ Orchestration
+⑥ Orchestration
    Scores checked. MIT < 40 triggers retry (up to 5×). Above threshold: results returned.
    Needs-human state triggers scientist review flow.
 ```
@@ -484,7 +487,7 @@ Height: 64px. Sticky. Background: `rgba(6,11,24,0.92)` with `backdrop-filter: bl
 |-------|------|---------|---------|
 | Gene Symbol | text | Optional, e.g. `BRCA1` | "Used to fetch NCBI sequence if provided" |
 | Genome Assembly | select | hg38, hg19, mm10 | "Reference genome for variant annotation" |
-| PAM Type | select | 20bp-NGG (SpCas9), NNGRRT (SaCas9), TTTV (Cas12a), NAG (eSpCas9) | "PAM = Protospacer Adjacent Motif. Controls which Cas enzyme to use." |
+| Nuclease | select | AI Recommended, SpCas9, SaCas9, Cas12a, eSpCas9 | "AI recommends the best enzyme based on sequence. You can override manually." |
 | Repair Objective | radio pills | KO (Knockout), HDR (Precise Edit), Base Edit | "What editing outcome you want" |
 
 All fields have `<label>` with `htmlFor`. Tooltips use `@radix-ui/react-tooltip`.
@@ -504,9 +507,9 @@ Full-width, 56px tall, cyan gradient, text #060B18 bold. States:
 Appears below the Analyze button after `/api/pipeline/start` is called:
 
 ```
-✓ Literature  ● Design  ○ Safety  ○ Repair  ○ Done
+✓ Literature  ● Nuclease  ○ Design  ○ Safety  ○ Repair  ○ Done
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Status: PAM Scanning... (Node 2 of 5)           [Cancel]
+Status: AI Engine Selection... (Node 2 of 6)           [Cancel]
 ```
 
 - ✓ Completed step: filled cyan circle with checkmark icon
@@ -1039,14 +1042,14 @@ export interface HumanReviewRequest {
   notes?: string
 }
 
-// Maps pipeline status string → step index (0-4) for ProgressStepper
+// Maps pipeline status string → step index (0-5) for ProgressStepper
 export const PIPELINE_STEP_MAP: Record<string, number> = {
   idle: -1, initializing: 0, literature_search: 0,
-  designing: 1, validating: 2, success: 4,
-  needs_human: 4, no_targets_found: 2, error: -1,
+  nuclease_recommender: 1, designing: 2, validating: 3, repair_prediction: 4, success: 5,
+  needs_human: 5, no_targets_found: 3, error: -1,
 }
 
-export const PIPELINE_STEP_LABELS = ['Literature', 'Design', 'Safety', 'Repair', 'Done']
+export const PIPELINE_STEP_LABELS = ['Literature', 'Nuclease', 'Design', 'Safety', 'Repair', 'Done']
 ```
 
 ---
