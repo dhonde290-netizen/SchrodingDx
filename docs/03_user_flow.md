@@ -1,4 +1,4 @@
-﻿# 03 — User Flow
+# 03 — User Flow
 
 > This document walks through the complete experience of using the platform — step by step — from the moment you open the app to the moment you export your results. It covers both the user interface actions AND what happens behind the scenes (API calls, pipeline stages) at each step.
 
@@ -140,7 +140,8 @@ handleGeneSearch() → analyzeGeneSequence(sequence, gene, genome, pam)
 - `Homo sapiens (hg38 / GRCh38)` — default for human
 - `Homo sapiens (hg19 / GRCh37)` — older human assembly
 - `Mus musculus (mm10)` — mouse
-- `Zebrafish (danRer11)` — model organism
+
+> **Note:** `danRer11` (zebrafish) is not implemented in the backend and has been removed from supported options.
 
 **PAM & Nuclease Engine** (dropdown):
 - `SpCas9 (20bp guide, 5'-NGG)` — most common, default
@@ -240,9 +241,11 @@ Click `Switch to 2D Sequence Map` to go back.
 
 ### Step 8: Export Results
 
-Click `Export XLS / FASTA` in the header.
+Click `Export CSV` in the results summary bar.
 
-*(This button is currently a UI placeholder — the backend export endpoint is planned for v1.1. The frontend will send the candidate list to a `/api/export` endpoint that returns a downloadable file.)*
+This calls `GET /api/export/{task_id}` and downloads a 15-column CSV file with all scored guide RNA candidates. The export endpoint is **implemented and live** in the backend.
+
+*(Note: the old UI had an "Export XLS / FASTA" button as a placeholder — this has been replaced in the new PWA frontend with a proper CSV export button linked to the backend endpoint.)*
 
 ---
 
@@ -263,17 +266,23 @@ For very long sequences or when you don't want to block the UI, use the async pi
 
 ```
 1. POST /api/pipeline/start
-   ← Response: { task_id: "task-a3f2b1c9", poll_url: "/api/pipeline/status/task-a3f2b1c9" }
+   Response: { task_id: "task-a3f2b1c9" }
 
 2. UI shows loading state, stores task_id
 
-3. Poll every 1.5 seconds:
-   GET /api/pipeline/status/task-a3f2b1c9
-   ← Response: { status: "designing", candidates: [], errors: [] }
-   ← Response: { status: "validating", candidates: [3 partial results], errors: [] }
-   ← Response: { status: "success", candidates: [6 complete results], errors: [] }
+3. PRIMARY: Open SSE stream (real-time, no delay):
+   GET /api/pipeline/stream/task-a3f2b1c9
+   ← data: { status: "literature_search", retry_count: 0 }
+   ← data: { status: "designing", retry_count: 0 }
+   ← data: { status: "validating", n_candidates: 3 }
+   ← data: { status: "success", n_candidates: 6 }
+   Stream closes automatically on terminal status.
 
-4. When status == "success": display results, stop polling
+   FALLBACK (if SSE not supported): Poll every 1.5 seconds:
+   GET /api/pipeline/status/task-a3f2b1c9
+   ← Response: { status: "success", candidates: [...] }
+
+4. When status == "success": display results, close stream/stop polling
 ```
 
 **State progression:**

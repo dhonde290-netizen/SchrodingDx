@@ -53,7 +53,7 @@ The following performance and security improvements have been **implemented and 
 
 ```
 backend/
-├── main.py                         ✅ Complete — FastAPI with 5 endpoints
+├── main.py                         ✅ Complete — FastAPI with 9 endpoints (v2 rewrite)
 ├── langgraph_engine.py             ✅ Complete — 5-node LangGraph pipeline
 ├── requirements.txt                ✅ Complete
 │
@@ -92,10 +92,12 @@ backend/
 ## 2. What Is Working Right Now
 
 ### ✅ FastAPI Server (`main.py`)
-- All 5 endpoints are coded and functional
-- CORS is configured for local development
+- All 9 endpoints are coded and functional (v2 rewrite — added SSE stream, CSV export, enriched health check)
+- CORS locked to localhost origins only (security hardened in v2)
+- Rate limiting: 10 req/60s per IP (added in v2)
 - Pydantic request/response models defined
 - Background task support for async pipeline
+- Structured logging with per-endpoint timing
 
 ### ✅ LangGraph State Machine (`langgraph_engine.py`)
 - All 5 nodes implemented and connected
@@ -183,20 +185,22 @@ def run_bg_job():
 
 ## 4. What Is Missing (Roadmap)
 
-| Feature | Priority | Complexity | Phase |
-|---------|----------|-----------|-------|
-| Full MIT/CFD/Doench weight matrices | HIGH | Medium | 1 |
-| Fix async pipeline missing repair step | HIGH | Trivial | 1 |
-| RepairPredictor trained on InDelphi data | HIGH | High | 2 |
-| VCF file integration in pipeline | MEDIUM | Medium | 2 |
-| Redis + Celery task queue | MEDIUM | Medium | 3 |
-| Export endpoint (XLS / FASTA) | MEDIUM | Low | 3 |
-| WebSocket for real-time pipeline updates | MEDIUM | Medium | 3 |
-| Chromatin accessibility (ATAC-seq) overlay | LOW | High | 4 |
-| Compliance Agent (jurisdiction laws) | LOW | High | 4 |
-| Protein folding (AlphaFold integration) | LOW | Very High | 4 |
-| Local LLM (BioMistral) for DesignAgent | LOW | High | 4 |
-| HIPAA-compliant deployment | HIGH (commercial) | High | 4 |
+| Feature | Priority | Complexity | Phase | Status |
+|---------|----------|-----------|-------|--------|
+| Full MIT/CFD/Doench weight matrices | HIGH | Medium | 1 | Open |
+| Fix async pipeline missing repair step | HIGH | Trivial | 1 | **Done in v2** |
+| RepairPredictor trained on InDelphi data | HIGH | High | 2 | Open |
+| VCF file integration in pipeline | MEDIUM | Medium | 2 | Open |
+| Redis + Celery task queue | MEDIUM | Medium | 3 | Open |
+| CSV export endpoint | MEDIUM | Low | 3 | **Done in v2** — `GET /api/export/{task_id}` |
+| SSE real-time streaming (replaces WebSocket) | MEDIUM | Medium | 3 | **Done in v2** — `GET /api/pipeline/stream/{task_id}` |
+| Chromatin accessibility (ATAC-seq) overlay | LOW | High | 4 | Open |
+| Compliance Agent (jurisdiction laws) | LOW | High | 4 | Open |
+| Protein folding (AlphaFold integration) | LOW | Very High | 4 | Open |
+| Local LLM (BioMistral) for DesignAgent | LOW | High | 4 | Open |
+| HIPAA-compliant deployment | HIGH (commercial) | High | 4 | Open |
+| JWT authentication | HIGH | Medium | 3 | Open |
+| Redis for persistent pipeline state | MEDIUM | Medium | 3 | Open |
 
 ---
 
@@ -396,45 +400,41 @@ Client → GET /api/pipeline/status/{task_id}
 
 ---
 
-### 7.2 Export Endpoint (XLS / FASTA)
+### 7.2 Export Endpoint (CSV) — ✅ DONE in v2
 
-**Create:** `backend/export_utils.py`
+> **Status: Implemented.** The export endpoint exists at `GET /api/export/{task_id}` and returns a 15-column CSV file. The implementation uses Python stdlib `csv` + `io.StringIO` — no extra dependencies required.
 
-**Endpoint to add in `main.py`:**
+**Implemented endpoint:**
 ```python
-@app.post("/api/export")
-async def export_results(task_id: str, format: str = "xlsx"):
-    state = STATE_CHECKPOINT_DB.get(task_id)
-    if format == "xlsx":
-        return generate_excel(state["proposed_grnas"])
-    elif format == "fasta":
-        return generate_fasta(state["proposed_grnas"])
+@app.get("/api/export/{task_id}")
+async def export_results(task_id: str):
+    # Returns StreamingResponse with CSV content-type
+    # 15 columns: ID, Position, Strand, Sequence, PAM, GC%, MIT, CFD, Doench,
+    #             Lindel, v3 Risk, v3 Max Prob, Frameshift Prob, Dominant Repair, Recommendation
 ```
-
-**Excel export columns:**
-ID, Position, Strand, Sequence, PAM, GC%, MIT, CFD, Doench, Lindel, v3 Risk, v3 Max Prob, Frameshift Prob, Dominant Repair, Recommendation
 
 ---
 
-### 7.3 WebSocket for Real-Time Pipeline Updates
+### 7.3 SSE Real-Time Streaming — ✅ DONE in v2 (supersedes WebSocket plan)
 
-**Why:** Instead of polling every 1.5 seconds, push pipeline updates as they happen.
+> **Status: Implemented.** Rather than WebSockets (which require bidirectional connection), SSE was chosen because it is simpler, works through HTTP/1.1 proxies, and is natively supported in all modern browsers without a library.
 
-**Steps:**
-1. Add `websockets` to requirements
-2. Create WebSocket endpoint `@app.websocket("/ws/pipeline/{task_id}")`
-3. Each node sends a message when it completes:
+**Implemented endpoint:**
 ```python
-await websocket.send_json({
-    "node": "step_safety_agent",
-    "status": "completed",
-    "candidates_scored": 6,
-    "timestamp": time.time()
-})
+@app.get("/api/pipeline/stream/{task_id}")
+async def stream_pipeline(task_id: str):
+    # Returns StreamingResponse(event_generator(), media_type="text/event-stream")
+    # Sends JSON data every 0.5s until terminal status (success/error/needs_human)
 ```
-4. Update frontend to use WebSocket instead of `setInterval` polling
+
+**Frontend usage (already specced in 06_frontend_plan.md):**
+```typescript
+const es = new EventSource(`/api/pipeline/stream/${taskId}`);
+es.onmessage = (e) => { const data = JSON.parse(e.data); onEvent(data); };
+```
 
 ---
+
 
 ## 8. Phase 4 — Scale and Deploy
 
