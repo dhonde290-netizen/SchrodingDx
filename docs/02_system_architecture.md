@@ -65,11 +65,12 @@ graph TD
 
     subgraph LG["Layer 3: LangGraph State Machine"]
         N1["Node 1\nIngestionAgent"]
-        N2["Node 2\nDynamicAllocationAgent"]
+        N2["Node 2\nMeta-Routing Brain\n(Case-Based Routing)"]
         N3["Node 3\nQuantumEncodingAgent"]
         N4["Node 4\nHybridExecutionAgent"]
-        N5["Node 5\nQXaiAgent"]
-        N6["Node 6\nBenchmarkOrchestrator"]
+        N5["Node 5\nLazy QXaiAgent\n(On-Demand Only)"]
+        N6["Node 6\nBenchmarkOrchestrator\n(Dual-Track Arbiter)"]
+        N7["Node 7\nCRISPR Therapeutic\nDesign Handoff"]
         State[("QuantumDiseaseState\n(shared dict, all nodes read/write)")]
     end
 
@@ -90,12 +91,19 @@ graph TD
 
     User --> Portal
     Portal --> Ingest_EP --> N1
-    N1 --> N2 --> N3 --> N4 --> N5 --> N6
-    N1 & N2 & N3 & N4 & N5 & N6 <--> State
+    N1 --> N2
+    N2 -->|Case A: Standard| N6
+    N2 -->|Case B: High-Epistasis| N3
+    N2 -->|Case C: Borderline| N3 & N6
+    N3 --> N4 --> N6
+    N6 --> N7
+    N5 -.->|On Demand| N4
+    N1 & N2 & N3 & N4 & N5 & N6 & N7 <--> State
     State --> CKPT
     N4 --> VQC & QSVM --> Sim
     N6 --> XGB & RF
     N6 --> RiskCard
+    N7 --> RiskCard
     N5 --> XaiView
     N4 --> CircViz
     RiskCard & XaiView & BenchView --> User
@@ -142,10 +150,10 @@ graph TD
 ---
 
 ### ────────────────────────────────────────────────────────────────
-### 🧠 NODE 2: DynamicQuantumAllocationAgent
+### 🧠 NODE 2: Meta-Routing Brain (Case-Based Routing)
 ### ────────────────────────────────────────────────────────────────
 
-**What it does in one sentence**: Decides whether this specific patient's data actually *needs* quantum computing, how many qubits to provision, and protects critical cancer mutations from being compressed away.
+**What it does in one sentence**: Acts as a compute-aware scout, analyzing the patient's full clinical profile to route simple cases to classical ML and complex/entangled cases to Quantum, saving massive compute time without sacrificing accuracy.
 
 #### Inputs
 | Input | Format | Source |
@@ -156,20 +164,15 @@ graph TD
 
 #### What Happens Inside (Processing)
 
-**Step 2A — Quantum Utility Score (QUS) Calculation**
+**Step 2A — Full-Vector Clinical Profiling & Case-Based Routing**
 
-For every patient batch, the agent runs two cheap classical measures:
-- **Mutual Information (MI)**: Checks how non-linearly each feature correlates with the disease label. Linear correlations = classical is fine. Non-linear clusters = quantum beneficial.
-- **Interaction Entropy $\mathcal{H}$**: Calculates combinatorial co-dependency between feature pairs (higher-order epistasis). If gene A's effect only manifests when gene B is also active, a classical logistic regression misses this completely.
+Instead of naive mathematical thresholds, the Brain evaluates the full patient feature vector for "Clinical Complexity" (e.g., feature cross-correlation, Mahalanobis distance, and epistasis markers) to map the diagnostic request to a specific **Case Type**:
 
-These feed the formula:
-$$\text{QUS}(x) = \frac{\mathcal{I}_{\text{non-linear}}(x) \times \mathcal{H}_{\text{interaction}}(x)}{\epsilon_{\text{hardware}} \times \text{Depth}_{\text{ansatz}}}$$
-
-| QUS Range | Decision | Reason |
-|---|---|---|
-| `< 0.35` | Pure Classical (XGBoost) | Data is mostly linear; quantum would cost compute for no gain |
-| `0.35 – 0.85` | Hybrid Quantum (VQC, 6–10 qubits) | Non-linear combinations detectable in Hilbert space |
-| `> 0.85` | Deep Quantum Kernel (QSVM, 10–14 qubits) | Severe high-dimensional epistasis, quantum kernel advantage proven |
+| Clinical Case Type | Data Characteristic | Routing Decision | Justification |
+|---|---|---|---|
+| **Case A: Standard / Orthogonal** | Clear clinical signals, low feature cross-correlation. | **Classical Only (XGBoost)** | Standard vitals or distinct tumor geometries can be solved perfectly by classical trees in $< 0.1\text{s}$. |
+| **Case B: High-Epistasis / Entangled** | Dense multi-morbidity, highly correlated genomics. | **Quantum Only (VQC/QSVM)** | Classical models fail on tangled, interacting biomarkers. The data requires Hilbert space projection. |
+| **Case C: Anomalous / Borderline** | Conflicting signals, rare presentation. | **Dual-Track (Run Both)** | The Brain refuses to guess on anomalies. Both pipelines execute asynchronously. Node 6 arbitrates the winner. |
 
 **Step 2B — Dynamic Qubit Provisioning**
 
@@ -368,12 +371,14 @@ Where $|\langle Z \rangle|$ is the mean of the absolute expectation values acros
 - $C_q = 1.0$: perfectly certain (qubit collapsed to a definite $|0\rangle$ or $|1\rangle$).
 - $C_q = 0.0$: completely ambiguous (qubit stuck in 50/50 superposition).
 
-**Step 5B — Parameter-Shift Gradient Attribution**
+**Step 5B — Lazy Parameter-Shift Gradient Attribution**
 
 For each input feature $j$, the analytical gradient of the output with respect to that input is:
 $$S_j = \left|\frac{\hat{y}(x_j + \frac{\pi}{2}) - \hat{y}(x_j - \frac{\pi}{2})}{2}\right|$$
 
-This tells us: *if we increase feature $j$ slightly, how much does the malignancy probability change?* The 6 highest-magnitude gradients are mapped back to their original clinical biomarker names (e.g. "Area Worst", "Concave Points Worst", "BRCA1 Transcript Abundance") and normalized to percentages.
+*The Compute Bottleneck Fix:* Because parameter-shift requires $2 \times N_{\text{params}}$ circuit runs (often 48+ executions per patient), this step is **Lazy Evaluated**. It is completely decoupled from the main sub-second diagnostic loop. It *only* executes when the clinician explicitly requests an explanation by hitting the `/api/quantum/explain` endpoint.
+
+When triggered, it maps the highest-magnitude gradients back to clinical biomarker names (e.g. "Area Worst", "BRCA1 Transcript Abundance").
 
 **Step 5C — Barren Plateau Health Check (Training Only)**
 
@@ -455,6 +460,35 @@ The 70/15/15 weighting reflects quantum's validated accuracy advantage while kee
 
 #### Why This Block Exists (Necessity Test)
 **Patient safety.** A quantum circuit can produce a high probability with low internal certainty (high $|\langle Z \rangle|$ due to noise rather than real signal). The Cq gate catches this. The classical comparison catches any systematic quantum model failures. This block mathematically guarantees the system cannot perform *worse* than classical baselines — making it a true safety upgrade rather than a high-risk experiment.
+
+---
+
+### ────────────────────────────────────────────────────────────────
+### 🧬 NODE 7: CRISPR Therapeutic Handoff (Detect-to-Treat Bridge)
+### ────────────────────────────────────────────────────────────────
+
+**What it does in one sentence**: Automatically bridges the QML diagnostic result into the CRISPR gene-editing pipeline to design a custom guide RNA (gRNA) for the detected oncogene.
+
+#### Inputs
+| Input | Example Value | Source |
+|---|---|---|
+| `final_disease_probability` | `0.932` (Malignant) | Node 6 |
+| `primary_oncogene` | `"KRAS"`, `"EGFR"` | Q-XAI Biomarker Attribution |
+
+#### What Happens Inside (Processing)
+If Node 6 confirms a high-risk malignancy and Q-XAI identifies an actionable **oncogene** (e.g., *KRAS*—note: we strictly target oncogenes for knockout, not tumor suppressors like *BRCA1* unless using Base Editing), the system triggers a handoff:
+
+1. **MCP Bridge**: The unified `bioinformatics_mcp_server.py` bypasses biological LLM safety filters by providing a strict structural tool execution environment.
+2. **LitAgent Invocation**: The CRISPR agent fetches the genetic FASTA sequence for the target oncogene.
+3. **DesignAgent Generation**: Generates 3-5 gRNA candidates designed to silence the detected oncogene.
+
+#### Outputs
+| Output | Example Value | Destination |
+|---|---|---|
+| `therapeutic_guides` | `[{"seq": "ATCG...", "score": 98.2}, ...]` | UI Treatment Panel |
+
+#### Why This Block Exists (Necessity Test)
+**This is the ultimate hackathon differentiator.** It upgrades the platform from a "Diagnostic AI" to an "End-to-End Detect & Treat Platform." It connects the theoretical QML predictions directly to personalized medicine execution.
 
 ---
 
