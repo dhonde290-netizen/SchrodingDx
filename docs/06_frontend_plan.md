@@ -126,6 +126,10 @@ The application is organized into 4 primary views accessible via a sleek sidebar
 
 ## 5. Interactive Quantum Circuit Visualizer Specification
 
+> [!IMPORTANT]
+> **Performance & Clinical UX Isolation (Researcher Mode)**:
+> To prevent bloating the primary clinician view or causing frontend render lag, `CircuitViewer.tsx` is **never rendered on the main diagnostic screen**. It is isolated to an on-demand, lazy-loaded **"Quantum Inspector / Researcher Mode"** tab (`/circuit`). It fetches QASM and gate layouts via `POST /api/quantum/circuit/inspect` **only** when an evaluator or researcher explicitly clicks the tab. This keeps the primary oncologist flow ultra-lightweight (<25MB) while retaining full live proof-of-work for SIH evaluators.
+
 ### Location: `src/components/quantum/CircuitViewer.tsx`
 
 ```
