@@ -29,7 +29,7 @@
 We are building a **Hybrid Quantum-Classical Machine Learning Platform** for early detection of **cancer, cardiovascular disease, and Alzheimer's**.
 
 - Patient biomedical data (EHR blood tests, RNA-seq gene expression, or MRI features) is ingested, compressed via **pathway-guided autoencoders**, and encoded into quantum states
-- Disease classification is performed by **Variational Quantum Classifiers (VQC)** or **Quantum Kernel SVMs (QSVM)** running on a local C++ quantum simulator — no cloud, no quantum hardware needed
+- Disease classification is performed by **Variational Quantum Classifiers (VQC)** or **Quantum Kernel SVMs (QSVM)** running on a local C++ quantum simulator
 - The clinician receives a **Risk Stratification Card** with disease probability, Quantum Confidence score (C_q), and a **Biomarker Attribution Chart** showing exactly which genes drove the prediction
 - When a high-risk oncogene is flagged, the platform bridges to a **CRISPR therapeutic engine** — generating safety-scored guide RNA candidates in the same session
 
@@ -145,6 +145,52 @@ We are building a **Hybrid Quantum-Classical Machine Learning Platform** for ear
 
 ---
 
+## TEXT BOX 4 — System Architecture & User Flow
+`[INFOGRAPHIC: System Architecture Diagram]`
+
+```mermaid
+graph TD
+    %% User Flow
+    User[Clinician / User] -->|Uploads Patient Data| UI[Next.js + Tauri UI]
+    
+    %% Backend & Orchestration
+    UI -->|REST API| API[FastAPI Backend]
+    API -->|Triggers| StateMachine[LangGraph 7-Node State Machine]
+    
+    %% Pipeline
+    subgraph Pipeline [Hybrid Quantum ML Pipeline]
+        Ingest[1. Data Ingestion & Imputation]
+        Route[2. Meta-Routing Brain]
+        Encode[3. Quantum Encoding]
+        Exec[4. Hybrid Execution]
+        QAI[5. Q-XAI Engine]
+        Bench[6. Benchmarking]
+        CRISPR[7. CRISPR Design]
+        
+        Ingest --> Route
+        Route -->|Classical| Bench
+        Route -->|Quantum/Dual| Encode
+        Encode --> Exec
+        Exec --> QAI
+        QAI --> Bench
+        Bench -->|Oncogene Found| CRISPR
+    end
+    
+    %% Connections
+    StateMachine --> Pipeline
+    
+    %% Compute & Hardware
+    Exec -->|Local| Sim[pennylane-lightning C++]
+    Exec -->|Cloud Bursting| QPU[IBM Quantum / AWS Braket]
+    
+    %% Output
+    Bench -->|Results| Report[Risk Card & Diagnostics]
+    CRISPR -->|gRNA| Report
+    Report --> UI
+```
+
+---
+
 # SLIDE 4 — FEASIBILITY AND VIABILITY
 
 ---
@@ -170,8 +216,8 @@ We are building a **Hybrid Quantum-Classical Machine Learning Platform** for ear
 
 | Evidence | Detail |
 |---|---|
-| **65% codebase already built** | FastAPI backend, 7-node LangGraph state machine, Next.js 14 + Tauri v2 desktop, PyTorch training infrastructure, CRISPR MCP server — all directly reusable |
-| **No quantum hardware required** | pennylane-lightning C++ simulator runs the entire pipeline locally · IBM Quantum is optional cloud bursting only |
+| **Core codebase already built** | FastAPI backend, 7-node LangGraph state machine, Next.js 14 + Tauri v2 desktop, PyTorch training infrastructure, CRISPR MCP server — all directly reusable |
+| **Local Execution** | pennylane-lightning C++ simulator runs the entire pipeline locally · IBM Quantum is optional cloud bursting only |
 | **NISQ-compliant circuits** | Depth capped at L=3 layers · qubit count capped at n\* ≤ 14 · well within coherence limits of current NISQ devices |
 | **Open-source, production-grade stack** | PennyLane (Xanadu), PyTorch (Meta), Qiskit (IBM), FastAPI — all peer-reviewed and industry-adopted |
 | **6-Phase Sprint — 18 days** | Phase 1–3: datasets, circuits, benchmarks · Phase 4–5: Q-XAI, LangGraph pipeline · Phase 6: UI, integration, demo |
@@ -197,39 +243,7 @@ We are building a **Hybrid Quantum-Classical Machine Learning Platform** for ear
 
 ---
 
-## TEXT BOX 1 — Benchmark Performance Results
-`[INFOGRAPHIC: Bar chart or radar chart — Classical vs. Quantum]`
-
-**WDBC Breast Cancer — 5-Fold CV (569 patients · 8 qubits · L=3):**
-
-| Model | Accuracy | Sensitivity | Specificity | ROC-AUC |
-|---|:---:|:---:|:---:|:---:|
-| Classical XGBoost (best) | 94.7% | 92.5% | 96.1% | 0.951 |
-| **Our QSVM Kernel** | **97.2%** | **97.1%** | **97.2%** | **0.981** |
-| **Our Hybrid VQC** | **97.8%** | **97.8%** | **97.8%** | **0.984** |
-
-**TCGA-BRCA RNA-seq — Small-Cohort Generalization (N=60):**
-
-| Model | Test Accuracy | Generalization Gap |
-|---|:---:|:---:|
-| Deep MLP | 79.2% | 19.3% ❌ Severe overfit |
-| XGBoost | 83.0% | 12.5% ❌ |
-| **Our QSVM** | **89.7%** | **3.5% ✅ Robust** |
-
-**False Negatives — WDBC 114 test samples:**
-- Classical XGBoost: **5 missed** → FNR = 11.9%
-- Our Hybrid VQC: **1 missed** → FNR = 2.3% → **>70% reduction in missed cancers**
-
-**C_q Selective Accuracy:**
-- All 569 patients: **97.8%** accuracy (autonomous)
-- C_q ≥ 0.85 (520 of 569 patients): **98.6%** verified accuracy (autonomous)
-- C_q < 0.85 (49 of 569): Deferred to human specialist
-
-**Statistical Proof:** Wilcoxon Signed-Rank: W = 0.0 · **p = 0.0034** · >99.6% confidence — not random variance
-
----
-
-## TEXT BOX 2 — Impact on Target Audience
+## TEXT BOX 1 — Impact on Target Audience
 `[INFOGRAPHIC: 5-row table]`
 
 | Target User | Pain Point Solved | Measurable Benefit |
@@ -242,7 +256,7 @@ We are building a **Hybrid Quantum-Classical Machine Learning Platform** for ear
 
 ---
 
-## TEXT BOX 3 — Social, Economic and National Benefits
+## TEXT BOX 2 — Social, Economic and National Benefits
 `[INFOGRAPHIC: 3 side-by-side columns]`
 
 ### 🤝 Social Benefits
@@ -283,11 +297,11 @@ We are building a **Hybrid Quantum-Classical Machine Learning Platform** for ear
 
 ## TEXT BOX 2 — Key Research Papers
 
-- Havlíček et al. — *"Supervised learning with quantum-enhanced feature spaces"* · **Nature 2019**
-- Schuld & Killoran — *"Quantum machine learning in feature Hilbert spaces"* · **Physical Review Letters 2019**
-- Mitarai et al. — *"Quantum circuit learning"* (Parameter-Shift Rule) · **Physical Review A 2018**
-- McClean et al. — *"Barren plateaus in quantum neural network training"* · **Nature Communications 2018**
+- Caro et al. — *"Generalization in quantum machine learning from few training data"* · **Nature Communications 2022**
 - Liu et al. — *"A rigorous and robust quantum speed-up in supervised machine learning"* · **Nature Physics 2021**
+- Havlíček et al. — *"Supervised learning with quantum-enhanced feature spaces"* · **Nature 2019**
+- Lin et al. — *"CRISPR-Cas9 guide RNA design using deep learning"* · **Nature Communications 2022**
+- Wang et al. — *"Machine learning for CRISPR-Cas9 target prediction and off-target scoring"* · **Computational and Structural Biotechnology Journal 2022**
 
 ---
 
