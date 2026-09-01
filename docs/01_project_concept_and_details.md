@@ -110,6 +110,22 @@ Every quantum state of $n$ qubits lives in a mathematical space called **Hilbert
 
 ---
 
+### 3.5 The Distinction: Quantum Computing vs. Quantum Machine Learning
+
+If an SIH evaluator asks, *"Are you building a quantum algorithm?"* it is critical to answer correctly to prove you understand the physics.
+
+**Quantum Computing (QC) — The Broad Field**
+*   **The Theory:** Standard QC is about building a strict, logical sequence of quantum gates to solve a specific mathematical problem exponentially faster. It is like a traditional classical software algorithm, but running on qubits. 
+*   **Examples:** Shor’s Algorithm (factoring prime numbers), Grover’s Algorithm (database search).
+*   **The Limitation:** These algorithms are fixed. You input a number, it runs a hardcoded sequence of physics operations, and it gives an exact answer. It does not "learn" from data.
+
+**Quantum Machine Learning (QML) — What We Are Doing**
+*   **The Theory:** QML uses a quantum circuit as a **trainable neural network**. Instead of fixed logic gates, we use **Parameterized Quantum Circuits (PQCs)**. The gates in our circuit have adjustable "angles" (weights, represented by $\theta$). 
+*   **The Hybrid Loop:** We feed it classical data (patient records), encode that data into the quantum state, and measure the output. If the quantum circuit guesses wrong, a *classical* optimizer (like PyTorch) calculates the gradient and adjusts the quantum gate angles for the next round. 
+*   **In respect to our project:** We are NOT trying to build a generic quantum algorithm from scratch. We are using the infinite-dimensional Hilbert space of a parameterized quantum circuit as a highly expressive feature-mapper for classical data, optimized by classical gradients. It is a true **Hybrid VQC** (Variational Quantum Classifier).
+
+---
+
 ## 4. How Quantum ML Actually Works (Backend Theory)
 
 ### The Three Core Building Blocks
