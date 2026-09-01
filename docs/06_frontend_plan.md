@@ -92,9 +92,15 @@ The application is organized into 4 primary views accessible via a sleek sidebar
 - Displays the primary diagnostic call: **MALIGNANT**, **BENIGN**, or **AMBIGUOUS**.
 - Shows the **Quantum Confidence ($C_q$) Gauge**: An animated circular meter displaying certainty ($0\text{–}100\%$).
 - Shows the **Decision Arbiter Badge**: `VERIFIED QUANTUM CONSENSUS` (Green) or `CLASSICAL FALLBACK ACTIVE` (Amber).
+- **[NEW]** Shows the **Meta-Routing Case Badge** showing which path was taken:
+  - `⚡ Case A: Standard → Classical Only`
+  - `⚛️ Case B: High-Epistasis → Quantum VQC`
+  - `🔀 Case C: Borderline → Dual-Track`
 
-### 2. `QXaiHeatmap.tsx` — Biomarker Attribution Bar Chart
-- Renders horizontal animated bars showing the top clinical biomarkers driving the diagnosis (derived from Parameter-Shift gradients).
+### 2. `QXaiHeatmap.tsx` — Biomarker Attribution Bar Chart (Lazy Loaded)
+- **[UPDATED]** This component is **NOT** loaded automatically. It renders only after the doctor clicks **"Generate Biomarker Explanation"** button, triggering `POST /api/quantum/explain`.
+- While loading, shows a skeleton animation with text: *"Computing 48 Parameter-Shift circuits..."*
+- Renders horizontal animated bars showing the top clinical biomarkers driving the diagnosis.
 - Tooltips display biological normal ranges (e.g. *Normal Cell Radius: 6.9 – 14.2 μm*).
 
 ### 3. `BenchmarkRadarChart.tsx` — Performance Comparison
@@ -110,6 +116,11 @@ The application is organized into 4 primary views accessible via a sleek sidebar
 - Drag-and-drop zone accepting `.csv`, `.xlsx`, or `.json` files.
 - Automated validation badge showing: *"142 patient records validated · 0 corrupted rows"*.
 - Quick-fill button: *"Load Sample Malignant WDBC Patient"*.
+
+### 5. `CrisprTherapyPanel.tsx` — [NEW] Therapeutic Design Panel
+- Visible only when `primary_oncogene` is detected in the result.
+- Shows a banner: *"🧬 Actionable Oncogene Detected: KRAS G12D — CRISPR Therapy Available"*
+- On clicking **"Design Guide RNA"**, triggers `POST /api/quantum/treat` and renders a table of top 3 gRNA candidates with off-target safety scores.
 
 ---
 

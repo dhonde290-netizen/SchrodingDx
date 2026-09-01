@@ -38,13 +38,20 @@ flowchart TD
     A["🚀 1. Launch Tauri App / Web PWA"] --> B["⚡ Automatic Backend Health Check\n(Checks FastAPI on port 8000)"]
     B --> C["📋 2. Select Disease Arena\n[ Oncology · Cardiology · Neurology ]"]
     C --> D["📥 3. Ingest Patient Data\n(Upload CSV / RNA-seq / Biopsy or Form)"]
-    D --> E["🎛️ 4. Dynamic Agentic Config\n(Agent sets QUS, Qubits & Telemetry)"]
-    E --> F["▶️ 5. Click 'Run Quantum Diagnostic'"]
-    F --> G["🔄 Live Diagnostic Progress Bar\n(Nodes 1 ➔ 2 ➔ 3 ➔ 4 ➔ 5 ➔ 6)"]
-    G --> H{"Is Quantum Confidence\nC_q ≥ 0.85?"}
-    H -->|Yes| I["✅ Diagnostic Success Dashboard\n(Risk Card + Circuit + Biomarkers)"]
-    H -->|No| J["⚠️ Classical Fallback & Review Card\n(Defaults to XGBoost + Specialist Review)"]
-    I & J --> K["📄 6. Export Verified Clinical Report\n(PDF / JSON for Hospital EHR)"]
+    D --> E["🧠 4. Meta-Routing Brain (Node 2)\nFull-Vector Clinical Profiling"]
+    E --> F{"Clinical Case Type?"}
+    F -->|"Case A: Standard"| G["⚡ Classical Only\n(XGBoost · ~0.1s)"]
+    F -->|"Case B: High-Epistasis"| H["⚛️ Quantum Only\n(VQC / QSVM)"]
+    F -->|"Case C: Borderline"| I["🔀 Dual-Track\n(Both run in parallel)"]
+    G & H & I --> J["⚖️ Node 6: BenchmarkOrchestrator\n(Arbitration → Final Risk Score)"]
+    J --> K{" Cq ≥ 0.85?"}
+    K -->|Yes| L["✅ Diagnostic Success Dashboard\n(Risk Card + Quantum Confidence Badge)"]
+    K -->|No| M["⚠️ Classical Fallback Card\n(Defaults to XGBoost + Specialist Review)"]
+    L & M --> N["🧬 Gene Attribution Found?"]
+    N -->|Yes - Oncogene| O["🧬 CRISPR Therapeutic Handoff\n(Guide RNA Design via MCP Bridge)"]
+    N -->|No| P["📄 Export Clinical Report\n(PDF / JSON for Hospital EHR)"]
+    O --> P
+    L & M -.->|"Doctor clicks 'Explain'"| Q["🔬 Lazy Q-XAI\n(Parameter-Shift Biomarker Attribution\nRuns on demand only)"]
 ```
 
 ---
@@ -80,32 +87,60 @@ The doctor chooses between three disease categories and enters data in one of tw
 
 ---
 
-## 5. Step 3: Dynamic Quantum Configuration & Tuning
+## 5. Step 3: Meta-Routing Brain Assessment (Node 2)
 
-The doctor can let the **AI Agent** manage everything automatically or open the advanced configuration drawer:
+After data ingestion, the **Meta-Routing Brain** (not the doctor) takes control of routing. The doctor sees a status badge — not a settings form:
 
-- **AI Agent Mode (Default - Recommended)**:
-  - The `DynamicQuantumAllocationAgent` reads the patient data, calculates the **Quantum Utility Score (QUS)**, and automatically sets the exact qubit count and encoding strategy.
-- **Manual Doctor Override (Optional)**:
-  - **Qubit Allocation Slider**: 4 to 12 Qubits (Default: 8).
-  - **Simulator Backend**: Local fast C++ (`pennylane-lightning`) vs. Cloud QPU (`ibm_brisbane`).
-  - **Clinical Safety Gate Slider**: Default set to **85% Quantum Confidence ($C_q$)**.
+- **Case A (Standard / Orthogonal)**: 
+  - Badge: `⚡ Standard Case Detected — Routing to Classical XGBoost (~0.1s)`
+- **Case B (High-Epistasis / Entangled)**: 
+  - Badge: `⚛️ High-Epistasis Case Detected — Routing to Quantum VQC`
+- **Case C (Anomalous / Borderline)**:
+  - Badge: `🔀 Borderline Case — Dual-Track Engaged (Both Pipelines Running)`
+
+> [!WARNING]
+> **[MARKED FOR REVIEW — Step 3 Old Content]** The section below describes the old manual configuration panel with QUS score and qubit sliders. Pending user approval to remove.
+> *Old text: "The `DynamicQuantumAllocationAgent` reads the patient data, calculates the Quantum Utility Score (QUS), and automatically sets the exact qubit count and encoding strategy."*
+
+The doctor can still optionally open an advanced drawer to override the Quantum Confidence gate threshold ($C_q$ default = 0.85) and choose simulation backend (Local C++ vs. Cloud QPU).
 
 ---
 
-## 6. Step 4: Executing the 6-Node Diagnostic Pipeline
+## 6. Step 4: Executing the 7-Node Diagnostic Pipeline
 
-When the doctor clicks **"Run Quantum Diagnostic"**, the UI displays a live, animated multi-step progress bar tracking the 6 LangGraph nodes:
+When the doctor clicks **"Run Quantum Diagnostic"**, the UI displays a live, animated multi-step progress bar. The exact nodes that light up depend on the Meta-Routing Brain's Case decision:
 
+> [!WARNING]
+> **[MARKED FOR REVIEW — Step 4 Old Progress Bar]** The progress bar below shows the old linear flow assuming quantum always runs (including auto-running Q-XAI). Pending user approval to remove in favour of the dynamic version below.
+> *Old text: `[✓] 5. Q-XAI Parameter-Shift Engine ───────> Biomarkers Ranked & Cq = 0.942 (24ms)`*
+
+**Case A (Classical Only):**
 ```
 [✓] 1. Ingestion & Schema Quarantine Check ──> Cleaned & KNN Imputed (12ms)
-[✓] 2. Dynamic Allocation Agent ───────────> QUS = 0.74 | 8 Qubits Allocated (18ms)
-[✓] 3. Quantum State Preparation ──────────> Angle Embedding in [-π, π] (5ms)
-[✓] 4. Hybrid Circuit Execution ───────────> Local C++ AVX-512 Simulation (42ms)
-[✓] 5. Q-XAI Parameter-Shift Engine ───────> Biomarkers Ranked & Cq = 0.942 (24ms)
-[✓] 6. Classical Benchmark Orchestrator ────> Verified vs. XGBoost Consensus (15ms)
+[✓] 2. Meta-Routing Brain ──────────────────> Case A: Standard | Classical Route (5ms)
+[✓] 6. Classical Benchmark Orchestrator ────> XGBoost Final Score (15ms)
+Total Runtime: ~32 milliseconds.
 ```
-**Total Runtime: Less than 120 milliseconds.**
+
+**Case B (Quantum Only):**
+```
+[✓] 1. Ingestion & Schema Quarantine Check ──> Cleaned & KNN Imputed (12ms)
+[✓] 2. Meta-Routing Brain ──────────────────> Case B: High-Epistasis | Quantum Route (5ms)
+[✓] 3. Quantum State Preparation ───────────> Angle Embedding in [-π, π] (5ms)
+[✓] 4. Hybrid Circuit Execution ────────────> Local C++ AVX-512 Simulation (42ms)
+[  ] 5. Q-XAI (Lazy) ───────────────────────> [Awaiting Doctor Request]
+[✓] 6. Benchmark Orchestrator ──────────────> Verified vs. XGBoost Consensus (15ms)
+Total Critical-Path Runtime: ~79 milliseconds.
+```
+
+**Case C (Dual-Track):**
+```
+[✓] 1. Ingestion & Schema Quarantine Check ──> Cleaned & KNN Imputed (12ms)
+[✓] 2. Meta-Routing Brain ──────────────────> Case C: Borderline | Dual-Track (5ms)
+[✓] 3+4. Quantum + Classical (PARALLEL) ────> Both pipelines running concurrently
+[✓] 6. Benchmark Orchestrator ──────────────> Best result arbitrated (15ms)
+Total Critical-Path Runtime: ~100 milliseconds.
+```
 
 ---
 

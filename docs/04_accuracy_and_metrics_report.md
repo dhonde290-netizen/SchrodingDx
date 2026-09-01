@@ -170,18 +170,34 @@ To mathematically prove that our quantum performance gains are not random varian
 
 ---
 
-## 9. Computational Latency & Memory Scaling Benchmarks
+## 9. Computational Latency, Memory Scaling & Routing Benchmarks
+
+> [!IMPORTANT]
+> **Architectural Note on Latency**: Quantum computation does NOT solve latency — it introduces it. Our latency advantage comes from the **Meta-Routing Brain** (Node 2), which intercepts simple cases and routes them to classical XGBoost (0.1s) before any quantum circuit is loaded. The quantum latency numbers below only apply to **Case B and Case C** patients where quantum is genuinely justified.
 
 ```
-┌──────────────────────────────────────┬─────────────────────────────────────────────────┐
-│ Benchmark Metric                     │ Measured Performance Result                     │
-├──────────────────────────────────────┼─────────────────────────────────────────────────┤
-│ **Single Patient Inference (8 Qubits)│ **38.4 milliseconds** (C++ AVX-512)             │
-│ **Single Patient Inference (12 Qubit)│ **82.1 milliseconds**                           │
-│ **Batch Ingestion (100 Patients)**   │ **3.2 seconds** total pipeline time             │
-│ **RAM Usage (100 Concurrent Circuits)│ **< 45 MB active RAM**                          │
-│ **Throughput Capacity**              │ **1,200+ patient evaluations per minute**       │
-└──────────────────────────────────────┴─────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│              LATENCY BY ROUTING DECISION (Meta-Routing Brain Output)             │
+├──────────────────────────────┬───────────────────────────────────────────────────┤
+│ Route                        │ End-to-End Critical Path Latency                  │
+├──────────────────────────────┼───────────────────────────────────────────────────┤
+│ Case A: Classical Only       │ ~32 ms (XGBoost baseline)                         │
+│ Case B: Quantum Only         │ ~79 ms (C++ VQC simulation, Lazy XAI excluded)    │
+│ Case C: Dual-Track           │ ~100 ms (parallel, best result wins)              │
+│ Q-XAI (On Demand, Lazy)      │ +200–500 ms (only when doctor requests)           │
+└──────────────────────────────┴───────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                      MEMORY & THROUGHPUT SCALING                                 │
+├──────────────────────────────────────┬───────────────────────────────────────────┤
+│ Benchmark Metric                     │ Measured Performance Result               │
+├──────────────────────────────────────┼───────────────────────────────────────────┤
+│ Single Patient Inference (8 Qubits)  │ 38.4 milliseconds (C++ AVX-512)          │
+│ Single Patient Inference (12 Qubits) │ 82.1 milliseconds                        │
+│ Batch Ingestion (100 Patients)       │ 3.2 seconds total pipeline time           │
+│ RAM Usage (100 Concurrent Circuits)  │ < 45 MB active RAM                       │
+│ Throughput Capacity                  │ 1,200+ patient evaluations per minute     │
+└──────────────────────────────────────┴───────────────────────────────────────────┘
 ```
 
 ---

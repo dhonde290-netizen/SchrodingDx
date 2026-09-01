@@ -37,7 +37,7 @@ The backend is built around four non-negotiable engineering principles:
 ```
 backend/
 ├── main.py                                  ← FastAPI application entrypoint & middleware
-├── langgraph_qml.py                         ← 6-Node LangGraph Quantum Diagnostic State Machine
+├── langgraph_qml.py                         ← 7-Node LangGraph Quantum Diagnostic State Machine
 ├── requirements.txt                         ← Python environment dependencies
 └── src/
     ├── quantum/                             ← Quantum Machine Learning Package
@@ -51,6 +51,11 @@ backend/
     │   ├── telemetry_evaluator.py           ← Deterministic TCP & QPU health telemetry
     │   └── simulator_backend.py             ← Hardware abstraction (pennylane-lightning, Qiskit)
     │
+    ├── routing/                             ← [NEW] Meta-Routing Brain
+    │   ├── __init__.py
+    │   ├── meta_routing_brain.py            ← Full-vector clinical profiling & Case A/B/C routing
+    │   └── clinical_complexity_scorer.py    ← Mahalanobis distance, cross-correlation, epistasis
+    │
     ├── data/                                ← Biomedical Ingestion & Processing
     │   ├── __init__.py
     │   ├── biomedical_loader.py             ← Loaders for WDBC, TCGA, Cleveland, OASIS
@@ -61,7 +66,7 @@ backend/
     │       ├── cleveland_heart.csv
     │       └── oasis_alzheimers.csv
     │
-    ├── xai/                                 ← Quantum Explainable AI (Q-XAI)
+    ├── xai/                                 ← Quantum Explainable AI (Q-XAI) — Lazy Evaluated
     │   ├── __init__.py
     │   ├── parameter_shift_xai.py           ← Analytical parameter-shift gradient attribution
     │   ├── quantum_fisher.py                ← QFIM eigenvalue tracking for barren plateaus
@@ -74,8 +79,14 @@ backend/
     │
     └── serve/                               ← REST API Routes
         ├── __init__.py
-        └── quantum_routes.py                ← FastAPI router for /api/quantum/*
+        └── quantum_routes.py                ← FastAPI router:
+                                               POST /api/quantum/predict   (fast, critical path)
+                                               POST /api/quantum/explain   (lazy, on-demand Q-XAI)
+                                               POST /api/quantum/treat     (CRISPR handoff trigger)
 ```
+
+> [!WARNING]
+> **[MARKED FOR REVIEW — Directory Layout]** The file `src/data/dynamic_allocation_agent.py` previously held the QUS-based routing logic. This is superseded by `src/routing/meta_routing_brain.py`. Pending approval to remove `dynamic_allocation_agent.py`.
 
 ---
 
@@ -144,23 +155,30 @@ def calculate_quantum_confidence(expectation_values, density_matrix_purity):
 
 ---
 
-## 5. Module 2: Dynamic Agentic Allocation & Pathway Processing
+## 5. Module 2: Meta-Routing Brain (`backend/src/routing/`)
+
+### `meta_routing_brain.py` — Case-Based Clinical Router
+
+> [!WARNING]
+> **[MARKED FOR REVIEW — Module 2 Old Code]** The function `calculate_quantum_utility_score()` below used a hardcoded mathematical formula (QUS) to route patients. This is replaced by `evaluate_clinical_complexity()` which uses full-vector statistical analysis. Pending user approval to remove.
+> ```python
+> # OLD QUS-BASED ROUTING (to be removed)
+> def calculate_quantum_utility_score(features, mi_score, interaction_entropy, hardware_error):
+>     depth = 3
+>     qu_score = (mi_score * interaction_entropy) / (max(hardware_error, 1e-4) * depth)
+>     return float(1.0 / (1.0 + np.exp(-qu_score)))
+> ```
+
+**New approach** — `evaluate_clinical_complexity()` analyzes the full feature vector using:
+- **Mahalanobis Distance**: How far is this patient from the centroid of the training population? High distance = Anomalous (Case C).
+- **Feature Cross-Correlation Matrix**: High inter-feature correlations = High-Epistasis (Case B).
+- **Variance Entropy**: Low entropy = simple, linearly-separable features (Case A).
+
+Returns one of: `"case_a_classical"`, `"case_b_quantum"`, `"case_c_dual_track"`.
 
 ### `pathway_mapper.py` — Biological Pathway Routing
 - Maps gene symbols to functional pathways (DNA Repair, Cell Cycle, PI3K/AKT, Immune Infiltration).
 - Checks ClinVar lookup: if a verified pathogenic mutation is flagged, applies an additive $\Delta \theta = \frac{\pi}{2}$ bypass rotation to the designated pathway qubit.
-
-### `dynamic_allocation_agent.py` — Quantum Utility Scorer
-```python
-def calculate_quantum_utility_score(features, mi_score, interaction_entropy, hardware_error):
-    """
-    Computes QUS to decide Classical vs. Hybrid vs. Deep Quantum Kernel.
-    """
-    depth = 3
-    qu_score = (mi_score * interaction_entropy) / (max(hardware_error, 1e-4) * depth)
-    # Normalize between 0.0 and 1.0
-    return float(1.0 / (1.0 + np.exp(-qu_score)))
-```
 
 ---
 
@@ -193,9 +211,12 @@ def evaluate_hardware_feasibility(qiskit_backend=None):
 
 ---
 
-## 7. Module 4: Quantum Explainability Engine (`backend/src/xai/`)
+## 7. Module 4: Quantum Explainability Engine (`backend/src/xai/`) — Lazy Evaluated
 
 ### `parameter_shift_xai.py`
+> [!IMPORTANT]
+> **Lazy Evaluation**: This module is **NOT** called from the main `predict` endpoint. It is a separate, on-demand engine triggered only by `POST /api/quantum/explain`. This decoupling eliminates the biggest latency bottleneck.
+
 Computes exact analytical derivatives using the Parameter-Shift Rule:
 $$g_j = \frac{\hat{y}(\theta_j + \frac{\pi}{2}) - \hat{y}(\theta_j - \frac{\pi}{2})}{2}$$
 Ranks input features by absolute gradient magnitude and normalizes to percentage attributions for clinician display.
@@ -213,26 +234,36 @@ Ranks input features by absolute gradient magnitude and normalizes to percentage
 
 ## 9. Module 6: LangGraph State Machine (`backend/langgraph_qml.py`)
 
-Defines `LangGraphQMLPipeline` chaining the 6 diagnostic nodes:
-- `step_ingestion`
-- `step_dynamic_allocation`
-- `step_quantum_encoding`
-- `step_hybrid_execution`
-- `step_qxai_attribution`
-- `step_benchmark_orchestrator`
+Defines `LangGraphQMLPipeline` chaining the **7 diagnostic nodes** with conditional branching:
 
-Every step saves a snapshot to `STATE_CHECKPOINT_DB[state["task_id"]] = state` for asynchronous UI polling.
+> [!WARNING]
+> **[MARKED FOR REVIEW — Module 6 Old Nodes]** The old linear 6-node list below is superseded by the new 7-node branching graph. Pending user approval to remove.
+> - `step_ingestion` → `step_dynamic_allocation` → `step_quantum_encoding` → `step_hybrid_execution` → `step_qxai_attribution` → `step_benchmark_orchestrator`
+
+**New 7-node branching graph:**
+- `step_ingestion` → `step_meta_routing_brain`
+- `step_meta_routing_brain` conditionally branches to:
+  - **Case A**: `step_benchmark_orchestrator` (classical only)
+  - **Case B**: `step_quantum_encoding` → `step_hybrid_execution` → `step_benchmark_orchestrator`
+  - **Case C**: `step_quantum_encoding + step_hybrid_execution` (parallel) → `step_benchmark_orchestrator`
+- `step_benchmark_orchestrator` → `step_crispr_handoff` (if oncogene detected)
+- `step_qxai_attribution` is isolated as a **lazy node**, callable only via the `/explain` endpoint.
+
+Every step saves a snapshot to `STATE_CHECKPOINT_DB[state["task_id"]] = state` for async UI polling.
 
 ---
 
 ## 10. Module 7: FastAPI Endpoints (`backend/src/serve/quantum_routes.py`)
 
-- `POST /api/quantum/ingest`: File upload and schema quarantine.
-- `POST /api/quantum/circuit/inspect`: Generates QASM and circuit layout data.
-- `POST /api/quantum/train`: Asynchronous training with task ID generation.
-- `POST /api/quantum/predict`: Fast single-patient inference.
-- `POST /api/quantum/explain`: Saliency attributions and QFI metrics.
-- `POST /api/quantum/benchmark/run`: Triggers 5-fold cross-validation suite.
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/quantum/ingest` | POST | File upload and schema quarantine |
+| `/api/quantum/predict` | POST | **Fast critical path** — returns risk score + Cq in sub-100ms |
+| `/api/quantum/explain` | POST | **Lazy Q-XAI** — triggers parameter-shift only when requested |
+| `/api/quantum/treat` | POST | **CRISPR handoff** — triggers guide RNA design for detected oncogene |
+| `/api/quantum/circuit/inspect` | POST | Generates QASM and circuit layout data |
+| `/api/quantum/train` | POST | Async training with task ID generation |
+| `/api/quantum/benchmark/run` | POST | Triggers 5-fold cross-validation suite |
 
 ---
 
@@ -240,9 +271,11 @@ Every step saves a snapshot to `STATE_CHECKPOINT_DB[state["task_id"]] = state` f
 
 Developers must run the automated test suite before committing code:
 ```bash
-pytest backend/tests/test_quantum_circuits.py   # Verifies gate correctness & gradient flow
-pytest backend/tests/test_telemetry.py          # Verifies deterministic network checks
-pytest backend/tests/test_integration_qml.py    # End-to-end 6-node pipeline test
+pytest backend/tests/test_quantum_circuits.py      # Verifies gate correctness & gradient flow
+pytest backend/tests/test_telemetry.py             # Verifies deterministic network checks
+pytest backend/tests/test_meta_routing_brain.py    # Verifies Case A/B/C routing decisions
+pytest backend/tests/test_integration_qml.py       # End-to-end 7-node pipeline test
+pytest backend/tests/test_lazy_xai.py             # Verifies lazy XAI decoupling
 ```
 
 ---
@@ -250,10 +283,15 @@ pytest backend/tests/test_integration_qml.py    # End-to-end 6-node pipeline tes
 ## 12. Developer Implementation Checklist
 
 - [ ] Install dependencies in `requirements.txt` (`pennylane`, `qiskit`, `xgboost`).
+- [ ] Implement `src/routing/meta_routing_brain.py` — Mahalanobis + cross-correlation Case classifier.
+- [ ] Implement `src/routing/clinical_complexity_scorer.py`.
 - [ ] Implement `circuits.py` and verify `qml.StronglyEntanglingLayers` parameter-shift gradients.
 - [ ] Implement `vqc_model.py` and `qsvm_model.py`.
 - [ ] Implement `quantum_confidence.py` ($C_q$ calculation).
 - [ ] Implement `telemetry_evaluator.py` (socket and queue depth checks).
-- [ ] Connect `langgraph_qml.py` 6-node workflow with checkpointing.
+- [ ] Connect `langgraph_qml.py` 7-node workflow with conditional branching and checkpointing.
+- [ ] Implement `POST /api/quantum/predict` (fast, no XAI in loop).
+- [ ] Implement `POST /api/quantum/explain` (lazy, separate endpoint).
+- [ ] Implement `POST /api/quantum/treat` (CRISPR handoff bridge).
 - [ ] Register `quantum_routes.py` in `backend/main.py`.
 - [ ] Run 5-fold cross-validation on WDBC dataset and verify $> 97\%$ accuracy.
