@@ -47,8 +47,8 @@ graph TB
             LG_CORE["🧠 LangGraph 7-Node Quantum State Machine\n────────────────────────────────\nlanggraph_qml.py  ·  main.py\n• FastAPI async task queue  • CORS middleware\n• Pydantic v2 validation  • STATE_CHECKPOINT_DB\n• Case-Based Meta-Routing Brain (Node 2)\n• Detect-to-Treat Bridge (Node 7)\n• SQLAlchemy ORM  · Redis-py client"]
         end
 
-        subgraph QUANTUM_GW_SVC["Container: quantum-gateway  ·  python:3.11-slim  ·  :8001 (internal)"]
-            QGW["🔀 QML Model Gateway  (FastAPI)\n────────────────────────────────\ngateway.py  /  quantum_routes.py\nEndpoints:\n• GET  /health\n• POST /predict/activity       ← On-target cleavage efficiency\n• POST /api/quantum/ingest     ← Multi-modal data validation\n• POST /api/quantum/train      ← Async hybrid training job\n• POST /api/quantum/predict    ← Fast inference + Cq score\n• POST /api/quantum/circuit/inspect\n• POST /api/quantum/explain    ← Lazy Q-XAI (on-demand)\n• POST /api/quantum/benchmark/run"]
+        subgraph QUANTUM_GW_SVC["Container: quantum-gateway  ·  Go 1.22 (Fiber)  ·  :8001 (internal)  ·  ~12 MB image"]
+            QGW["🔀 QML Model Gateway  (Go / Fiber)\n────────────────────────────────\nmain.go · routes/quantum_routes.go\nMiddleware Stack (per-request):\n① Rate Limiter  — sliding-window, per-IP, 60 req/min\n② Schema Validator — edge JSON validation, 422 on malformed body\n③ Circuit Breaker — 3-state (Closed/Open/Half-Open) per upstream\n④ fasthttp Proxy — raw TCP byte forwarding to langgraph/qml-engine\nEndpoints:\n• GET  /health                    ← gateway self-health + CB status\n• POST /api/quantum/ingest        ← multi-modal data ingestion\n• POST /api/quantum/predict       ← 202 async start + task_id\n• GET  /api/quantum/predict/:id   ← poll pipeline status\n• GET  /api/quantum/stream/:id    ← SSE real-time progress\n• POST /api/quantum/train         ← async QML training job\n• POST /api/quantum/explain       ← lazy Q-XAI (on-demand)\n• POST /api/quantum/benchmark/run ← QML vs Classical comparison\n• POST /api/quantum/circuit/inspect ← QASM validation + SVG\n• POST /predict/activity          ← on-target cleavage efficiency"]
         end
 
         subgraph PREPROC_SVC["Container: preprocessor  ·  python:3.11-slim  ·  :8003 (internal)"]
@@ -501,10 +501,97 @@ Internet / Hospital LAN / Clinic WiFi
 
 ---
 
+## 6b. Container Deep-Dive: `quantum-gateway` (Go / Fiber)
+
+> [!IMPORTANT]
+> This container is the **sole public entry point for all QML traffic**. Neither the `qml-engine` nor the `langgraph-engine` is reachable without passing through this gateway. It is written in **Go 1.22 with the Fiber framework** — chosen because Go Goroutines make it trivially cheap to handle thousands of concurrent connections at sub-millisecond overhead, something that is impossible with Python's GIL.
+
+### Why Go Instead of Python?
+
+| Concern | Python (FastAPI) | Go (Fiber) |
+|---|---|---|
+| **Concurrency model** | Thread-per-request blocked by GIL | True Goroutines — 2 KB stack, millions concurrent |
+| **Cold-start latency** | ~2–4 s (loading NumPy/torch imports) | ~10 ms (static binary) |
+| **Final Docker image size** | ~800 MB (python-slim + deps) | ~12 MB (scratch + binary) |
+| **CPU overhead per request** | ~0.5ms Python interpreter overhead | ~0.02ms — bare metal |
+| **Memory per idle connection** | ~2 MB per thread | ~8 KB per Goroutine |
+
+At 1,200 concurrent patient evals/min, Go handles the fan-in with virtually zero memory pressure.
+
+### Middleware Stack (applied to every request in order)
+
+```
+Incoming HTTP request
+        │
+        ▼ ① recover.New()         — panic → 500, never crash the process
+        │
+        ▼ ② requestid.New()       — attach X-Request-ID for log correlation
+        │
+        ▼ ③ logger.New()          — structured access log (latency, IP, status)
+        │
+        ▼ ④ compress.New()        — Brotli/gzip response compression
+        │
+        ▼ ⑤ cors.New()            — restrict to frontend + langgraph-engine origins
+        │
+        ▼ ⑥ NewRateLimiter()      — sliding-window, per-IP, 60 req/min
+        │                            X-RateLimit-* headers on every response
+        │
+        ▼ ⑦ ValidateXxxRequest()  — per-route JSON schema validation
+        │                            returns 422 + FieldError list on failure
+        │                            stores cleaned body in fiber.Ctx locals
+        │
+        ▼ ⑧ Guard(CircuitBreaker) — 3-state breaker per upstream
+        │                            CLOSED → allow | OPEN → 503 fail-fast
+        │                            HALF-OPEN → probe, then close/re-open
+        │
+        ▼ ⑨ proxy.Do()            — fasthttp raw TCP forward to upstream
+                                     (validated body replaces original body)
+```
+
+### File Structure
+
+```
+backend/quantum-gateway/
+├── main.go                      Boot sequence: config → logger → Fiber → routes → listen
+├── go.mod                       Go module manifest (Fiber v2, zap, fasthttp)
+├── Dockerfile                   Multi-stage: golang:1.22-alpine builder → scratch runtime
+├── .env.example                 All configurable knobs with sane defaults
+├── config/
+│   └── config.go                Typed config struct — reads from env, never hardcodes
+├── middleware/
+│   ├── ratelimit.go             Per-IP sliding-window rate limiter (sync.Map, zero deps)
+│   ├── circuitbreaker.go        3-state CB with RWMutex — one instance per upstream
+│   └── validate.go              Schema structs + per-route validation middleware factories
+├── proxy/
+│   └── proxy.go                 fasthttp-backed reverse proxy — forwards cleaned bodies
+└── routes/
+    └── quantum_routes.go        Route table wiring validation + CB + proxy for every endpoint
+```
+
+### Circuit Breaker Behaviour
+
+```
+              consecutive_failures >= threshold (default: 5)
+CLOSED ──────────────────────────────────────────────────────▶ OPEN
+                                                                  │
+              upstream is silent for timeout (default: 30s)       │
+◀─────────────────────────────────────────────────────────────────┘
+HALF-OPEN (let one probe request through)
+      │
+      ├── probe succeeds ──▶ CLOSED (reset failures to 0)
+      └── probe fails    ──▶ OPEN   (restart timeout)
+```
+
+When OPEN, the gateway returns `503 Service Unavailable` with `{"error": "upstream_unavailable"}` instantly — no connection is attempted and no thread is blocked.
+
+---
+
 ## 7. API Key & Secret Management Strategy
 
 > [!CAUTION]
 > API Keys must **NEVER** be hardcoded in any source file or committed to git. All secrets flow exclusively through the `.env` file, which is listed in `.gitignore`.
+
+
 
 **`.env` file (gitignored — never committed):**
 
