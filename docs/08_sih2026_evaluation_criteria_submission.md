@@ -112,9 +112,13 @@ Early disease detection (oncology, cardiovascular diseases, neurodegenerative di
 │                                   │ diagnostic risk score with respect to clinical biomarkers.         │
 ├───────────────────────────────────┼────────────────────────────────────────────────────────────────────┤
 │ Diagnostic systems stop at a      │ **Unified Detect → Design Cure Loop**: The Q-XAI module attributes │
-│ probabilistic risk score.         │ risk to genes (e.g., BRCA1). The Orchestrator automatically bridges│
-│                                   │ to a CRISPR therapeutic engine, designing safety-scored guide RNAs │
-│                                   │ via our governed MCP server to cure the detected malignancy.       │
+│ probabilistic risk score.         │ risk to genes (e.g., KRAS). The Orchestrator fires a REST handoff  │
+│                                   │ to a **dedicated CRISPR Therapeutic Engine** (`EDI-CRISPR-          │
+│                                   │ Therapeutic` — standalone microservice). The engine uses a **3-tier  │
+│                                   │ quantum chemistry pipeline**: Quantum Kernel Ranker (QSVM, 8 qubits)│
+│                                   │ + Neural Surrogate thermodynamic scoring (VQE-trained MLP, < 2ms) + │
+│                                   │ optional deep VQE per candidate. Both-strand PAM scanning doubles   │
+│                                   │ the candidate pool; a ≥60% efficiency clinical gate ensures safety. │
 └───────────────────────────────────┴────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -216,7 +220,7 @@ Every deliverable is mapped to specific code files and automated test suites.
 #### 1. Clinical & Social Impact (Saving Lives)
 - **Early Stage Survival Surge**: Catching breast cancer, coronary ischemia, or neurodegeneration at Stage 0/I results in a **5-year survival rate > 90%**, compared to < 25% if detected after metastatic spread.
 - **Fewer Unnecessary Biopsies**: High specificity (> 95%) prevents invasive, painful, and traumatic tissue resections on benign lesions.
-- **Closing the Detect-to-Treat Loop**: By bridging quantum diagnostics directly into CRISPR therapeutic design for identified driver genes, the platform cuts the research-to-trial pipeline for personalized gene therapies by months.
+- **Closing the Detect-to-Treat Loop**: By bridging quantum diagnostics into the **`EDI-CRISPR-Therapeutic` standalone microservice** — a shared therapeutic engine callable by both the early-detection platform AND the existing CRISPR gene-editor — the platform cuts the research-to-trial pipeline for personalized gene therapies by months. The therapeutic engine is true shared clinical infrastructure, not a one-off component.
 
 #### 2. Economic Impact (Cutting Healthcare Costs)
 - Treatment of Stage IV cancer costs between **$150,000 and $300,000+** per patient. Early-stage localized treatment averages **$< $35,000**.
@@ -252,8 +256,10 @@ Every deliverable is mapped to specific code files and automated test suites.
 ### Q4.3: Can the solution scale geographically/technically and is it sustainable?
 
 #### 1. Technical Scalability
-- **Microservices Architecture**: The FastAPI backend can be containerized into Docker microservices deployed on Kubernetes, auto-scaling worker nodes dynamically.
-- **Asynchronous Task Queue**: Heavy quantum simulations are queued asynchronously with unique `task_id`s, preventing API blocking and supporting thousands of concurrent diagnostic requests.
+- **Microservices Architecture**: The FastAPI backend is containerized into Docker microservices (12 services in Phase 1 configuration). Enterprise deployment uses Kubernetes + KEDA autoscaling to dynamically scale worker pods — e.g., 4 `langgraph-worker` replicas during clinic peak hours, scaling to 20+ under KEDA `QueueLength ≥ 10` triggers.
+- **Asynchronous Task Queue (Redis Streams)**: Heavy quantum simulations are submitted to a 3-lane Redis Streams queue (`URGENT` / `STANDARD` / `BACKGROUND`), each with 4 competing consumer workers. The API returns a `task_id` immediately (< 5ms). Prevents API blocking and supports thousands of concurrent diagnostic requests.
+- **PAM Gene Cache**: The most frequently queried oncogenes (KRAS, EGFR, BRCA1) are PAM-site-cached in Redis with 24h TTL — O(1) repeated lookups vs. O(seq_len) re-scanning. 10 simultaneous KRAS queries generate one PAM scan, not ten.
+- **Reference Kernel (O(N×K))**: The QSVM gRNA ranking kernel runs O(N×K) against a fixed 500-gRNA reference database, not O(N²) pairwise, enabling 50-candidate ranking in < 200ms regardless of N.
 
 #### 2. Geographical Scalability & Rural Sustainability
 - **Tauri Lightweight Offline Desktop**: The frontend and local simulation engine can run offline on a standard laptop in rural clinics without continuous internet connection.

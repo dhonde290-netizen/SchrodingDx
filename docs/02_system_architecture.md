@@ -70,7 +70,8 @@ graph TD
         N4["Node 4\nHybridExecutionAgent"]
         N5["Node 5\nLazy QXaiAgent\n(On-Demand Only)"]
         N6["Node 6\nBenchmarkOrchestrator\n(Dual-Track Arbiter)"]
-        N7["Node 7\nCRISPR Therapeutic\nDesign Handoff"]
+        N7["Node 7\nTherapeuticHandoffClient\n(HTTP → crispr-engine :8002)"]
+        CrispEngine(["EDI-CRISPR-Therapeutic\nmicroservice\n(separate repo)"])
         State[("QuantumDiseaseState\n(shared dict, all nodes read/write)")]
     end
 
@@ -96,7 +97,10 @@ graph TD
     N2 -->|Case B: High-Epistasis| N3
     N2 -->|Case C: Borderline| N3 & N6
     N3 --> N4 --> N6
-    N6 --> N7
+    N6 -->|"oncogene detected"| N7
+    N7 -->|"HTTP POST /api/therapeutic/design"| CrispEngine
+    N7 -->|"service_unavailable (graceful)"| RiskCard
+
     N5 -.->|On Demand| N4
     N1 & N2 & N3 & N4 & N5 & N6 & N7 <--> State
     State --> CKPT
@@ -467,28 +471,75 @@ The 70/15/15 weighting reflects quantum's validated accuracy advantage while kee
 ### 🧬 NODE 7: CRISPR Therapeutic Handoff (Detect-to-Treat Bridge)
 ### ────────────────────────────────────────────────────────────────
 
-**What it does in one sentence**: Automatically bridges the QML diagnostic result into the CRISPR gene-editing pipeline to design a custom guide RNA (gRNA) for the detected oncogene.
+> [!IMPORTANT]
+> Node 7's logic lives in a **separate standalone repository** (`EDI-CRISPR-Therapeutic`). The `step_therapeutic_handoff()` function in `langgraph_engine.py` is a **lightweight HTTP client** (`TherapeuticHandoffClient`) that calls `POST /api/therapeutic/design` on the `crispr-engine` container (port 8002). See Doc 14 for the full project separation plan.
 
-#### Inputs
+**What it does in one sentence**: Fires an HTTP request to the CRISPR Therapeutic Engine microservice — which designs, ranks, and safety-scores gRNA candidates for the detected oncogene using a 3-tier quantum chemistry pipeline.
+
+#### Trigger Condition
+
+```python
+ACTIONABLE_ONCOGENES = {"KRAS", "EGFR", "BRCA1", "BRCA2", "TP53", "BRAF", "ALK"}
+
+if final_disease_probability >= 0.85 and primary_oncogene in ACTIONABLE_ONCOGENES:
+    # → fires HTTP handoff
+else:
+    therapeutic_status = "not_triggered"   # pipeline still completes
+```
+
+#### Inputs (sent as HTTP POST body)
+
 | Input | Example Value | Source |
 |---|---|---|
-| `final_disease_probability` | `0.932` (Malignant) | Node 6 |
-| `primary_oncogene` | `"KRAS"`, `"EGFR"` | Q-XAI Biomarker Attribution |
+| `oncogene` | `"KRAS"`, `"EGFR"` | Q-XAI Biomarker Attribution |
+| `disease_probability` | `0.932` | Node 6 |
+| `delivery_mode` | `"LNP"` | Default; can be set per disease category |
+| `nuclease_mode` | `"single"` / `"combo"` | Defaults to `"single"` |
+| `task_id` | `"uuid"` | State identifier |
 
-#### What Happens Inside (Processing)
-If Node 6 confirms a high-risk malignancy and Q-XAI identifies an actionable **oncogene** (e.g., *KRAS*—note: we strictly target oncogenes for knockout, not tumor suppressors like *BRCA1* unless using Base Editing), the system triggers a handoff:
+#### What Happens Inside the Therapeutic Engine (3-Tier Architecture)
 
-1. **MCP Bridge**: The unified `bioinformatics_mcp_server.py` bypasses biological LLM safety filters by providing a strict structural tool execution environment.
-2. **LitAgent Invocation**: The CRISPR agent fetches the genetic FASTA sequence for the target oncogene.
-3. **DesignAgent Generation**: Generates 3-5 gRNA candidates designed to silence the detected oncogene.
+**Tier 1 — Instant Path (< 700ms, always runs):**
 
-#### Outputs
-| Output | Example Value | Destination |
+1. **LitAgent**: Fetches target oncogene FASTA sequence from NCBI via MCP.
+2. **PAM Scanner (both strands)**: Scans `+` strand (NGG) AND `−` strand (CCN=reverse complement of NGG). Gap G-1 fix — doubles candidate pool. PAM fallback cascade: NGG → NAG → NG → SpRY if no sites found (Gap G-6 fix).
+3. **DesignAgent**: Generates 20bp spacer candidates. Applies delivery modality filter (AAV size constraint for Gap G-5). Applies minimum efficiency gate ≥ 60% (Gap G-9 clinical safety fix).
+4. **Quantum Kernel Ranker** (`pam_quantum_kernel.py`): QSVM fidelity kernel against K=500 validated reference gRNAs (Doench 2016 + Hart 2015 + ClinVar). 8 qubits. O(N×K) — not O(N²). Returns `quantum_similarity` score per candidate.
+5. **SafetyAgent** (`off_target_predictor_v3.py`): CNN-BiLSTM-Transformer ensemble, ROC-AUC 0.94. Scores off-target risk per candidate.
+6. **RepairOutcomePredictor** (per candidate): CNN-BiGRU. Predicts NHEJ / HDR / MMEJ / frameshift probability for **every candidate**, not just the first (Gap G-2 fix). Requires per-candidate `cut_site_60bp` context window.
+7. **Neural Surrogate** (`surrogate_model.pt`): 50 KB MLP, < 2ms. Returns `surrogate_e_binding` (ΔG in kcal/mol) — thermodynamic ranking signal trained offline on VQE ground-state energies from COSMIC oncogene hotspots.
+
+**Tier 2 — Dual-gRNA QAOA (combo mode only, +400ms):**
+
+When `nuclease_mode = "combo"`, runs `dual_grna_qaoa.py` to jointly co-optimise a SpCas9 + SaCas9 pair targeting the same oncogene for large exon deletion. 8 qubits total. Classical greedy fallback if QAOA does not converge.
+
+**Tier 3 — Deep VQE (lazy, 30–60s, `POST /api/therapeutic/quantum-refine`):**
+
+Optional endpoint. Runs VQE per base-pair fragment using `pennylane-lightning` C++ AVX-512. Frozen-core 6–10 qubits per fragment. Re-ranks candidates by full thermodynamic `ΔG_binding`. Not on the critical diagnostic path — triggered by "🔬 Deep Quantum Analysis" button in UI.
+
+#### Outputs (written to `QuantumDiseaseState`)
+
+| Output Field | Example | Description |
 |---|---|---|
-| `therapeutic_guides` | `[{"seq": "ATCG...", "score": 98.2}, ...]` | UI Treatment Panel |
+| `therapeutic_status` | `"success"` / `"service_unavailable"` / `"not_triggered"` | Result of handoff |
+| `pam_variant_used` | `"NGG"` / `"NAG"` | Amber badge in UI if non-standard PAM was needed |
+| `efficiency_warning` | `null` or `"No candidates met 60%..."` | Clinical gate warning |
+| `therapeutic_guides[].sequence` | `"ATCGTAGC..."` | 20bp spacer |
+| `therapeutic_guides[].strand` | `"+"` / `"-"` | Both strands now covered (G-1 fix) |
+| `therapeutic_guides[].quantum_similarity` | `0.923` | Quantum Kernel Ranker score |
+| `therapeutic_guides[].surrogate_e_binding` | `-12.4` | Neural Surrogate ΔG (kcal/mol) |
+| `therapeutic_guides[].repair_outcome` | `{nhej: 0.72, hdr: 0.18, ...}` | Per-candidate (G-2 fix) |
+| `therapeutic_guides[].delivery_compatible` | `true` | Delivery modality filter passed |
+
+#### Graceful Degradation
+
+If `crispr-engine` is offline (network error / container not started), `TherapeuticHandoffClient` catches the exception and returns `None`. The pipeline continues normally — the clinician sees the diagnostic result card with an amber "gRNA unavailable" banner. **The diagnostic pipeline never crashes due to a therapeutic engine failure.**
 
 #### Why This Block Exists (Necessity Test)
-**This is the ultimate hackathon differentiator.** It upgrades the platform from a "Diagnostic AI" to an "End-to-End Detect & Treat Platform." It connects the theoretical QML predictions directly to personalized medicine execution.
+**This is the ultimate differentiator.** It upgrades the platform from a "Diagnostic AI" to an "End-to-End Detect & Treat Platform." It connects QML predictions directly to personalized medicine execution, with a quantum-chemistry-grounded gRNA ranking engine (not just a heuristic score).
+
+> See **Doc 12** for the complete quantum chemistry gRNA design specification (3-tier architecture, 9 biological gaps, QC challenges).
+> See **Doc 14** for the project separation plan and `EDI-CRISPR-Therapeutic` repo structure.
 
 ---
 

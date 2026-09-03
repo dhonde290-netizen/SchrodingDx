@@ -440,11 +440,11 @@ flowchart TD
         B3["✅ Status: verified_quantum_consensus"]
         B4["⚠️ Status: classical_fallback_needs_human"]
         B5{"Gene Attribution > Threshold?"}
-        B6["🧬 Handoff to CRISPR Therapeutic Engine (LitAgent → DesignAgent)"]
+        B6["🧬 Handoff → TherapeuticHandoffClient\n(HTTP POST to EDI-CRISPR-Therapeutic :8002)"]
     end
 
     End(["🏁 Diagnostic JSON Response Ready"])
-    Therapy(["🧬 Therapeutic Guide RNA Candidate Generated"])
+    Therapy(["🧬 gRNA Candidates Generated\n(Quantum Kernel ranked + Neural Surrogate scored)"])
 
     Init --> Node1 --> Node2 --> Node3
     Q1 -->|Angle| Q2 --> Q5
@@ -458,24 +458,32 @@ flowchart TD
     B2 -->|No| B4
     B3 --> B5
     B4 --> B5
-    B5 -->|Yes (e.g. BRCA1)| B6 --> Therapy
+    B5 -->|"Yes (P≥0.85 + actionable oncogene)"| B6 --> Therapy
     B5 -->|No| End
+    B6 -.->|"service_unavailable (graceful)"| End
 ```
 
 ### The "Detect to Treat" Handoff (Closing the Loop)
 
-While conventional platforms stop at generating a diagnostic risk score, this platform implements a full **Detect → Design Cure** loop. 
+While conventional platforms stop at generating a diagnostic risk score, this platform implements a full **Detect → Design Cure** loop.
 
-When the QML pipeline flags a patient with high malignancy risk and the Q-XAI module attributes that risk to a known actionable driver gene (e.g., `BRCA1`, `TP53`, `KRAS`), the `BenchmarkOrchestrator` (Node 6) triggers a seamless handoff to the **CRISPR Therapeutic Design Engine** (the pre-existing gene editing pipeline).
+When the QML pipeline flags a patient with high malignancy risk and the Q-XAI module attributes that risk to a known actionable driver gene (e.g., `KRAS`, `TP53`, `EGFR`), `step_therapeutic_handoff` (Node 7) fires an HTTP POST to the **`EDI-CRISPR-Therapeutic` microservice** — a standalone repository hosting the full 3-tier quantum chemistry gRNA design engine.
 
-**How the Bridge Works:**
-1. Q-XAI (Node 5) outputs a target gene: `attributed_gene: "BRCA1"`.
-2. BenchmarkOrchestrator (Node 6) verifies `Cq ≥ 0.85` and forwards the gene symbol.
-3. The unified MCP Server (`bioinformatics_mcp_server.py`) handles the transition context-free to bypass bio-safety filters.
-4. The CRISPR `LitAgent` fetches the BRCA1 FASTA sequence from NCBI via MCP.
-5. The CRISPR pipeline generates, ranks, and safety-scores therapeutic Guide RNA candidates for the detected mutation.
+> [!IMPORTANT]
+> The therapeutic logic is **no longer embedded in this repo**. Node 7 is a lightweight `TherapeuticHandoffClient` that calls `POST /api/therapeutic/design` on `crispr-engine :8002`. If the service is offline, the diagnostic pipeline completes gracefully — `therapeutic_status: "service_unavailable"`. See Doc 14 for the project separation plan.
 
-This translates a probabilistic diagnostic result directly into a deterministic, actionable therapeutic pathway within a single unified platform.
+**How the Bridge Works (3-Tier):**
+1. Q-XAI (Node 5) outputs a target gene: `primary_oncogene: "KRAS"`.
+2. BenchmarkOrchestrator (Node 6) verifies `P(Malignant) ≥ 0.85` and `oncogene in ACTIONABLE_ONCOGENES`.
+3. `step_therapeutic_handoff` fires `HTTP POST /api/therapeutic/design` with `{source: "early_detection", oncogene, disease_probability, task_id}`.
+4. **Tier 1** (< 700ms): LitAgent → PAM Scanner (both strands, G-1 fix) → DesignAgent (efficiency gate, G-9) → **Quantum Kernel Ranker** (QSVM, 8 qubits, O(N×K)) → SafetyAgent → RepairOutcomePredictor (per candidate, G-2 fix) → **Neural Surrogate** (ΔG binding, < 2ms).
+5. Response (`therapeutic_guides[]`) written to `QuantumDiseaseState` → pushed to UI Treatment Panel.
+6. Optional **Tier 3** (30–60s): `POST /api/therapeutic/quantum-refine` for VQE thermodynamic deep analysis.
+
+> See **Doc 12** for the complete 3-tier quantum chemistry specification.
+> See **Doc 14** for the `EDI-CRISPR-Therapeutic` repo structure and API contract.
+
+
 
 ---
 
@@ -489,6 +497,11 @@ Exposed under `backend/src/serve/quantum_routes.py`:
 - `POST /api/quantum/predict`: Fast inference returning disease classification, Quantum Confidence ($C_q$), and risk index.
 - `POST /api/quantum/explain`: Generates biomarker saliency rankings and QFIM expressibility metrics.
 - `POST /api/quantum/benchmark/run`: Triggers 5-fold cross-validation against classical baselines with Wilcoxon p-value tests.
+- `GET /api/therapeutic/health`: Proxies the health status of `crispr-engine :8002` for UI display.
+
+> [!NOTE]
+> `POST /api/quantum/treat` has been removed. Node 7 fires the therapeutic handoff automatically as part of the LangGraph pipeline when trigger conditions are met. The `EDI-CRISPR-Therapeutic` microservice exposes its own endpoints at `:8002` — see Doc 14.
+
 
 ---
 

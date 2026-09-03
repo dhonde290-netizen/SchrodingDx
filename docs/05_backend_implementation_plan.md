@@ -82,11 +82,22 @@ backend/
         └── quantum_routes.py                ← FastAPI router:
                                                POST /api/quantum/predict   (fast, critical path)
                                                POST /api/quantum/explain   (lazy, on-demand Q-XAI)
-                                               POST /api/quantum/treat     (CRISPR handoff trigger)
+                                               GET  /api/therapeutic/health (proxy → crispr-engine)
+
+    └── clients/                             ← [NEW] HTTP microservice clients
+        └── therapeutic_client.py            ← TherapeuticHandoffClient
+                                               async def request_therapeutic_design()
+                                               Calls POST /api/therapeutic/design on crispr-engine :8002
+                                               Returns None if service offline (graceful degradation)
 ```
+
+> [!NOTE]
+> The full CRISPR therapeutic pipeline directory (`quantum_chem/`, `agents/lit_agent.py`, `agents/design_agent.py`, `agents/design_agent.py`, `models/off_target_predictor_v3.py`, etc.) lives in the **separate `EDI-CRISPR-Therapeutic` repository** — see Doc 14 for the complete new repo structure.
 
 > [!WARNING]
 > **[MARKED FOR REVIEW — Directory Layout]** The file `src/data/dynamic_allocation_agent.py` previously held the QUS-based routing logic. This is superseded by `src/routing/meta_routing_brain.py`. Pending approval to remove `dynamic_allocation_agent.py`.
+
+
 
 ---
 
@@ -99,6 +110,7 @@ uvicorn[standard]>=0.23.0
 pydantic>=2.6.0
 langgraph>=0.0.10
 langchain>=0.1.0
+httpx>=0.27.0          # TherapeuticHandoffClient — HTTP calls to crispr-engine
 
 # Quantum Machine Learning Frameworks
 pennylane>=0.35.0
@@ -118,6 +130,10 @@ numpy>=1.26.0
 scipy>=1.11.0
 captum>=0.7.0
 ```
+
+> [!NOTE]
+> `pyscf`, `openfermion`, and `openfermionpyscf` are **NOT** in this file. They are offline-only training dependencies in `EDI-CRISPR-Therapeutic/surrogate_trainer.py` and should never be installed in the main repo's environment.
+
 
 ---
 
@@ -246,10 +262,35 @@ Defines `LangGraphQMLPipeline` chaining the **7 diagnostic nodes** with conditio
   - **Case A**: `step_benchmark_orchestrator` (classical only)
   - **Case B**: `step_quantum_encoding` → `step_hybrid_execution` → `step_benchmark_orchestrator`
   - **Case C**: `step_quantum_encoding + step_hybrid_execution` (parallel) → `step_benchmark_orchestrator`
-- `step_benchmark_orchestrator` → `step_crispr_handoff` (if oncogene detected)
+- `step_benchmark_orchestrator` → `step_therapeutic_handoff` (if `P(Malignant) ≥ 0.85` AND `primary_oncogene in ACTIONABLE_ONCOGENES`)
 - `step_qxai_attribution` is isolated as a **lazy node**, callable only via the `/explain` endpoint.
 
+**`step_therapeutic_handoff` implementation** — calls `TherapeuticHandoffClient`, NOT inline agent logic:
+```python
+async def step_therapeutic_handoff(state: QuantumDiseaseState) -> QuantumDiseaseState:
+    ACTIONABLE_ONCOGENES = {"KRAS", "EGFR", "BRCA1", "BRCA2", "TP53", "BRAF", "ALK"}
+    if state.get("final_disease_probability", 0) < 0.85:
+        state["therapeutic_status"] = "not_triggered"
+        return state
+    if state.get("primary_oncogene", "") not in ACTIONABLE_ONCOGENES:
+        state["therapeutic_status"] = "not_triggered"
+        return state
+    result = await request_therapeutic_design(
+        oncogene=state["primary_oncogene"],
+        disease_probability=state["final_disease_probability"],
+        task_id=state["task_id"],
+    )
+    if result is None:
+        state["therapeutic_status"] = "service_unavailable"  # graceful — no crash
+    else:
+        state["therapeutic_guides"] = result.get("therapeutic_guides", [])
+        state["therapeutic_status"] = result.get("pipeline_status", "unknown")
+    return state
+```
+
 Every step saves a snapshot to `STATE_CHECKPOINT_DB[state["task_id"]] = state` for async UI polling.
+
+
 
 ---
 
@@ -260,10 +301,14 @@ Every step saves a snapshot to `STATE_CHECKPOINT_DB[state["task_id"]] = state` f
 | `/api/quantum/ingest` | POST | File upload and schema quarantine |
 | `/api/quantum/predict` | POST | **Fast critical path** — returns risk score + Cq in sub-100ms |
 | `/api/quantum/explain` | POST | **Lazy Q-XAI** — triggers parameter-shift only when requested |
-| `/api/quantum/treat` | POST | **CRISPR handoff** — triggers guide RNA design for detected oncogene |
 | `/api/quantum/circuit/inspect` | POST | Generates QASM and circuit layout data |
 | `/api/quantum/train` | POST | Async training with task ID generation |
 | `/api/quantum/benchmark/run` | POST | Triggers 5-fold cross-validation suite |
+| `/api/therapeutic/health` | GET | **Proxy** — forwards health check from `crispr-engine :8002` to UI |
+
+> [!NOTE]
+> The `POST /api/quantum/treat` endpoint has been **removed**. Node 7 (`step_therapeutic_handoff`) now calls the therapeutic engine automatically as part of the LangGraph pipeline — it is not a separately triggerable user-facing endpoint. The frontend interacts with the treatment results through the standard `/api/status/{task_id}` polling mechanism.
+
 
 ---
 
@@ -282,7 +327,7 @@ pytest backend/tests/test_lazy_xai.py             # Verifies lazy XAI decoupling
 
 ## 12. Developer Implementation Checklist
 
-- [ ] Install dependencies in `requirements.txt` (`pennylane`, `qiskit`, `xgboost`).
+- [ ] Install dependencies in `requirements.txt` (`pennylane`, `qiskit`, `xgboost`, `httpx`).
 - [ ] Implement `src/routing/meta_routing_brain.py` — Mahalanobis + cross-correlation Case classifier.
 - [ ] Implement `src/routing/clinical_complexity_scorer.py`.
 - [ ] Implement `circuits.py` and verify `qml.StronglyEntanglingLayers` parameter-shift gradients.
@@ -292,6 +337,13 @@ pytest backend/tests/test_lazy_xai.py             # Verifies lazy XAI decoupling
 - [ ] Connect `langgraph_qml.py` 7-node workflow with conditional branching and checkpointing.
 - [ ] Implement `POST /api/quantum/predict` (fast, no XAI in loop).
 - [ ] Implement `POST /api/quantum/explain` (lazy, separate endpoint).
-- [ ] Implement `POST /api/quantum/treat` (CRISPR handoff bridge).
+- [ ] Implement `GET /api/therapeutic/health` (proxy to crispr-engine health check).
+- [ ] **[NEW]** Create `src/clients/therapeutic_client.py` with `request_therapeutic_design()`:
+  - `async with httpx.AsyncClient(timeout=10.0)` — returns `None` on any error (graceful degradation)
+  - Sets `source: "early_detection"` in payload
+- [ ] **[NEW]** Add `THERAPEUTIC_SERVICE_URL` to `.env` (default: `http://localhost:8002`)
+- [ ] **[NEW]** Wire `step_therapeutic_handoff()` after `step_benchmark_orchestrator` in `langgraph_qml.py`
+  - Trigger condition: `P(Malignant) ≥ 0.85 AND oncogene in ACTIONABLE_ONCOGENES`
 - [ ] Register `quantum_routes.py` in `backend/main.py`.
 - [ ] Run 5-fold cross-validation on WDBC dataset and verify $> 97\%$ accuracy.
+

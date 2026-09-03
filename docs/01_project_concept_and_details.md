@@ -391,7 +391,7 @@ Every requirement of the problem statement is addressed with a concrete technica
 
 ---
 
-## 11. Our 8 Technical Innovations
+## 11. Our 9 Technical Innovations
 
 What differentiates us from a team that simply runs a PennyLane tutorial on a CSV:
 
@@ -411,9 +411,15 @@ What differentiates us from a team that simply runs a PennyLane tutorial on a CS
 
 6. **Offline-First Native Desktop ($< 25$MB Tauri v2)**: Runs in a rural clinic with no internet and a basic laptop. Electron-based equivalents consume 300MB+.
 
-7. **Detect → Design Cure (CRISPR Therapeutic Handoff)**: When QML flags a high-risk oncogene (e.g., *KRAS*, *EGFR*), the platform bridges to a CRISPR therapeutic engine via the unified MCP server. It generates safety-scored guide RNA candidates — turning a diagnostic tool into an end-to-end "Detect & Treat" platform.
+7. **Detect → Design Cure (CRISPR Therapeutic Handoff via Dedicated Microservice)**: When QML flags a high-risk oncogene (e.g., *KRAS*, *EGFR*), the platform fires an HTTP handoff to the `EDI-CRISPR-Therapeutic` standalone microservice. This is a **shared therapeutic engine** — callable by both the early-detection diagnostic platform and the archive CRISPR gene-editor. It closes the full detect-to-treat loop in a single unified healthcare system. Graceful degradation ensures the diagnostic pipeline always completes even if the therapeutic service is offline.
 
 8. **Governed MCP Server (Biomedical Safety Layer)**: All biologically sensitive operations (fetching gene sequences from NCBI, manipulating cancer datasets, triggering CRISPR) are wrapped inside structured MCP tools. This prevents AI coding agent safety filter triggers and provides a governed execution boundary for all bioinformatics operations.
+
+9. **Quantum Chemistry–Enhanced gRNA Ranking (Tier 1/2/3 Therapeutic Architecture)**: The CRISPR Therapeutic Engine uses quantum computing not just for diagnostics but for *therapeutic design* — a distinct and novel application. Key innovations:
+   - **Quantum Kernel Ranker**: QSVM fidelity kernel (same ZZ-Feature Map as the diagnostic pipeline, now applied to 8 biophysical gRNA features) ranks candidates against a validated 500-gRNA reference database (Doench 2016 + Hart 2015 + ClinVar). O(N×K) — not O(N²).
+   - **Neural Surrogate for VQE**: Thermodynamic binding energy (ΔG kcal/mol) from VQE calculations is approximated at < 2ms by a 50KB MLP trained offline on 500 COSMIC oncogene hotspot fragments. Makes quantum chemistry clinically fast.
+   - **Dual-gRNA QAOA**: SpCas9 + SaCas9 pair co-optimisation for large exon deletion via QAOA — 8 qubits, 2 nuclease modes.
+   - **Biological Gap Fixes**: Both-strand PAM scanning (doubles candidates), per-candidate repair outcome prediction (not just the first gRNA), and a ≥60% efficiency clinical safety gate.
 
 ---
 

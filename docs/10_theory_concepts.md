@@ -114,3 +114,67 @@ $$\frac{\partial \langle Z \rangle}{\partial \theta_k} = \frac{\langle Z(\theta_
 - Dividing by 2 gives the exact, mathematically perfect influence of that single gene. No guessing required!
 
 > **ELI5:** When the computer tells us someone is sick, we want to know *why*. The Parameter-Shift rule is like a magical magnifying glass that lets us ask the computer, "Which exact puzzle piece made you think that?" so we can show the doctor exactly what is wrong.
+
+---
+
+## 5. Quantum Chemistry for gRNA Ranking (Node 7 — Therapeutic Engine)
+
+The therapeutic engine uses quantum computation for a fundamentally different purpose than the diagnostic pipeline: **molecular energy estimation** for guide RNA (gRNA) thermodynamic ranking.
+
+### Why VQE for Binding Energy?
+
+Classical force-field methods (e.g., MM/GBSA) estimate ΔG binding energy using empirical parameters that struggle with charged backbone atoms of RNA–DNA hybrids. The **Variational Quantum Eigensolver (VQE)** computes the ground-state energy of the gRNA–DNA interaction Hamiltonian from first principles using the electronic Schrödinger equation:
+
+$$E_{\text{binding}} = \langle \psi(\boldsymbol{\theta}) | H_{\text{mol}} | \psi(\boldsymbol{\theta}) \rangle$$
+
+- **$H_{\text{mol}}$**: The molecular Hamiltonian of the gRNA–DNA base-pair fragment (encoded as a sum of Pauli operators via Jordan–Wigner transformation).
+- **$|\psi(\boldsymbol{\theta})\rangle$**: A parameterized ansatz state (e.g., UCCSD) prepared on the quantum circuit.
+- **$\boldsymbol{\theta}^*$**: Optimized via COBYLA to minimize $E$, giving the true ground-state binding energy $E_0 = \Delta G$.
+
+A more negative ΔG indicates a more thermodynamically stable gRNA–target bond — a superior candidate for clinical use.
+
+### Frozen-Core Fragment Decomposition (Why 6–10 Qubits Suffice)
+
+A full KRAS exon 2 sequence would require thousands of qubits. We apply **frozen-core fragment decomposition**: only the active electrons within a 4–6 base-pair window around the PAM site are treated quantum mechanically; core electrons are frozen classically. This reduces the active orbital space to 6–10 spin-orbitals → 6–10 qubits.
+
+$$n_{\text{qubits}} = 2 \times n_{\text{active orbitals}} \quad (\text{spin-up} + \text{spin-down})$$
+
+This makes a previously intractable problem feasible on NISQ hardware.
+
+### Neural Surrogate: Offline VQE → Online < 2ms MLP Inference
+
+Running VQE per candidate during a clinical session (30–60s) is too slow for real-time use. We use a **Neural Surrogate** pattern:
+
+1. **Offline training** (once, on a server): Run VQE on 500 COSMIC oncogene hotspot fragments + 100 ClinVar variants + 100 random gRNA sequences. Compute ground-state $E_0 = \Delta G$ for each.
+2. **Offline supervised learning**: Train a tiny MLP (`surrogate_model.pt`, 50KB) to predict $\Delta G$ from 8 biophysical features (GC content, melting temperature $T_m$, PAM type, PAM position, seed region stability, strand orientation, spacer length, off-target score).
+3. **Online inference (< 2ms)**: During the clinical session, the surrogate MLP replaces VQE for Tier 1 instant ranking.
+4. **Tier 3 deep analysis (optional, 30–60s)**: If the clinician clicks "🔬 Deep Quantum Analysis", actual VQE is run on-demand via `pennylane-lightning` C++ AVX-512. Results re-rank candidates with true ΔG values.
+
+$$\hat{\Delta G}_{\text{surrogate}}(x) \approx \Delta G_{\text{VQE}}(x) \quad \text{with } R^2 > 0.90 \text{ on held-out fragments}$$
+
+### Quantum Kernel Ranker (QSVM for gRNA Similarity)
+
+The same **ZZ-Feature Map** used in the diagnostic QSVM (Section 2 above) is re-applied in the therapeutic engine — now with **gRNA biophysical features** instead of patient biomarkers. The kernel computes fidelity between each candidate and K=500 **experimentally validated** reference gRNAs (Doench 2016 CRISPR screen + Hart 2015 + ClinVar therapeutic records):
+
+$$K_{\text{gRNA}}(c_i, r_j) = |\langle \phi(c_i) | \phi(r_j) \rangle|^2$$
+
+- **$c_i$**: Biophysical feature vector of candidate gRNA $i$.
+- **$r_j$**: Feature vector of reference gRNA $j$ (known high-efficacy, clinically validated).
+- The candidate is ranked by its maximum kernel similarity to any reference: $\text{score}_i = \max_j K(c_i, r_j)$.
+- Complexity: **O(N×K)** where N = number of candidates (~50), K = 500 references. Not O(N²).
+
+> **ELI5:** Instead of comparing every candidate guide RNA to every other candidate (which gets slow fast), we compare each candidate to a "hall of fame" list of 500 guide RNAs that are already proven to work. The one that looks most like a proven winner gets the highest score.
+
+### QAOA for Dual-gRNA Co-Optimisation (Tier 2)
+
+When `nuclease_mode = "combo"`, two nucleases (SpCas9 + SaCas9) are co-deployed for large exon deletion. Selecting the *pair* of gRNAs that maximises combined efficiency while minimising overlap is a **combinatorial optimisation problem** — a natural fit for the **Quantum Approximate Optimisation Algorithm (QAOA)**:
+
+$$|\gamma, \beta\rangle = U_B(\beta_p) U_C(\gamma_p) \cdots U_B(\beta_1) U_C(\gamma_1) |+\rangle^{\otimes n}$$
+
+- **$U_C$**: Cost operator encoding the gRNA pair compatibility + efficiency objective.
+- **$U_B$**: Mixing operator for QAOA state transitions.
+- **Output**: The bit-string with maximum expectation value encodes the optimal SpCas9 index + SaCas9 index.
+- **Classical fallback**: If QAOA does not converge (depth p=1, 4 rounds), greedy pair selection is used.
+
+> See **Doc 12** for the complete technical specification of all 3 tiers and 9 biological gap fixes.
+> See **Doc 14** for the `EDI-CRISPR-Therapeutic` repo structure where this pipeline is implemented.

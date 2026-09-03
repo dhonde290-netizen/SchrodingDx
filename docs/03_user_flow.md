@@ -232,3 +232,54 @@ The platform handles real-world errors gracefully:
 ### Scenario B: Low Quantum Confidence ($C_q < 0.85$)
 - *What happens:* If an unusual patient profile produces high quantum measurement variance, **Node 6 (BenchmarkOrchestrator)** intervenes.
 - *What the doctor sees:* The risk card turns amber with the status: **`AMBIGUOUS_STATE — DEFERRED TO CLASSICAL CONSENSUS`**. The diagnosis defaults to the classical XGBoost score and prompts: *"Manual pathologist biopsy confirmation recommended."*
+
+---
+
+## 13. Step 10: CRISPR Therapeutic Treatment Panel
+
+After the diagnostic result is shown, if `therapeutic_status` is `"success"`, the **Treatment Panel** (`CrisprTherapyPanel.tsx`) automatically expands below the Risk Card.
+
+### What the doctor sees:
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ 🧬 CRISPR THERAPEUTIC DESIGN — POWERED BY EDI-CRISPR-THERAPEUTIC ENGINE                │
+│ Actionable Oncogene Detected: KRAS  ·  Therapeutic Engine: ✅ Online                   │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ gRNA CANDIDATE 1 (Ranked #1 by Neural Surrogate ΔG + Quantum Kernel Score)             │
+│ Sequence:  ATCGTAGCATGCTAGCATGC  [+ strand 🟢]  Delivery: LNP ✅                       │
+│ Quantum Kernel Score: ████████████████████ 0.941  (vs 500 validated reference gRNAs)   │
+│ ΔG Binding Energy: -14.3 kcal/mol  (VQE-trained surrogate — lower = more stable)      │
+│ Off-Target Risk: LOW 🟢                                                                 │
+│ Repair Outcome: NHEJ 72% │ HDR 18% │ MMEJ 10%  │ Frameshift: 68%                      │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ gRNA CANDIDATE 2 (Ranked #2)                                                           │
+│ Sequence:  GCTAGCATGCATCGATCGAT  [− strand 🟣]  Delivery: LNP ✅                       │
+│ Quantum Kernel Score: ███████████████████  0.887                                       │
+│ ΔG Binding Energy: -11.8 kcal/mol                                                      │
+│ Off-Target Risk: LOW 🟢                                                                 │
+│ Repair Outcome: NHEJ 65% │ HDR 22% │ MMEJ 13%  │ Frameshift: 61%                      │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│  [ 🔬 Deep Quantum Analysis ]   [ ⚙ Nuclease: Single ▾ ]   [ 📥 Export CSV ]           │
+│  Triggers VQE (30–60s) for                                                             │
+│  thermodynamic ΔG re-ranking                                                           │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Key display notes:**
+- **Strand badge**: `+` (green) or `−` (purple) — both strands are now scanned. Previously only the `+` strand was searched.
+- **Quantum Kernel Score**: The QSVM fidelity similarity against 500 experimentally validated gRNAs. Higher = more similar to a proven clinical gRNA.
+- **ΔG Binding Energy**: Neural Surrogate prediction of thermodynamic binding stability (trained on VQE outputs). Lower (more negative) = stronger, more stable gRNA–DNA bond.
+- **Repair Outcome**: Per-candidate NHEJ/HDR/MMEJ breakdown — a separate deep-learning prediction per gRNA, not a single number for all.
+- **PAM variant amber badge**: Shown when no standard NGG PAM was found and a relaxed PAM (NAG/NG/SpRY) was used. Alerts clinician to specialist review.
+- **Efficiency warning amber alert**: Shown when no candidates met the ≥60% efficiency threshold. Displays best available candidates with a caution note.
+- **"🔬 Deep Quantum Analysis" button**: Triggers VQE calculation on the `EDI-CRISPR-Therapeutic` service (30–60s). Shows a spinner. On completion, candidates are re-sorted by full thermodynamic ΔG from VQE.
+
+### Graceful Degradation (Therapeutic Engine Offline)
+
+If `therapeutic_status = "service_unavailable"`, the panel shows a red banner:
+```
+🛑 Therapeutic Engine offline — gRNA design unavailable.
+   Diagnostic result above is unaffected. Contact system administrator.
+```
+The diagnostic risk card and all other panels remain fully functional.
