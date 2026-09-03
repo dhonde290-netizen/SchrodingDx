@@ -1,0 +1,8 @@
+fastapi>=0.110.0
+uvicorn[standard]>=0.23.0
+pydantic>=2.6.0
+numpy>=1.26.0
+
+# PyTorch — β-VAE disentangler
+# CPU-only image to keep container lean (~1.5 GB vs 3.5 GB with CUDA)
+torch>=2.0.0

@@ -52,9 +52,9 @@ graph TB
         end
 
         subgraph PREPROC_SVC["Container: preprocessor  ·  python:3.11-slim  ·  :8003 (internal)"]
-            PP_KNN["🧹 IngestionAgent Preprocessor\n• KNN missing value imputation\n• Winsorization outlier capping\n• Z-score normalization → angles in [-π, π]"]
-            PP_VAE["🧬 β-VAE Disentangler  (β = 4.0)\n• Separates multi-morbidity signals\n• Produces orthogonal latent space\n  z = [z_cardio, z_oncology]\n• Prevents cross-pathway contamination"]
-            PP_PATH["🔬 Biological Pathway Decomposer\n(KEGG / Reactome)\n• Groups 20,530 genes into 4 pathways\n• One pathway score → one qubit pair\n• ClinVar Bypass: Δθ = +π/2 on\n  known pathogenic variants"]
+            PP_KNN["🧹 Stage 1 — KNN Imputer\npipeline/imputer.py\n• Ring buffer (512 samples/modality) for cohort stats\n• WDBC reference medians for cold-start\n• Inverse-distance weighted k=5 neighbour fill\n• Flags all imputed fields in response"]
+            PP_VAE["🧬 Stage 3 — β-VAE Disentangler  (β = 4.0)\npipeline/vae.py\n• FC Encoder → μ, log σ² → reparameterise\n• Separates multi-morbidity latent codes\n  z = [z_cardio, z_oncology, z_neuro, ...]\n• Reconstruction loss → anomaly score proxy\n• Lazy torch import — graceful fallback"]
+            PP_PATH["🔬 Stage 4 — Biological Pathway Decomposer\npipeline/pathway_decomposer.py (KEGG/Reactome)\n• Groups genes into 4 pathways → 4 qubit pairs\n• DNA Repair → Qubits 0–1\n• Cell Cycle  → Qubits 2–3\n• Growth Sig. → Qubits 4–5\n• Apoptosis   → Qubits 6–7\n• ClinVar Bypass: Δθ = +π/2 on pathogenic variants"]
         end
 
         subgraph QML_ENGINE_SVC["Container: qml-engine  ·  python:3.11 + torch + pennylane  ·  Internal"]
@@ -671,10 +671,100 @@ falls back to 500ms polling of in-memory dict if Redis is down.
 
 ---
 
+## 6d. Container Deep-Dive: `preprocessor` (Python 3.11)
+
+> [!IMPORTANT]
+> The preprocessor is the **data quality gateway** for the quantum pipeline. Raw clinical/genomic feature maps are messy — missing values, outliers, mixed types, non-numeric rsIDs. This container cleans, normalises, and transforms them into QASM-safe angular tensors before any qubit encoding happens. The `langgraph-engine` never handles raw data directly.
+
+### What This Container Does
+
+Exposes **POST /api/ingest** (`:8003`, internal-only) which accepts a raw patient feature map and returns a `PreprocessedResult` with everything the `qml-engine` needs to start encoding — imputed values, angular features, recommended qubit count, pathway scores, and ClinVar bypass flags.
+
+### 4-Stage Pipeline (~11–15ms total)
+
+```
+Raw clinical/genomic features (Dict[str, Any])
+        │
+        ▼ Stage 1 · KNN Imputation  (~8–12ms)
+        │   pipeline/imputer.py
+        │   • Ring buffer of 512 recent complete rows per modality
+        │   • Missing field → inverse-distance weighted mean of k=5 nearest rows
+        │   • Cold start: WDBC reference medians (569-sample public cohort)
+        │   • Thread-safe (Lock-protected ring buffer)
+        │
+        ▼ Stage 2 · Winsorization + Z-score + Angular Encoding  (~2ms)
+        │   pipeline/normaliser.py
+        │   • Winsorize: cap at μ ± 4σ (prevents extreme lab values deforming covariance)
+        │   • Z-score: z = (x − μ) / σ  →  unit normal
+        │   • Angular: θ = arctan(z)  →  bounded [-π/2, π/2] for Ry rotation gates
+        │   • ClinVar bypass: known pathogenic rsID → Δθ = +π/2 on DNA repair qubit
+        │
+        ▼ Stage 3 · β-VAE Disentanglement  (~0.5ms)
+        │   pipeline/vae.py
+        │   β = 4.0 — strong ELBO penalty forces independence between latent codes
+        │   Architecture:  FC(n → 128) → ReLU → FC(128 → 64) → ReLU → μ, log σ²
+        │   Reparameterise: z = μ + ε·exp(0.5·log σ²),  ε ~ N(0,I)
+        │   Output:  orthogonal z-codes  [z_cardio, z_oncology, z_neuro, z_metabolic...]
+        │   Reconstruction loss returned as anomaly score proxy
+        │   Graceful fallback: lazy torch import — service starts without PyTorch
+        │
+        ▼ Stage 4 · Biological Pathway Decomposition  (~0.5ms)
+            pipeline/pathway_decomposer.py
+            4 pathway scores (0.0 – 1.0) mapped to qubit pairs:
+              DNA Repair (BRCA1/2, ATM, CHEK2…)  → Qubits 0–1
+              Cell Cycle (TP53, RB1, CDKN2A…)    → Qubits 2–3
+              Growth Sig. (KRAS, EGFR, BRAF…)    → Qubits 4–5
+              Apoptosis   (BCL2, MCL1, BAX…)      → Qubits 6–7
+```
+
+### Dynamic Qubit Recommendation
+
+```python
+n_qubits = clip(⌈log₂(eff_dim)⌉, 4, 12)
+eff_dim  = min(n_features, latent_dim)   # latent_dim = 8 from β-VAE
+
+encoding_strategy = "zz_feature_map"  if n_qubits >= 6   # RNA-seq / genomic
+                  = "angle"            if n_qubits < 6    # EHR / clinical
+```
+
+### File Structure
+
+```
+backend/preprocessor/
+├── main.py                      FastAPI :8003 — ThreadPoolExecutor for CPU tasks
+├── requirements.txt             fastapi, uvicorn, numpy, torch (CPU-only)
+├── Dockerfile                   2-stage build → python:3.11-slim runtime
+├── .env.example                 All configurable env vars
+└── src/
+    ├── config.py                Environment config, pathway gene lists, pathogenic variants
+    ├── schemas.py               Pydantic v2 IngestRequest, PreprocessedResult
+    └── pipeline/
+        ├── imputer.py           KNN + ring buffer + WDBC cold-start medians
+        ├── normaliser.py        Winsorise + Z-score + arctan + ClinVar bypass
+        ├── vae.py               β-VAE (β=4.0) Encoder/Decoder, checkpoint management
+        ├── pathway_decomposer.py  KEGG/Reactome 4-pathway scoring
+        └── orchestrator.py      Chains all 4 stages, collects timing
+```
+
+### Endpoints
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/ingest` | POST | Main preprocessing pipeline (~11–15ms) |
+| `/health` | GET | Liveness probe — Docker HEALTHCHECK |
+| `/readyz` | GET | Readiness probe — blocks downstream startup |
+| `/api/vae/train` | POST | Offline β-VAE fine-tuning (background task) |
+| `/api/vae/status` | GET | Training job status |
+
+---
+
 ## 7. API Key & Secret Management Strategy
 
 > [!CAUTION]
 > API Keys must **NEVER** be hardcoded in any source file or committed to git. All secrets flow exclusively through the `.env` file, which is listed in `.gitignore`.
+
+
+
 
 
 
