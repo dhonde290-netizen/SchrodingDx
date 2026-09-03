@@ -1,22 +1,21 @@
 """
-FastAPI Production Entrypoint for AI-Driven Gene Editing System
-Integrates LangGraph State Engine, PyTorch Scoring, and Biopython Parsing Middleware.
+FastAPI Production Entrypoint — SchrodingDx (Early Disease Detection Platform)
+===============================================================================
 
-Optimisations applied (v2):
-  ① CORS restricted to localhost origins only (security)
-  ② Structured logging with timestamps and levels
-  ③ In-memory rate limiter (10 req/60s per IP, zero dependencies)
-  ④ Async pipeline bug fixed — step_repair_predictor now included
-  ⑤ Server-Sent Events (SSE) streaming endpoint — replaces polling
-  ⑥ CSV export endpoint for guide RNA results
-  ⑦ Enriched health check — model status, uptime, active tasks
+v3.0.0 — Quantum Diagnostic Pipeline integrated:
+  ① Existing CRISPR endpoints (langgraph_engine) — preserved, unchanged
+  ② NEW: 7-Node Quantum QML pipeline (langgraph_qml) — POST /api/quantum/*
+  ③ NEW: Node 7 therapeutic handoff health proxy — GET /api/therapeutic/status
+  ④ CORS restricted to own frontends + quantum-gateway (internal)
+  ⑤ SSE streaming backed by Redis pub/sub (in-memory fallback)
+  ⑥ Lazy Q-XAI endpoint — POST /api/quantum/explain
 """
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Request, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from collections import defaultdict
 import sys
 import platform
@@ -25,7 +24,9 @@ import logging
 import asyncio
 import csv
 import io
+import json
 
+# ── Existing CRISPR engine (preserved) ──────────────────────────────────────
 from langgraph_engine import (
     LangGraphCRISPRPipeline,
     STATE_CHECKPOINT_DB,
@@ -38,6 +39,14 @@ from langgraph_engine import (
     _load_repair_model,
 )
 
+# ── NEW: 7-Node Quantum QML pipeline ────────────────────────────────────────
+from langgraph_qml import (
+    QuantumDiagnosticPipeline,
+    STATE_CHECKPOINT_DB as QML_CHECKPOINT_DB,
+    _get_redis,
+)
+from src.clients.therapeutic_client import check_therapeutic_health
+
 # ── Structured Logger ───────────────────────────────────────────────────────
 logging.basicConfig(
     level=logging.INFO,
@@ -49,9 +58,9 @@ _START_TIME = time.time()
 
 # ── FastAPI App ─────────────────────────────────────────────────────────────
 app = FastAPI(
-    title="AI-Driven Gene Editing Engine API",
-    version="2.0.0",
-    description="LangGraph Orchestration & PyTorch Off-Target Inference Server"
+    title="SchrodingDx — Early Disease Detection API",
+    version="3.0.0",
+    description="7-Node Quantum QML Diagnostic Pipeline + CRISPR Off-Target Inference"
 )
 
 # ── CORS — restricted to own frontends only (improvement ①) ────────────────
@@ -332,5 +341,165 @@ async def parse_bioinformatics_file(file: UploadFile = File(...)):
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8000)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# NEW: 7-Node Quantum QML Diagnostic Pipeline Endpoints
+# Served under /api/quantum/* — routed via quantum-gateway on :8001
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class QuantumPredictRequest(BaseModel):
+    patient_id:      str                   = Field(..., description="Patient / case identifier")
+    features:        Dict[str, Any]        = Field(..., description="Clinical feature map (key → value)")
+    task_id:         Optional[str]         = Field(None, description="Idempotent re-submission ID")
+
+
+class QuantumExplainRequest(BaseModel):
+    task_id:         str                   = Field(..., description="Task ID from /api/quantum/predict")
+
+
+# ── POST /api/quantum/predict — Start async 7-node QML pipeline ──────────────
+@app.post("/api/quantum/predict", status_code=202)
+async def quantum_predict(req: QuantumPredictRequest, background_tasks: BackgroundTasks):
+    """
+    Accepts a patient feature map, initialises a QuantumDiseaseState, and starts
+    the 7-node pipeline as a background task.
+    Returns task_id immediately (202 Accepted) — follow progress via /stream/:id.
+    """
+    state = QuantumDiagnosticPipeline.initialize_state(
+        patient_id=req.patient_id,
+        raw_features=req.features,
+        task_id=req.task_id,
+    )
+    task_id = state["task_id"]
+    logger.info(f"POST /api/quantum/predict — task_id={task_id} patient={req.patient_id}")
+
+    async def _run():
+        await QuantumDiagnosticPipeline.run_full(state)
+
+    background_tasks.add_task(_run)
+    return {
+        "task_id":    task_id,
+        "status":     "accepted",
+        "message":    "Quantum diagnostic pipeline started.",
+        "stream_url": f"/api/quantum/stream/{task_id}",
+        "poll_url":   f"/api/quantum/status/{task_id}",
+    }
+
+
+# ── GET /api/quantum/status/:id — Poll pipeline state ─────────────────────────
+@app.get("/api/quantum/status/{task_id}")
+async def quantum_status(task_id: str):
+    """Polling fallback for clients that cannot consume SSE."""
+    state = QML_CHECKPOINT_DB.get(task_id)
+    if not state:
+        raise HTTPException(status_code=404, detail=f"Task {task_id} not found.")
+    return {
+        "task_id":                   state["task_id"],
+        "current_status":            state["current_status"],
+        "case_type":                 state.get("case_type"),
+        "n_qubits":                  state.get("n_qubits"),
+        "cq_score":                  state.get("cq_score"),
+        "final_disease_probability": state.get("final_disease_probability"),
+        "primary_oncogene":          state.get("primary_oncogene"),
+        "therapeutic_status":        state.get("therapeutic_status"),
+        "benchmark_report":          state.get("benchmark_report"),
+        "therapeutic_guides":        state.get("therapeutic_guides"),
+        "errors":                    state.get("errors", []),
+        "total_wall_ms":             state.get("total_wall_ms"),
+    }
+
+
+# ── GET /api/quantum/stream/:id — SSE real-time progress ──────────────────────
+@app.get("/api/quantum/stream/{task_id}")
+async def quantum_stream(task_id: str):
+    """
+    Server-Sent Events stream — emits a JSON event on every state change.
+    Uses Redis pub/sub when available; falls back to polling the in-memory dict.
+    Connect with:
+        const es = new EventSource(`/api/quantum/stream/${task_id}`)
+        es.onmessage = e => console.log(JSON.parse(e.data))
+    """
+    TERMINAL = {"completed", "error", "not_triggered"}
+
+    if task_id not in QML_CHECKPOINT_DB:
+        raise HTTPException(status_code=404, detail=f"Task {task_id} not found.")
+
+    async def _redis_sse():
+        redis = await _get_redis()
+        if redis:
+            pubsub = redis.pubsub()
+            await pubsub.subscribe(f"stream:{task_id}")
+            try:
+                async for message in pubsub.listen():
+                    if message["type"] == "message":
+                        yield f"data: {message['data']}\n\n"
+                        parsed = json.loads(message["data"])
+                        if parsed.get("status") in TERMINAL:
+                            break
+            finally:
+                await pubsub.unsubscribe(f"stream:{task_id}")
+        else:
+            # In-memory polling fallback (500ms interval)
+            while True:
+                state = QML_CHECKPOINT_DB.get(task_id)
+                if not state:
+                    yield f"data: {json.dumps({'error': 'task_not_found'})}\n\n"
+                    break
+                payload = {
+                    "task_id":    state["task_id"],
+                    "status":     state["current_status"],
+                    "cq_score":   state.get("cq_score", 0),
+                    "p_malign":   state.get("final_disease_probability", 0),
+                    "errors":     state.get("errors", [])[-3:],
+                }
+                yield f"data: {json.dumps(payload, default=str)}\n\n"
+                if state["current_status"] in TERMINAL:
+                    break
+                await asyncio.sleep(0.5)
+
+    return StreamingResponse(
+        _redis_sse(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+# ── POST /api/quantum/explain — Lazy Q-XAI gradient attribution ───────────────
+@app.post("/api/quantum/explain")
+async def quantum_explain(req: QuantumExplainRequest):
+    """
+    Trigger parameter-shift gradient attribution for a completed task.
+    This is the lazy path — NOT on the critical inference path.
+    Latency: ~2s (48 circuit evaluations via parameter-shift rule).
+    """
+    state = await QuantumDiagnosticPipeline.run_explain(req.task_id)
+    if not state:
+        raise HTTPException(status_code=404, detail=f"Task {req.task_id} not found.")
+    return {
+        "task_id":              state["task_id"],
+        "biomarker_attribution": state.get("biomarker_attribution"),
+        "xai_gradients":        state.get("xai_gradients"),
+    }
+
+
+# ── GET /api/therapeutic/status — Proxy health from SchrodingTx ───────────────
+@app.get("/api/therapeutic/status")
+async def therapeutic_status():
+    """
+    Aggregate health check — tells the UI whether the crispr-engine is reachable.
+    Used to show/hide the 'Therapeutic Design' panel in the frontend.
+    """
+    health = await check_therapeutic_health()
+    return {
+        "therapeutic_engine": health,
+        "langgraph_engine":   {"status": "ok", "uptime_seconds": round(time.time() - _START_TIME, 1)},
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000, reload=False)
+
 
 

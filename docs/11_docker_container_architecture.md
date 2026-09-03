@@ -96,7 +96,7 @@ graph TB
             CR_API -.->|"POST /quantum-refine (lazy)"| TIER3
         end
 
-        subgraph MCP_SVC["Container: bioinformatics-mcp  ·  python:3.11-slim  ·  :8002 (internal)"]
+        subgraph MCP_SVC["Container: bioinformatics-mcp  ·  python:3.11-slim  ·  :8004 (internal)"]
             MCP["🧪 Bioinformatics MCP Server\n────────────────────────────────\nbioinformatics_mcp_server.py\nBio Tools:\n• find_pam_sites\n• calculate_gc_content\n• fetch_ncbi_sequence\nQuantum Tools:\n• encode_quantum_state\n• generate_circuit_diagram  (QASM + SVG)\n• compute_quantum_kernel\n• calc_qfi_metric           (QFIM barren plateau)\n\n⚠️ Bypasses LLM biological safety filters\n   via strict structural tool execution"]
         end
 
@@ -586,10 +586,99 @@ When OPEN, the gateway returns `503 Service Unavailable` with `{"error": "upstre
 
 ---
 
+## 6c. Container Deep-Dive: `langgraph-engine` (Python 3.11)
+
+> [!IMPORTANT]
+> This is the **brain** of SchrodingDx. It receives all clinical feature maps from the quantum-gateway and runs them through the 7-node quantum state machine. It is the **only container with network access to the crispr-engine** (Node 7 therapeutic handoff).
+
+### What This Container Does
+
+The `langgraph-engine` runs a fully async 7-node LangGraph state machine (`langgraph_qml.py`) that transforms raw clinical feature data into a final malignancy probability, a quantum confidence score (Cq), and — when appropriate — a CRISPR therapeutic gRNA design request.
+
+### Node-by-Node Breakdown
+
+| Node | Name | Time | What It Does |
+|---|---|---|---|
+| 1 | **IngestionAgent** | ~12ms | Pydantic schema quarantine → KNN imputation → Winsorization ±4σ → Z-score → arctan angular encoding |
+| 2 | **MetaRoutingBrain** | ~5ms | Mahalanobis distance proxy → Case A/B/C routing → `n_qubits = clip(⌈log₂(EffDim)⌉, 4, 12)` → 4 pathway scores → ClinVar +π/2 bypass |
+| 3 | **QuantumEncodingAgent** | ~5ms | Angle Embedding (EHR data) or ZZ-Feature Map (RNA-seq) → QASM 3.0 string → shared volume `/data/qasm/` |
+| 4 | **HybridExecutionAgent** | ~45ms | 4 telemetry checks (TCP, queue depth, gate error, faulty qubits) → cloud QPU or `pennylane-lightning` C++ fallback |
+| 5 | **QXaiAgent** | ~1ms | Fast Cq = Tr(ρ²) × |⟨Z⟩| always; lazy parameter-shift gradients on `/api/quantum/explain` only |
+| 6 | **BenchmarkOrchestrator** | ~15ms | XGBoost + RF in parallel → Cq ≥ 0.85 gate → 70/15/15 weighted ensemble → oncogene attribution |
+| 7 | **CRISPRTherapeuticHandoff** | ~0–700ms | HTTP POST to SchrodingTx crispr-engine only when P(M) ≥ 0.85 AND oncogene ∈ ACTIONABLE_SET |
+
+**Total pipeline wall time**: Case A classical ~45ms · Case B quantum ~85ms · Case C dual ~90ms
+
+### Case Routing Logic
+
+```
+Angular features (Node 1)
+        │
+        ▼ Node 2: MetaRoutingBrain
+        │
+        ├── Case A: cross_correlation < 0.15 AND no ClinVar bypass
+        │   → Skip Nodes 3,4,5 entirely
+        │   → Jump directly: 1→2→6→7 (fastest path, ~45ms)
+        │
+        ├── Case B: entropy > 1.2 OR ClinVar bypass present
+        │   → Full quantum: 1→2→3→4→5→6→7
+        │   → ZZ-Feature Map for ≥6 qubits
+        │
+        └── Case C: ambiguous
+            → Both tracks in parallel: 1→2→3→4→5→6→7
+            → Node 6 arbitrates with Cq gate
+```
+
+### Node 7 — Detect-to-Treat Bridge
+
+```
+P(Malignant) ≥ 0.85
+AND oncogene ∈ {KRAS, EGFR, BRCA1, BRCA2, TP53, BRAF, ALK, ...}
+        │
+        ▼ HTTP POST /api/therapeutic/design → SchrodingTx crispr-engine
+        │   payload: { source: "early_detection", oncogene, disease_probability }
+        │
+        ├── Response received → state["therapeutic_guides"] populated
+        │
+        └── Timeout / 503 → state["therapeutic_status"] = "service_unavailable"
+                          → diagnostic result still returned (NO CRASH)
+```
+
+### File Structure
+
+```
+backend/
+├── langgraph_qml.py             7-node async state machine (QuantumDiagnosticPipeline)
+├── langgraph_engine.py          Original CRISPR engine (preserved — not modified)
+├── main.py                      FastAPI — serves both engines; QML routes at /api/quantum/*
+├── requirements.txt             Added: pennylane, pennylane-lightning, redis[asyncio], xgboost
+└── src/
+    └── clients/
+        └── therapeutic_client.py  Thin httpx wrapper for Node 7 HTTP handoff
+```
+
+### State Persistence Strategy
+
+```
+Every node calls _checkpoint(state):
+  1. Writes to in-memory STATE_CHECKPOINT_DB dict (always — zero-latency)
+  2. Writes to Redis key "task:{id}" with 1h TTL (if Redis available)
+  3. Publishes to Redis pub/sub channel "stream:{id}" (powers SSE)
+
+SSE stream endpoint reads from Redis pub/sub first;
+falls back to 500ms polling of in-memory dict if Redis is down.
+```
+
+---
+
 ## 7. API Key & Secret Management Strategy
 
 > [!CAUTION]
 > API Keys must **NEVER** be hardcoded in any source file or committed to git. All secrets flow exclusively through the `.env` file, which is listed in `.gitignore`.
+
+
+
+
 
 
 

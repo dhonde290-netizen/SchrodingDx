@@ -12,8 +12,16 @@ torch>=2.0.0
 pytorch-lightning>=2.0.0
 pandas
 scikit-learn
+xgboost>=2.0.0
 httpx>=0.24.0
 requests
+
+# Quantum Computing (PennyLane)
+pennylane>=0.38.0
+pennylane-lightning>=0.38.0       # C++ AVX-512 local simulator
+
+# Async Redis — state checkpoint + SSE pub/sub
+redis[asyncio]>=5.0.0
 
 # Bioinformatics & MCP Dependencies
 biopython>=1.81
