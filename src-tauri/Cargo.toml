@@ -1,8 +1,8 @@
 [package]
-name = "gene_editing_platform"
+name = "schrodingtx"
 version = "0.1.0"
-description = "Gene Editing Desktop Application"
-authors = ["Gene Editing Platform Team"]
+description = "SchrödingTx — CRISPR Workflow Orchestration Platform"
+authors = ["SchrödingTx Team"]
 edition = "2021"
 
 [build-dependencies]

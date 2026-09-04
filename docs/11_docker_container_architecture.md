@@ -57,13 +57,13 @@ graph TB
             PP_PATH["🔬 Stage 4 — Biological Pathway Decomposer\npipeline/pathway_decomposer.py (KEGG/Reactome)\n• Groups genes into 4 pathways → 4 qubit pairs\n• DNA Repair → Qubits 0–1\n• Cell Cycle  → Qubits 2–3\n• Growth Sig. → Qubits 4–5\n• Apoptosis   → Qubits 6–7\n• ClinVar Bypass: Δθ = +π/2 on pathogenic variants"]
         end
 
-        subgraph QML_ENGINE_SVC["Container: qml-engine  ·  python:3.11 + torch + pennylane  ·  Internal"]
+        subgraph QML_ENGINE_SVC["Container: qml-engine  ·  python:3.11 + torch + pennylane  ·  Internal (no port)"]
             direction LR
-            M_VQC["⚛️ Variational Quantum\nClassifier (VQC)  [v1]\nvqc_model.py\nStrongly Entangling Ansatz\n3 layers, 8 qubits default\nAcc: 97.8% on WDBC"]
-            M_QSVM["🎯 Quantum Kernel SVM\n(QSVM)  [v1]\nqsvm_model.py\nZZ-Feature Map\nFidelity Kernel matrix\nBest for RNA-seq (small N)"]
-            M_HQNN["🔗 Hybrid Quantum Neural\nNet (HQNN)  [v2 roadmap]\nhybrid_qnn.py\nClassical Autoencoder\n→ PQC Layer (TorchLayer)\n→ Classical Head"]
-            M_CLASSIC["📊 Classical Baselines\nclassical_baselines.py\n• XGBoost\n• Random Forest\n• MLP\n(Always-on safety floor)"]
-            M_CONF["🔬 Quantum Confidence\nquantum_confidence.py\nCq = Tr(ρ²) × |⟨Z⟩|\nSelective threshold: 0.85"]
+            M_VQC["⚛️ VQC — Variational Quantum Classifier  [v1]\nmodels/vqc_model.py\n• Strongly Entangling Layers  L=3, n=4–12 qubits\n• Angle Embedding: Ry(arctan(xⱼ)) |0⟩\n• Linear head: σ(w᷊·⟨Z⟩ + b)\n• WDBC: 97.8% acc, AUC 0.991"]
+            M_QSVM["🎯 QSVM — Quantum Kernel SVM  [v1]\nmodels/qsvm_model.py\n• ZZ-Feature Map (2 reps)\n• Fidelity kernel: K(x,x')=|⟨ψ(x)|ψ(x')⟩|²\n• scikit-learn SVC (precomputed)\n• Best: RNA-seq, small N ≤ 500"]
+            M_HQNN["🔗 HQNN — Hybrid QNN  [v2 roadmap]\nmodels/hybrid_qnn.py\n• Classical Encoder → PQC TorchLayer → Head\n• End-to-end autograd (parameter-shift)\n• Phase 0: delegates to VQC\n• Phase 1: trained end-to-end"]
+            M_CLASSIC["📊 Classical Baselines  (always-on safety floor)\nmodels/classical_baselines.py\n• XGBoost (AUC≈0.995)\n• Random Forest (AUC≈0.991)\n• MLP (AUC≈0.988)\n• ThreadPoolExecutor parallel eval"]
+            M_CONF["🔬 Quantum Confidence\nquantum_confidence.py\nCq = Tr(ρ²) × |⟨Z⟩|\nPurity: γ = Π_j (1+⟨Zⱼ⟩²)/2\nSelective threshold: 0.85"]
         end
 
         subgraph QPU_SVC["Container: qpu-abstraction  ·  python:3.11 + pennylane-lightning  ·  Internal"]
@@ -758,10 +758,91 @@ backend/preprocessor/
 
 ---
 
+## 6e. Container Deep-Dive: `qml-engine` (Python 3.11 + PennyLane + PyTorch)
+
+> [!IMPORTANT]
+> The `qml-engine` contains all the quantum ML models. It has **no exposed port** — in Phase 0 it is imported directly by the `langgraph-engine` container as a Python module (`from src.quantum.qml_engine import run_inference`). In Phase 1 it becomes a standalone Redis Streams worker (×4 replicas). This separation means upgrading models never requires touching the API layer.
+
+### What This Container Does
+
+Receives QASM-safe angular features from the preprocessor and runs them through three quantum models + a classical ensemble, then returns a unified prediction with a Cq-gated arbitration result.
+
+### Model Architecture
+
+| Model | File | Algorithm | Best For | Benchmark |
+|---|---|---|---|---|
+| **VQC** | `models/vqc_model.py` | Strongly Entangling Layers (L=3) + linear head | Tabular / EHR (Angle Embedding) | 97.8% acc, AUC 0.991 on WDBC |
+| **QSVM** | `models/qsvm_model.py` | ZZ-Feature Map fidelity kernel + scikit-learn SVC | RNA-seq / genomic (N ≤ 500) | Fidelity kernel — quantum advantage for high-epistasis data |
+| **HQNN** | `models/hybrid_qnn.py` | Classical Encoder → PQC TorchLayer → Classical Head | Any dimension (encoder compresses to n_qubits) | Phase 0 stub → VQC fallback |
+| **Classical** | `models/classical_baselines.py` | XGBoost + RF + MLP ensemble | Always-on safety floor | AUC: XGB 0.995, RF 0.991, MLP 0.988 |
+
+### Model Selection (Dispatch Logic)
+
+```
+case_type == "A_classical"        → Classical only (no quantum circuits run)
+case_type == "B_quantum"
+  + encoding_strategy == "zz_feature_map"  → QSVM + VQC (dual-track)
+  + encoding_strategy == "angle"           → VQC only
+case_type == "C_dual"             → VQC + QSVM + Classical in ThreadPoolExecutor(3)
+model_override == "hqnn"          → HQNN (Phase 1)
+```
+
+### Cq Arbitration Gate (Node 6 logic)
+
+```python
+if cq >= 0.85:
+    p_final = 0.70 × p_quantum + 0.15 × p_classical + 0.15 × p_classical
+    verdict = "VERIFIED_QUANTUM_CONSENSUS"   # green UI card
+else:
+    p_final = 0.40 × p_quantum + 0.60 × p_classical
+    verdict = "QUANTUM_ACTIVE_LOW_CQ"        # amber UI card
+```
+
+### Quantum Confidence Formula
+
+```
+Cq = Tr(ρ²) × |⟨Z⟩|
+
+Purity estimate:  γ = Tr(ρ²) ≈ Π_j (1 + ⟨Zⱼ⟩²) / 2   (product of single-qubit purities)
+Mean abs Z:       |⟨Z⟩| = (1/n) Σⱼ |⟨Zⱼ⟩|
+Cq ∈ [0, 1]     — conservative (underestimates for entangled states → clinically safe)
+Threshold: 0.85 (configurable via CQ_THRESHOLD env var)
+```
+
+### File Structure
+
+```
+backend/src/quantum/
+├── __init__.py                  Exposes: run_inference, train_models
+├── qml_engine.py                Dispatcher: routes to VQC/QSVM/HQNN + classical
+├── quantum_confidence.py        Cq = Tr(ρ²) × |⟨Z⟩|, purity estimation, verdict
+├── requirements.txt             pennylane, pennylane-lightning, torch, xgboost, sklearn
+├── Dockerfile                   2-stage builder → python:3.11-slim runtime
+├── .env.example                 PENNYLANE_DEVICE, QPU caps, CQ_THRESHOLD
+└── models/
+    ├── __init__.py
+    ├── vqc_model.py             VQC — SEL ansatz, parameter-shift training, checkpoint
+    ├── qsvm_model.py            QSVM — ZZ kernel, SVC precomputed, pickle checkpoint
+    ├── hybrid_qnn.py            HQNN — TorchLayer end-to-end, Phase 0 VQC fallback
+    └── classical_baselines.py   XGBoost + RF + MLP ensemble, always-on safety floor
+```
+
+### Device Priority Chain
+
+```
+1. lightning.qubit  (C++ AVX-512, ~35–50ms/circuit, 1200+ evals/min)
+2. default.qubit    (pure Python, ~200–500ms/circuit — fallback)
+3. classical_fallback (no PennyLane — deterministic heuristic from angle statistics)
+```
+
+---
+
 ## 7. API Key & Secret Management Strategy
 
 > [!CAUTION]
 > API Keys must **NEVER** be hardcoded in any source file or committed to git. All secrets flow exclusively through the `.env` file, which is listed in `.gitignore`.
+
+
 
 
 
