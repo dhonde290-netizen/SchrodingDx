@@ -97,9 +97,14 @@ This document tracks the step-by-step construction of the Hybrid Quantum-Classic
 - [x] Root `.env.example` with all 16 environment variables documented — `.env.example`
 - [x] PgBouncer (Phase 1) and LangGraph-worker ×4 (Phase 1) stubs in compose (commented, ready to enable)
 
-### 8. `bioinformatics-mcp` (Python 3.11)
-- [ ] Containerize existing MCP server
-- [ ] Expose on internal port `:8004`
+### 8. `bioinformatics-mcp` (Python 3.11) ✅ COMPLETE
+- [x] Containerize existing MCP server (1261-line, 14-tool implementation already existed) — `.agents/mcp/bioinformatics_mcp_server.py`
+- [x] Add FastAPI HTTP transport wrapper (no code duplication — wraps same `_dispatch()`) — `.agents/mcp/http_server.py`
+- [x] Expose on internal port `:8004` via HTTP (`/health`, `/tools`, `/tools/call`)
+- [x] Multi-stage Dockerfile (`gcc` builder → `python:3.11-slim` runtime, non-root `mcpuser`) — `.agents/mcp/Dockerfile`
+- [x] Updated `requirements.txt` — added FastAPI/uvicorn; `pennylane-lightning` excluded (owned by qpu-abstraction)
+- [x] Patch `NCBI_EMAIL` + `NCBI_API_KEY` read from env — `.agents/mcp/bioinformatics_mcp_server.py`
+- [x] `.env.example` with NCBI credentials and port config — `.agents/mcp/.env.example`
 
 ---
 

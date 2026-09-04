@@ -200,7 +200,11 @@ def _fetch_gene_sequence_ncbi(gene_symbol: str, organism: str = "Homo sapiens") 
     if not BIO_AVAILABLE:
         return {"error": "biopython not installed — run: pip install biopython"}
     try:
-        Entrez.email = "qml_platform@research.org"
+        # Read from environment so Docker deployment never has hardcoded values
+        Entrez.email  = os.getenv("NCBI_EMAIL", "qml_platform@research.org")
+        ncbi_api_key  = os.getenv("NCBI_API_KEY", "")
+        if ncbi_api_key:
+            Entrez.api_key = ncbi_api_key
         handle = Entrez.esearch(
             db="nucleotide",
             term=f"{gene_symbol}[Gene Name] AND {organism}[Organism] AND mRNA[Filter]",
