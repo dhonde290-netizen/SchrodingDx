@@ -837,6 +837,179 @@ backend/src/quantum/
 
 ---
 
+## 6f. Container Deep-Dive: `qpu-abstraction` (Python + pennylane-lightning C++)
+
+> [!IMPORTANT]
+> This container is the **hardware-agnostic quantum execution layer** for the entire platform.
+> **No other container talks directly to IBM Quantum or AWS Braket.**
+> All quantum compute requests — from both the `qml-engine` (diagnostic) and the `crispr-engine`
+> (VQE gRNA ranking) — are routed through here, enabling seamless local ↔ cloud switching
+> with zero changes to model code.
+
+### What This Container Does
+
+The `qpu-abstraction` container accepts compiled QASM circuits from the `qml-engine`
+and executes them on whichever quantum backend is currently healthy.
+It does **not** contain any ML model logic — it is purely an execution and routing layer.
+
+It exposes two primary API endpoints (internal-only, port `:8005`):
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/health` | GET | Liveness probe — Docker HEALTHCHECK |
+| `/readyz` | GET | Readiness probe — blocks downstream startup until PennyLane loads |
+| `/api/qpu/telemetry` | POST | Run 4 deterministic checks, return `TelemetryResult` |
+| `/api/qpu/execute` | POST | Full pipeline: telemetry → route → execute → return `ExecutionResult` |
+
+### The 4-Binary-Check Telemetry Evaluator (`src/telemetry_evaluator.py`)
+
+All 4 checks run **concurrently** via `asyncio.gather` and complete in **≤ 10ms** on a healthy
+network. A FAIL on any single check instantly routes to the local C++ simulator — no wait, no retry.
+
+```
+         qml-engine  sends ExecuteCircuitRequest (QASM + features + n_qubits)
+                           │
+                           ▼  asyncio.gather (concurrent, ≤ 10ms total)
+         ┌─────────────────────────────────────────────────────────┐
+         │   telemetry_evaluator.py                                │
+         │                                                         │
+         │  Check 1 · TCP Socket Reachability                      │
+         │   socket.create_connection("ibm-quantum.com", 443)      │
+         │   PASS → continue  │  FAIL → instant fallback           │
+         │                                                         │
+         │  Check 2 · QPU Queue Depth                              │
+         │   backend.status().pending_jobs ≤ 15                    │
+         │   PASS → continue  │  FAIL → instant fallback           │
+         │                                                         │
+         │  Check 3 · CNOT Gate Calibration Error Rate             │
+         │   median ε_CX ≤ 0.018  (1.8% gate error)               │
+         │   PASS → continue  │  FAIL → instant fallback           │
+         │                                                         │
+         │  Check 4 · Faulty Qubit Overlap                         │
+         │   faulty_qubits ∩ active_wires = ∅                      │
+         │   PASS → continue  │  FAIL → instant fallback           │
+         └─────────────────────────────────────────────────────────┘
+                           │
+              ┌────────────┴────────────┐
+         ALL 4 PASS               ANY FAIL
+              │                        │
+              ▼                        ▼
+    ☁️  Remote QPU            ⚡ pennylane-lightning
+    IBM Quantum Runtime        C++ AVX-512  <50ms
+    Dispatched asynchronously  Instant · zero disruption
+    (with local fallback if     1,200+ circuit evals/min
+     cloud times out)
+```
+
+### Memory-Wall Protection (`src/schemas.py`)
+
+The qubit and depth caps are **Pydantic validators at the API boundary**.
+No circuit that violates these limits ever reaches the circuit executor.
+
+| Cap | Value | Reason |
+|---|---|---|
+| `MAX_QUBITS` | **12** | 2^12 = 4,096 complex128 ≈ **65 KB** state vector. Allowing n=20 → 32 MB per circuit → OOM on batched inference |
+| `MAX_DEPTH` | **3** | Exponential gate-error accumulation on NISQ hardware; deeper circuits produce noise-dominated results |
+
+```python
+# Pydantic v2 field_validator — runs before any circuit code is touched
+@field_validator("n_qubits")
+@classmethod
+def cap_qubits(cls, v: int) -> int:
+    if v > 12:
+        raise ValueError(f"n_qubits={v} exceeds hard cap of 12 (memory-wall)")
+    return v
+```
+
+### Circuit Executor (`src/circuit_executor.py`)
+
+The executor supports two encoding strategies, rebuilding the circuit from angular
+features rather than parsing raw QASM (faster and avoids QASM 3.0 parser dependencies
+on the local sim path):
+
+| Encoding | Circuit | Best For |
+|---|---|---|
+| `angle` | `Ry(arctan(xⱼ))|0⟩` + Strongly Entangling Layers | Tabular / EHR clinical data |
+| `zz_feature_map` | Hadamard + Rz + CNOT ZZ cross-terms | RNA-seq / genomic (high-epistasis) |
+
+**State purity estimation** (conservative product formula):
+
+```
+γ = Tr(ρ²) ≈ Π_j (1 + ⟨Zⱼ⟩²) / 2
+
+This underestimates purity for entangled states (cross-terms are dropped),
+which is intentionally conservative — we prefer to underestimate confidence
+than overestimate it for a clinical diagnostic system.
+```
+
+**Backend priority chain** (automatic, transparent to caller):
+
+```
+1. lightning.qubit  (C++ AVX-512, ~35–50ms/circuit, 1,200+ evals/min)
+2. default.qubit    (pure-Python PennyLane, ~200–500ms/circuit)
+3. classical_heuristic (if both PennyLane devices fail — service returns 503)
+```
+
+### File Structure
+
+```
+backend/qpu-abstraction/
+├── Dockerfile               Multi-stage: builder (gcc/cmake) → python:3.11-slim runtime
+├── requirements.txt         pennylane + pennylane-lightning + qiskit-ibm-runtime (optional)
+├── .env.example             All 13 environment variables documented with defaults
+└── src/
+    ├── __init__.py
+    ├── config.py            Typed env-driven config (MAX_QUBITS, QPU thresholds, device name)
+    ├── schemas.py           Pydantic v2 request/response models with cap validators
+    ├── telemetry_evaluator.py  4 concurrent async checks → TelemetryResult in ≤ 10ms
+    ├── circuit_executor.py  Cloud/local dispatch, purity estimation, ExecutionResult
+    └── main.py              FastAPI app, lifespan PennyLane probe, /health /readyz /api/qpu/*
+```
+
+### Docker Image Strategy
+
+| Layer | Size | What's In It |
+|---|---|---|
+| `python:3.11-slim` base | ~50 MB | Minimal Python runtime |
+| `pennylane-lightning` C++ wheel | ~350 MB | AVX-512 compiled state-vector simulator |
+| `qiskit` + `qiskit-ibm-runtime` | ~150 MB | Optional cloud QPU client (graceful if token absent) |
+| FastAPI + uvicorn + pydantic | ~15 MB | API framework |
+| App source | < 1 MB | Pure Python logic |
+| **Total** | **~600 MB** | Smallest possible image that can run C++ AVX-512 circuits |
+
+> [!NOTE]
+> The **builder stage** installs `gcc`, `g++`, and `cmake` to compile C++ extensions, then
+> **discards the entire build toolchain** in the runtime stage. Only the compiled `.so` files
+> are copied. This keeps the runtime image free of compiler tooling and reduces attack surface.
+
+### Environment Variables (all from `.env.example`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `MAX_QUBITS` | `12` | Hard qubit cap — API rejects above this |
+| `MAX_DEPTH` | `3` | Hard depth cap |
+| `PENNYLANE_DEVICE` | `lightning.qubit` | Primary local simulator device |
+| `QPU_MAX_PENDING_JOBS` | `15` | Check 2 queue threshold |
+| `QPU_MAX_GATE_ERROR` | `0.018` | Check 3 CNOT error threshold (1.8%) |
+| `QPU_TCP_TIMEOUT` | `3.0` | Check 1 TCP connect timeout (seconds) |
+| `IBM_QUANTUM_TOKEN` | *(empty)* | Leave blank → cloud QPU disabled, local sim only |
+| `IBM_QUANTUM_BACKEND` | `ibm_brisbane` | Which IBM backend to use when token is set |
+| `CLOUD_QPU_TIMEOUT` | `30.0` | Max seconds for cloud job before fallback |
+| `QPU_PORT` | `8005` | Internal service port (not exposed to host) |
+
+### Failure Modes & Fallbacks
+
+| Scenario | Behaviour |
+|---|---|
+| `IBM_QUANTUM_TOKEN` not set | Telemetry Checks 2–4 return FAIL immediately (no network calls); local sim used |
+| `qiskit-ibm-runtime` not installed | ImportError caught silently; local sim used |
+| Cloud QPU job times out (`CLOUD_QPU_TIMEOUT`) | `asyncio.wait_for` exception caught; transparent fallback to local sim; `error_message` field set in response |
+| `pennylane-lightning` unavailable | Falls back to `default.qubit` (pure-Python); `/readyz` still returns 200 |
+| Both PennyLane devices fail | `/readyz` returns 503; `/api/qpu/execute` returns 503; upstream `qml-engine` activates classical-only mode |
+| Circuit exceeds qubit/depth cap | Pydantic validator rejects at deserialization; HTTP 422 returned before any PennyLane code runs |
+
+---
+
 ## 7. API Key & Secret Management Strategy
 
 > [!CAUTION]

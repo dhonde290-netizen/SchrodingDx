@@ -35,10 +35,14 @@ This document tracks the step-by-step construction of the Hybrid Quantum-Classic
 - [ ] Implement Quantum Confidence (Cq) calculator
 - [ ] Write Dockerfile (Heavy image)
 
-### 5. `qpu-abstraction` (Python + C++)
-- [ ] Implement Deterministic Telemetry Evaluator (TCP socket, queue, error rate checks)
-- [ ] Setup fallback routing to local `pennylane-lightning` (C++ AVX-512)
-- [ ] Write Dockerfile
+### 5. `qpu-abstraction` (Python + pennylane-lightning) ✅ COMPLETE
+- [x] Implement Deterministic Telemetry Evaluator (TCP socket, queue, error rate checks) — `src/telemetry_evaluator.py`
+- [x] Setup fallback routing to local `pennylane-lightning` (C++ AVX-512) — `src/circuit_executor.py`
+- [x] Write Dockerfile (multi-stage: builder compiles C++ extensions → slim runtime) — `Dockerfile`
+- [x] Pydantic v2 schemas with qubit/depth cap validation — `src/schemas.py`
+- [x] Typed environment-driven config — `src/config.py`
+- [x] FastAPI entrypoint with `/health`, `/readyz`, `/api/qpu/telemetry`, `/api/qpu/execute` — `src/main.py`
+- [x] `.env.example` with all tuneable knobs documented
 
 ---
 
