@@ -1290,3 +1290,138 @@ volumes:
 
 > [!TIP]
 > Use `git lfs track "*.ckpt" "*.pt" "*.pkl"` in `EDI-CRISPR-Therapeutic` before the first push. The three ensemble checkpoints (~10 MB each), `surrogate_model.pt` (50 KB), and `validated_grna_db.pkl` (50 KB) should all be LFS-tracked.
+
+---
+
+## 13. Phase 3 Infrastructure Deep-Dive: Orchestration & Caching
+
+> [!IMPORTANT]
+> Phase 3 is the **glue layer** that turns 11 independently-built containers into a single coherent platform. It introduces no new ML logic — instead it enforces startup ordering, provides a shared file bus, implements the async job queue that decouples the API from computation, and caches expensive genomic lookups so they run at most once per day.
+
+### 13a. `docker-compose.yml` — The Unified Orchestrator
+
+The root `docker-compose.yml` lives at the repo root and is the **single command** to bring the entire platform up from cold:
+
+```
+docker-compose up --build
+```
+
+**What it does:**
+
+| Responsibility | Implementation |
+|---|---|
+| Startup ordering | `depends_on` + `healthcheck` conditions — no container starts before its dependencies are healthy |
+| Network isolation | `crispr-net` private bridge — only `:3000` (frontend) and `:8000` (langgraph-engine) are reachable from the host |
+| Secret injection | `env_file: .env` + per-service `environment:` overrides — secrets never hardcoded |
+| Resource limits | `deploy.resources.limits.memory` on every service — prevents a single OOM from killing the host |
+| Volume sharing | `crispr-data-vol` mounted at `/data` in all data-handling containers |
+| Phase 1 readiness | PgBouncer and LangGraph-worker ×4 pre-wired as commented stubs — enable by uncommenting |
+
+**Startup order (enforced):**
+
+```
+1. database            → pg_isready probe  (10 retries, 5s interval)
+2. redis-cache         → redis-cli PING    (10 retries)
+3. bioinformatics-mcp  → GET /health       (3 retries, 15s start-period)
+4. preprocessor        → GET /health       (3 retries, 20s start-period)
+5. qpu-abstraction     → GET /health       (3 retries, 30s start-period — lightning JIT takes ~20s)
+6. qml-engine          → import probe      (3 retries, 60s start-period — model load)
+7. crispr-engine       → GET /api/therapeutic/health  (SchrodingTx repo)
+8. quantum-gateway     → /health-check binary flag     (5s start-period — Go binary, instant)
+9. langgraph-engine    → GET /health       (5 retries, 30s start-period)
+10. frontend           → waits for langgraph-engine service_healthy
+```
+
+### 13b. `crispr-data-vol` — Zero-Copy File Bus
+
+Named Docker volume shared across all data-handling containers.
+**Why a volume instead of REST bodies?**
+
+> Multi-MB FASTA / RNA-seq files sent as HTTP request bodies cause TCP timeouts and memory pressure in the receiving container. Instead, the frontend writes the file to `/data/uploads/{task_id}/input.csv` and only sends the **file path + task_id** via REST — a 100-byte JSON payload instead of a 50 MB body.
+
+```
+/data/
+├── uploads/{task_id}/input.csv          ← patient CSV (written by frontend)
+├── sequences/{gene}.fasta               ← NCBI FASTA (written by bioinformatics-mcp)
+├── checkpoints/vqc_{n}q.pt             ← PyTorch model weights (written by qml-engine)
+├── qasm/{task_id}/circuit.qasm         ← compiled QASM (written by langgraph-engine)
+├── grna/validated_grna_db.pkl          ← reference kernel DB (bundled in crispr-engine image)
+└── reports/{task_id}/benchmark.json   ← 5-fold CV results (written by qml-engine)
+```
+
+### 13c. PostgreSQL Schema (`backend/infra/db/init.sql`)
+
+4 tables auto-created on first database container boot:
+
+| Table | Purpose | Key Columns |
+|---|---|---|
+| `workflow_runs` | One row per `/predict` request | `task_id` (PK), `status`, `case_type`, `execution_backend` |
+| `qml_predictions` | Per-model results per run | `model`, `p_malignant`, `cq_score`, `state_purity`, `latency_ms` |
+| `benchmark_reports` | 5-fold CV comparison JSON | `report_json` (JSONB), FK to `workflow_runs` |
+| `grna_candidates` | gRNA therapeutic candidates from Node 7 | `spacer`, `strand`, `pam_type`, `efficiency_score`, `repair_outcome` (JSONB) |
+
+### 13d. Redis Async Worker Queue (`backend/infra/cache/worker_queue.py`)
+
+**Three priority lanes** using Redis Streams (`XADD` / `XREADGROUP` / `XACK`):
+
+| Lane | Redis Key | Trigger | SLA |
+|---|---|---|---|
+| `URGENT_QUEUE` | P(Malignant) ≥ 0.90 | Life-critical — process immediately | 30 seconds |
+| `STANDARD_QUEUE` | 0.50 ≤ P < 0.90 | Normal clinical diagnostic | 2 minutes |
+| `BACKGROUND_QUEUE` | P < 0.50, training, benchmark | Batch workloads | No SLA |
+
+**Phase 0 behaviour:** The queues exist but no separate worker process consumes them — `langgraph-engine` processes requests inline. The `enqueue_job()` call is a no-op if Redis is down (graceful fallback).
+
+**Phase 1 flip:** Uncomment the `langgraph-worker` service block in `docker-compose.yml`. 4 replicas start consuming from the streams. The API stays unchanged — callers always get a `task_id` and poll via SSE.
+
+**SSE real-time progress** (`publish_progress()`): Each LangGraph node calls this to push its completion event to the browser via `redis.publish("sse:{task_id}", event_json)`. The SSE endpoint subscribes to this channel and streams events as `text/event-stream`.
+
+### 13e. PAM Gene Cache (`backend/infra/cache/pam_cache.py`)
+
+**Problem:** KRAS queried by 10 patients in one hour → PAM scan runs 10×.
+**Solution:** Redis cache with 24h TTL.
+
+```
+Key:   pam:{GENE_SYMBOL}:{PAM_TYPE}     e.g.  pam:KRAS:NGG
+Value: JSON-serialised list of PAMSite objects
+TTL:   86400 seconds (24 hours)
+```
+
+**G-1 fix (both strands):** Every scan runs on both the forward (+) strand and the reverse complement (-) strand. PAM sites missed by scanning only one strand are a real CRISPR design error.
+
+**G-6 fix (cascade fallback):**
+
+```
+Priority order: NGG → NAG → NG → SpRY
+
+When pam_type="CASCADE":
+  1. Scan both strands for NGG — if ≥1 site found, return those
+  2. Otherwise scan for NAG — if ≥1 found, return those
+  3. Otherwise scan for NG
+  4. Otherwise scan for SpRY (any trinucleotide — always finds sites)
+```
+
+This guarantees at least one gRNA candidate even for genes with no canonical NGG PAM site, while prioritising high-specificity SpCas9 canonical sites when they exist.
+
+### 13f. Redis Client (`backend/infra/cache/redis_client.py`)
+
+Shared singleton `ConnectionPool` (max 20 connections) used by all three cache modules.
+
+| Function | Usage |
+|---|---|
+| `get_redis()` | Standard — raises on connection failure |
+| `get_redis_safe()` | Returns `None` instead of raising — used by services with in-memory fallback |
+| `close_redis()` | Called on FastAPI shutdown lifespan event |
+
+Password is injected from `REDIS_PASSWORD` env var — never hardcoded. The URL is built from either `REDIS_URL` (Docker Compose standard) or individual `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` vars (Kubernetes standard).
+
+### 13g. Phase 1 Pre-Wired Stubs (commented in compose)
+
+| Stub | What it does when uncommented |
+|---|---|
+| `pgbouncer` | PostgreSQL connection pooler — prevents exhaustion under 4 worker replicas, each with their own pool. Uses `transaction` pool mode (OLTP-safe). |
+| `langgraph-worker` ×4 | 4 Python replicas running `worker.py`. Each calls `consume_next_job()` in a loop, processes the LangGraph state machine inline, ACKs when done. `deploy.replicas: 4` handled by Docker Compose. |
+
+Enabling Phase 1 is a two-step process:
+1. Uncomment the `pgbouncer` and `langgraph-worker` blocks in `docker-compose.yml`
+2. Update `langgraph-worker.DATABASE_URL` to point to `pgbouncer:5432` instead of `database:5432`

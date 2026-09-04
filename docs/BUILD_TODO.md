@@ -85,12 +85,17 @@ This document tracks the step-by-step construction of the Hybrid Quantum-Classic
 ## Phase 3: Shared Infrastructure & Data
 *Repositories: Both*
 
-### 7. Orchestration & Caching
-- [ ] Write root `docker-compose.yml` to orchestrate all containers
-- [ ] Wire `qpu-abstraction` into compose (`:8005` internal, `depends_on: redis-cache`)
-- [ ] Setup `crispr-data-vol` named volume (Zero-copy file bus for genomic data)
-- [ ] Implement Redis-backed Async Worker queues (URGENT, STANDARD, BACKGROUND)
-- [ ] Implement Redis PAM Gene Cache (24h TTL)
+### 7. Orchestration & Caching ✅ COMPLETE
+- [x] Write root `docker-compose.yml` — all 11 containers, crispr-net bridge, health probes, resource limits — `docker-compose.yml`
+- [x] Wire `qpu-abstraction` into compose (`:8005` internal, `depends_on: redis-cache`) — service `qpu-abstraction` in compose
+- [x] Setup `crispr-data-vol` named volume (Zero-copy file bus for genomic data) — `volumes:` block in compose
+- [x] Setup `postgres-data` volume for durable DB storage — `volumes:` block in compose
+- [x] PostgreSQL 16 schema with 4 tables + indexes — `backend/infra/db/init.sql`
+- [x] Implement Redis-backed Async Worker queues (URGENT, STANDARD, BACKGROUND) — `backend/infra/cache/worker_queue.py`
+- [x] Implement Redis PAM Gene Cache (24h TTL, G-1 both-strand, G-6 cascade) — `backend/infra/cache/pam_cache.py`
+- [x] Shared async Redis client factory (singleton pool, graceful fallback) — `backend/infra/cache/redis_client.py`
+- [x] Root `.env.example` with all 16 environment variables documented — `.env.example`
+- [x] PgBouncer (Phase 1) and LangGraph-worker ×4 (Phase 1) stubs in compose (commented, ready to enable)
 
 ### 8. `bioinformatics-mcp` (Python 3.11)
 - [ ] Containerize existing MCP server
