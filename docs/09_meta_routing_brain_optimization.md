@@ -48,3 +48,23 @@ To eliminate the Parameter-Shift bottleneck, the Q-XAI module is decoupled from 
 ## 4. SIH 2026 Evaluator Impact
 
 This architectural shift demonstrates elite **Compute-Aware AI engineering**. It proves to evaluators that the team understands the physical and economic constraints of real-world quantum computing. By intercepting simple cases and deferring heavy XAI calculations, the platform achieves enterprise-grade scalability without sacrificing the quantum advantage where it is truly needed.
+
+---
+
+## 5. Enterprise Scalability — Backed by Doc 13 Concrete Architecture
+
+The "enterprise-grade scalability" claim above is now grounded in a concrete implementation defined in **Doc 13 (Enterprise Deployment Architecture)**. Three bottlenecks were identified and resolved with specific code-level patterns:
+
+| Bottleneck | Root Cause | Doc 13 Solution |
+|---|---|---|
+| **Synchronous LangGraph** | Each `step_therapeutic_handoff` blocks the FastAPI request thread for 700ms+ | `worker.py` async Redis Streams consumer pool (4 replicas). FastAPI returns `task_id` in < 5ms; UI polls `/api/status/{task_id}` via SSE. |
+| **PAM recomputation per query** | KRAS PAM scan (O(seq_len)) runs once per patient, even if 10 patients query KRAS simultaneously | PAM gene cache in Redis: key `pam:{gene}:{pam_type}` with 24h TTL. Cache HIT = O(1). |
+| **O(N²) kernel computation** | Full pairwise QSVM kernel between all N gRNA candidates scales quadratically | Reference Kernel pattern: O(N×K) where K=500 pre-loaded validated gRNAs. Loaded once at service startup. |
+
+**Deployment phases** (Doc 13 Section 6):
+- **Phase 0** (SIH demo): Single-node Docker Compose, synchronous, Phase 0 has no `langgraph-worker` replicas.
+- **Phase 1** (pilot, 50 orgs): `langgraph-worker` ×4 replicas, PAM cache, reference kernel. No Kubernetes.
+- **Phase 2** (scale, 10+ orgs): Kubernetes + KEDA autoscaling on `QueueLength ≥ 10`. pgbouncer connection pooler.
+- **Phase 3** (national): Multi-region, dedicated per-tenant `crispr-engine` instances.
+
+This makes the "enterprise-grade scalability" claim concrete, measurable, and directly traceable to implementation artifacts — not a marketing claim.

@@ -117,10 +117,34 @@ The application is organized into 4 primary views accessible via a sleek sidebar
 - Automated validation badge showing: *"142 patient records validated · 0 corrupted rows"*.
 - Quick-fill button: *"Load Sample Malignant WDBC Patient"*.
 
-### 5. `CrisprTherapyPanel.tsx` — [NEW] Therapeutic Design Panel
-- Visible only when `primary_oncogene` is detected in the result.
-- Shows a banner: *"🧬 Actionable Oncogene Detected: KRAS G12D — CRISPR Therapy Available"*
-- On clicking **"Design Guide RNA"**, triggers `POST /api/quantum/treat` and renders a table of top 3 gRNA candidates with off-target safety scores.
+### 5. `CrisprTherapyPanel.tsx` — Treatment Panel (Updated for Doc 12 Output Shape)
+
+Visible only when `therapeutic_status` is `"success"` or `"pam_relaxed"` in the diagnosis result.
+
+**Status banners (top of panel):**
+- 🟢 `pipeline_status: "success"` → Green banner: *"✅ gRNA candidates designed using standard NGG PAM"*
+- 🟡 `pipeline_status: "pam_relaxed"` + `pam_variant_used: "NAG"` → Amber banner: *"⚠️ No NGG sites found — fallback to NAG PAM. Review with specialist."*
+- 🔴 `therapeutic_status: "service_unavailable"` → Red banner: *"🛑 Therapeutic Engine offline — gRNA design unavailable. Diagnosis still valid."*
+- 🟡 `efficiency_warning` present → Amber alert: *"⚠️ No candidates met 60% efficiency threshold. Showing best available (≥40%). Clinical review recommended."*
+
+**gRNA Candidate Table** (per `therapeutic_guides[]` entry):
+
+| UI Field | Data Source | Display |
+|---|---|---|
+| Sequence | `sequence` | Monospace 20bp code + copy button |
+| Strand | `strand` | `+` (green badge) or `−` (purple badge) — both strands shown (G-1 fix) |
+| Quantum Score | `quantum_similarity` | Progress bar `0→1`, labeled "Quantum Kernel Similarity" |
+| Binding Energy | `surrogate_e_binding` | ΔG in kcal/mol, lower is better (thermodynamic ranking) |
+| Off-Target Risk | `off_target_risk` | `LOW` (green) / `MEDIUM` (amber) / `HIGH` (red) badge |
+| Delivery Compatible | `delivery_compatible` | ✅ or ❌ icon based on mode |
+| Repair Outcome | `repair_outcome` | Mini pie chart per candidate: NHEJ / HDR / MMEJ probabilities |
+| Frameshift Prob | `repair_outcome.frameshift_prob` | Percentage badge — clinical KO indicator |
+
+**Interactive controls:**
+- **"🔬 Deep Quantum Analysis"** button → fires `POST /api/therapeutic/quantum-refine` with `{task_id}`. Shows spinner: *"Running VQE thermodynamic analysis (30–60s)..."*. On completion, re-sorts candidates by `surrogate_e_binding` (ΔG).
+- **Nuclease Mode toggle** — `Single` / `Combo`. Combo mode triggers QAOA dual-gRNA co-optimisation (+400ms). Shows two linked candidate cards when active.
+- **Export CSV** — downloads the full `therapeutic_guides[]` array as a `.csv` file.
+
 
 ---
 
@@ -212,11 +236,27 @@ interface DiagnosticStore {
     biomarkers: Array<{ name: string; importance: number }>;
     circuitQasm: string;
     decisionStatus: string;
+    // Therapeutic fields (present when Node 7 fires)
+    therapeuticStatus: "success" | "pam_relaxed" | "not_triggered" | "service_unavailable";
+    pamVariantUsed?: "NGG" | "NAG" | "NG" | "SpRY";
+    efficiencyWarning?: string;
+    therapeuticGuides?: Array<{
+      sequence: string;
+      strand: "+" | "-";
+      quantumSimilarity: number;
+      surrogateEBinding: number;
+      offTargetRisk: "LOW" | "MEDIUM" | "HIGH";
+      deliveryCompatible: boolean;
+      repairOutcome: { nhej: number; hdr: number; mmej: number; frameshiftProb: number };
+    }>;
   } | null;
   isAnalyzing: boolean;
+  nucleaseMode: "single" | "combo";
   runAnalysis: (data: any) => Promise<void>;
+  requestQuantumRefine: (taskId: string) => Promise<void>;  // Tier 3 VQE lazy
 }
 ```
+
 
 ---
 
@@ -269,7 +309,10 @@ src/
 │   │   ├── DiseaseRiskCard.tsx        ← Patient risk badge & confidence gauge
 │   │   ├── QXaiHeatmap.tsx            ← Saliency bar chart for clinical biomarkers
 │   │   ├── BenchmarkRadarChart.tsx    ← Multi-axis QML vs Classical radar comparison
-│   │   └── PatientDataPortal.tsx      ← File upload & quick-fill sample loader
+│   │   ├── PatientDataPortal.tsx      ← File upload & quick-fill sample loader
+│   │   └── CrisprTherapyPanel.tsx     ← [NEW] gRNA candidates table with Quantum Kernel
+│   │                                      scores, ΔG binding energy, repair outcome charts,
+│   │                                      Deep Quantum Analysis button (Tier 3 VQE)
 │   │
 │   └── ui/                            ← Styled buttons, modals, badges, tabs
 │
@@ -306,5 +349,18 @@ npm run tauri build
 - [ ] Build `CircuitViewer.tsx` with interactive SVG gate hover cards.
 - [ ] Build `QXaiHeatmap.tsx` with animated biomarker attribution bars.
 - [ ] Build `BenchmarkRadarChart.tsx` using Recharts for QML vs. Classical comparison.
+- [ ] **[NEW]** Build `CrisprTherapyPanel.tsx`:
+  - Strand `+` / `−` badge per gRNA candidate (G-1 fix)
+  - Quantum Kernel Similarity progress bar (`quantum_similarity`)
+  - ΔG binding energy label (`surrogate_e_binding` in kcal/mol)
+  - Per-candidate repair outcome mini pie chart (NHEJ / HDR / MMEJ)
+  - PAM variant amber badge when `pam_variant_used ≠ "NGG"`
+  - `efficiency_warning` amber alert when present
+  - `delivery_compatible` checkmark / ❌ per candidate
+  - "🔬 Deep Quantum Analysis" button → `POST /api/therapeutic/quantum-refine`
+  - Nuclease Mode toggle (`single` / `combo`)
+  - Export CSV button
 - [ ] Connect `quantum_api.ts` to live FastAPI endpoints.
+- [ ] Add `requestQuantumRefine(taskId)` function to `quantum_api.ts`.
 - [ ] Verify Tauri v2 desktop build packaging on Windows and Linux.
+

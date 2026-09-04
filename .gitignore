@@ -28,3 +28,6 @@ __pycache__/
 # local env files
 .env*.local
 .env
+
+# Untracked local images
+/docs/images/System-architecture
