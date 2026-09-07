@@ -1,0 +1,6 @@
+cnn_filters: 128
+embed_dim: 64
+lr: 0.001
+max_len: 23
+num_heads: 4
+vocab_size: 5

@@ -1,0 +1,4 @@
+cnn_channels: 32
+dropout: 0.2
+gru_hidden: 64
+lr: 0.0005
