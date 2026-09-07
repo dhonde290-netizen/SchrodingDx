@@ -1,27 +1,44 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noEmit": true,
-    "esModuleInterop": true,
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "jsx": "preserve",
-    "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
+    /* ── Language & Target ─────────────────────────────── */
+    "target":     "ES2022",
+    "lib":        ["ES2022", "DOM", "DOM.Iterable"],
+    "module":     "ESNext",
+    "moduleResolution": "Bundler",
+    "useDefineForClassFields": true,
+
+    /* ── Strict Mode (all flags explicit) ──────────────── */
+    "strict":                    true,
+    "noUnusedLocals":            true,
+    "noUnusedParameters":        true,
+    "noFallthroughCasesInSwitch":true,
+    "noImplicitReturns":         true,
+    "exactOptionalPropertyTypes":true,
+
+    /* ── React ─────────────────────────────────────────── */
+    "jsx":         "react-jsx",
+    "jsxImportSource": "react",
+
+    /* ── Module resolution ─────────────────────────────── */
+    "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
-    }
+      "@/*":           ["./src/*"],
+      "@components/*": ["./src/components/*"],
+      "@lib/*":        ["./src/lib/*"],
+      "@pages/*":      ["./src/pages/*"]
+    },
+
+    /* ── Interop ───────────────────────────────────────── */
+    "esModuleInterop":   true,
+    "allowSyntheticDefaultImports": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules":   true,   /* required for SWC/esbuild */
+
+    /* ── Output ────────────────────────────────────────── */
+    "noEmit":      true,         /* Vite handles emission */
+    "skipLibCheck":true
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": ["src", "vite.config.ts"],
+  "exclude": ["node_modules", "src-tauri", "dist"]
 }

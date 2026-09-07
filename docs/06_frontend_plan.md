@@ -1,5 +1,5 @@
 # 06 — Frontend Design Brief: SchrodingDx Quantum Diagnostic Platform
-## Vite 5 + React 18 + Tailwind CSS v3 + Tauri v2 — Google Stitch Design Spec
+## Vite 5 (SWC) + React 18 + Tailwind CSS v3 + Tauri v2 — Google Stitch Design Spec
 
 > **Purpose**: Complete UI/UX design specification for the SchrodingDx hybrid quantum-classical early disease detection platform. This document is the **primary design brief for Google Stitch**. Every screen, component, state, and interaction is fully specified here with live API contracts.
 >
@@ -30,29 +30,56 @@
 > [!IMPORTANT]
 > The original scaffold used **Next.js 14 + framer-motion + Three.js**. This stack is **not appropriate** for a Tauri desktop app targeting `<25MB` RAM. The table below documents every technology decision with rationale.
 
+---
+
+## 🏠 App vs PWA vs Website — Decision
+
+> [!CAUTION]
+> **The backend runs at `localhost:8000` and `localhost:8002`.** This single constraint eliminates two of the three options.
+
+| Option | Can reach `localhost:8000`? | Verdict |
+|---|---|---|
+| **Deployed Website** (e.g. Vercel) | ❌ No — HTTPS origin blocked from hitting HTTP localhost (mixed-content policy) | **Eliminated** |
+| **PWA** (installed from browser) | ❌ No when deployed; ⚠️ Yes only if served locally — but gives nothing over Tauri | **Eliminated** |
+| **Tauri Native Desktop App** | ✅ Yes — webview runs in same OS context as backend, full localhost access | **✅ Chosen** |
+
+**Additional reasons Tauri wins:**
+- Backend FastAPI services can be launched as **Tauri sidecars** (automatic lifecycle management)
+- App works fully **offline** after install
+- `~600KB` Rust shell vs Electron's `~50MB`
+- Clinical feel: native window chrome, native file dialogs for CSV upload
+- Tauri v2 scaffold is **already in the repo**
+
+---
+
 ### Chosen Stack
 
 | Layer | Technology | Why |
 |---|---|---|
-| **Bundler / Dev server** | **Vite 5** | ~200ms cold start vs Next.js ~4s; instant HMR (~50ms); native ESM; no server runtime overhead |
-| **UI Framework** | **React 18** | Concurrent features, `useTransition`, `useDeferredValue` for non-blocking SSE updates |
-| **Routing** | **React Router v6** (`react-router-dom`) | ~15KB; hash-based routing works with Tauri static file protocol; no server-side routing needed |
-| **Styling** | **Tailwind CSS v3** | Utility-first; zero runtime; purged at build — final CSS ~8–15KB |
-| **State** | **Zustand v4** | ~3KB; no boilerplate; fine-grained subscriptions avoid full re-renders |
-| **Animations** | **CSS custom properties + `@keyframes`** | Zero JS cost. Use `framer-motion` only for page transitions (one import: `AnimatePresence + motion.div`). Do **not** use `motion` for per-frame data updates (SSE driven) |
-| **Charts** | **Inline SVG** (hand-rolled) | Zero dependency. Radar chart = 30 lines of SVG math. Donut chart = `strokeDasharray` on `<circle>` |
-| **Icons** | **Lucide React** (already installed) | Tree-shaken; each icon ~1KB |
-| **Desktop shell** | **Tauri v2** | ~600KB Rust binary vs Electron's ~50MB. Webview-native — no Node.js in production |
-| **Type safety** | **TypeScript 5** | Strict mode enabled |
+| **Bundler / Dev server** | **Vite 5** | ~200ms cold start vs Next.js ~4s; instant HMR |
+| **Transform compiler** | **SWC** (`@vitejs/plugin-react-swc`) | 20× faster than Babel; identical output; required for Tauri fast iteration |
+| **UI Framework** | **React 18** | `useTransition` + `useDeferredValue` keep SSE updates non-blocking |
+| **Routing** | **React Router v6** | ~15KB; hash-based routing works with `file://` protocol in Tauri |
+| **Styling** | **Tailwind CSS v3** | Utility-first; zero runtime; purged CSS ~8–12KB gzipped |
+| **State** | **Zustand v4** | ~3KB; no boilerplate; subscriptions are component-granular |
+| **Page transitions** | **CSS View Transitions API** | Browser-native (**0KB**); supported in WebView2 (Chromium 111+) and WebKit 618+. No JS library needed. |
+| **Card animations** | **CSS `@keyframes` + `animate-*`** | Zero JS cost. GPU-composited `transform`/`opacity` only. |
+| **Charts** | **Inline SVG** (hand-rolled) | Zero dependency. Radar = 30 lines SVG math. Donut = `strokeDasharray` on `<circle>`. |
+| **Icons** | **Lucide React** | Tree-shaken per import; each icon ~800 bytes |
+| **Compression** | **Brotli + Gzip** (`vite-plugin-compression`) | Brotli reduces already-small bundle by a further ~30% |
+| **Type aliases** | **TS path aliases** (`@/`, `@components/`, `@lib/`) | Cleaner imports; better IDE navigation |
+| **Desktop shell** | **Tauri v2** | ~600KB Rust binary; no Node.js at runtime; native OS APIs |
+| **Type safety** | **TypeScript 5 (strict)** | All strict flags + `noUnusedLocals` + `exactOptionalPropertyTypes` |
 
 ### Removed / Replaced
 
 | Package | Problem | Action |
 |---|---|---|
-| `next` (~200KB runtime) | `output: 'export'` disables all Next.js features (RSC, middleware, streaming). Paying 200KB for a static SPA. | **Remove** → replaced by Vite |
-| `three` (~600KB gzipped) | Three.js is a full 3D engine. Nothing in this app requires WebGL/3D rendering. | **Remove** — quantum circuit is plain SVG |
-| `framer-motion` v12 + `motion` | Installed **twice** (both packages = ~260KB combined). Heavy for card transitions. | **Keep only `framer-motion`** — use it solely for `AnimatePresence` page transitions. Remove `motion` duplicate. |
-| `@radix-ui/react-accordion` | Unnecessary for current UI — no accordion pattern in any screen spec | **Remove** unless specifically needed |
+| `next` (~200KB runtime) | `output: 'export'` disables all Next.js features. Paying 200KB to be a slow SPA. | **Removed** → Vite |
+| `three` (~600KB gzipped) | Full WebGL engine. Circuit diagram is 2D SVG. | **Removed** |
+| `framer-motion` (~130KB) + `motion` duplicate (~130KB) | Installed twice = 260KB. Only page transitions were needed. | **Removed** → CSS View Transitions API (0KB) |
+| `@vitejs/plugin-react` (Babel) | Babel transform is 20× slower than SWC. | **Replaced** → `@vitejs/plugin-react-swc` |
+| `@radix-ui/react-accordion` | No accordion in any screen spec. | **Removed** |
 
 ### Final `package.json` (target)
 
@@ -63,15 +90,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev":         "vite",
-    "build":       "tsc && vite build",
-    "preview":     "vite preview",
-    "tauri":       "tauri"
+    "dev":     "vite",
+    "build":   "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri":   "tauri"
   },
   "dependencies": {
     "@tauri-apps/api":           "^2.0.0",
     "@tauri-apps/plugin-shell": "^2.0.0",
-    "framer-motion":             "^11.0.0",
     "lucide-react":              "^0.344.0",
     "react":                    "^18.3.1",
     "react-dom":                "^18.3.1",
@@ -81,26 +107,63 @@
     "tailwind-merge":           "^3.0.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli":   "^2.0.0",
-    "@types/react":      "^18.2.61",
-    "@types/react-dom": "^18.2.19",
-    "@types/node":       "^20.0.0",
-    "@vitejs/plugin-react": "^4.2.0",
-    "autoprefixer":      "^10.4.0",
-    "postcss":           "^8.4.0",
-    "tailwindcss":       "^3.4.0",
-    "typescript":        "^5.3.0",
-    "vite":              "^5.1.0"
+    "@tauri-apps/cli":          "^2.0.0",
+    "@types/node":              "^20.0.0",
+    "@types/react":             "^18.2.61",
+    "@types/react-dom":         "^18.2.19",
+    "@vitejs/plugin-react-swc": "^3.6.0",
+    "autoprefixer":             "^10.4.0",
+    "postcss":                  "^8.4.0",
+    "tailwindcss":              "^3.4.0",
+    "typescript":               "^5.3.0",
+    "vite":                     "^5.1.0",
+    "vite-plugin-compression":  "^0.5.1"
   }
 }
 ```
 
-### Bundle Size Comparison
+### CSS View Transitions API — Page Transitions (0KB replacement for framer-motion)
 
-| Stack | Estimated gzipped JS | Dev HMR | Cold Start |
-|---|---|---|---|
-| **Old**: Next.js + Three.js + framer-motion×2 | ~1.1MB+ | ~800ms | ~4s |
-| **New**: Vite + React + React Router + Zustand | ~85KB | ~50ms | ~200ms |
+```typescript
+// src/lib/navigate.ts — wrap React Router's navigate with View Transitions
+import { useNavigate } from "react-router-dom";
+
+export function useViewTransitionNavigate() {
+  const navigate = useNavigate();
+  return (to: string) => {
+    if (!document.startViewTransition) {
+      navigate(to);  // fallback for older WebKit
+      return;
+    }
+    document.startViewTransition(() => {
+      navigate(to);
+    });
+  };
+}
+```
+
+```css
+/* src/app/globals.css — View Transition animation */
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+::view-transition-new(root) {
+  animation: slide-in-right 180ms ease-out;
+}
+::view-transition-old(root) {
+  animation: slide-in-right 180ms ease-out reverse;
+}
+```
+
+### Bundle Size — Before vs After
+
+| Stack | Gzipped JS | Brotli JS | Dev HMR | Cold Start |
+|---|---|---|---|---|
+| **Original**: Next.js + Three.js + framer-motion×2 | ~1.1MB | ~900KB | ~800ms | ~4s |
+| **Pass 1**: Vite + React Router + framer-motion | ~215KB | ~180KB | ~100ms | ~400ms |
+| **Pass 2 (current)**: + SWC + View Transitions + Brotli | ~85KB | **~62KB** | **~50ms** | **~200ms** |
 
 ---
 
