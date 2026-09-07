@@ -22,7 +22,7 @@ import { useSpecialty, SPECIALTIES, ClinicalSpecialty } from '../context/Special
 
 const DX_BASE = '';
 
-/* ── Slider Card Component with Generous Breathing Room ─────────── */
+/* ── Slider Card Component (Read-Only 2-Column Grid Item) ─────────── */
 interface SliderCardProps {
   label: string;
   subtitle: string;
@@ -32,11 +32,11 @@ interface SliderCardProps {
   step: number;
   value: number;
   unit: string;
-  onChange: (v: number) => void;
   hint?: string;
   hintLabel?: string;
   accentHex?: string;
   accentClass?: string;
+  className?: string;
 }
 
 function SliderCard({
@@ -48,43 +48,49 @@ function SliderCard({
   step,
   value,
   unit,
-  onChange,
   hint,
   hintLabel,
   accentHex = '#2563eb',
   accentClass = 'text-blue-700',
+  className = '',
 }: SliderCardProps) {
   return (
-    <div className="p-7 sm:p-8 rounded-3xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 transition-all space-y-5 shadow-xs">
+    <div className={`p-6 sm:p-7 rounded-3xl bg-slate-50/70 border border-slate-200/90 transition-all space-y-4 shadow-xs select-none ${className}`}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">{label}</div>
-          <div className="text-xs sm:text-sm text-slate-500 font-normal">{subtitle}</div>
+          <div className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            {label}
+            <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          </div>
+          <div className="text-xs text-slate-500 font-normal leading-relaxed">{subtitle}</div>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <span className={`px-4 py-2 rounded-2xl bg-white border border-slate-200/90 font-mono font-extrabold text-base shadow-xs ${accentClass}`}>
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          <span className={`px-3.5 py-1.5 rounded-2xl bg-white border border-slate-200/90 font-mono font-extrabold text-sm sm:text-base shadow-xs ${accentClass}`}>
             {value} <span className="text-xs text-slate-400 font-normal">{unit}</span>
           </span>
         </div>
       </div>
 
-      <div className="space-y-3 pt-1">
-        <input
-          className="w-full h-3 bg-slate-200 rounded-lg appearance-none cursor-pointer focus:outline-none"
-          style={{ accentColor: accentHex }}
-          id={id}
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={e => onChange(Number(e.target.value))}
-        />
-        <div className="flex items-center justify-between text-xs font-mono text-slate-500 pt-1">
+      <div className="space-y-2.5 pt-1">
+        <div className="relative flex items-center">
+          <input
+            className="w-full h-3 bg-slate-200 rounded-lg appearance-none pointer-events-none cursor-not-allowed opacity-90 select-none focus:outline-none"
+            style={{ accentColor: accentHex }}
+            id={id}
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            disabled
+            readOnly
+          />
+        </div>
+        <div className="flex items-center justify-between text-xs font-mono text-slate-400 pt-0.5">
           <span>{min} {unit}</span>
           {hintLabel && (
-            <span className="px-3 py-1 rounded-xl bg-white border border-slate-200 text-slate-600 font-sans text-xs font-medium shadow-2xs">
-              {hintLabel}: <strong className="font-mono text-slate-800">{hint}</strong>
+            <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-500 font-sans text-[11px] font-medium shadow-2xs">
+              {hintLabel}: <strong className="font-mono text-slate-700">{hint}</strong>
             </span>
           )}
           <span>{max} {unit}</span>
@@ -525,7 +531,7 @@ export default function DiagnosticDashboard() {
             <span className="text-xs font-mono text-slate-500">5 Active Quantum Features</span>
           </div>
 
-          <div className="flex flex-col gap-5 sm:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
             <SliderCard
               label={config.metrics.label1}
               subtitle={specialty === 'cardio' ? 'Elevated ST-segment displacement' : specialty === 'neuro' ? 'Sub-delta hypersynchronous spectral amplitude' : 'Mean of distances from center to perimeter points'}
@@ -535,7 +541,6 @@ export default function DiagnosticDashboard() {
               step={config.metrics.step1}
               value={radius}
               unit={config.metrics.unit1}
-              onChange={setRadius}
               hintLabel="Clinical Baseline"
               hint={config.metrics.norm1}
               accentHex={config.theme.primaryHex}
@@ -550,7 +555,6 @@ export default function DiagnosticDashboard() {
               step={config.metrics.step2}
               value={concave}
               unit={config.metrics.unit2}
-              onChange={setConcave}
               hintLabel="Diagnostic Cutoff"
               hint={config.metrics.norm2}
               accentHex={config.theme.primaryHex}
@@ -565,7 +569,6 @@ export default function DiagnosticDashboard() {
               step={config.metrics.step3}
               value={area}
               unit={config.metrics.unit3}
-              onChange={setArea}
               hintLabel="Reference Median"
               hint={config.metrics.norm3}
               accentHex={config.theme.primaryHex}
@@ -580,7 +583,6 @@ export default function DiagnosticDashboard() {
               step={config.metrics.step4}
               value={texture}
               unit={config.metrics.unit4}
-              onChange={setTexture}
               hintLabel="Lab Normal"
               hint={config.metrics.norm4}
               accentHex={config.theme.primaryHex}
@@ -595,11 +597,11 @@ export default function DiagnosticDashboard() {
               step={config.metrics.step5}
               value={smoothness}
               unit={config.metrics.unit5}
-              onChange={setSmoothness}
               hintLabel="Operating Range"
               hint={config.metrics.norm5}
               accentHex={config.theme.primaryHex}
               accentClass={config.theme.accentTailwind}
+              className="md:col-span-2"
             />
           </div>
         </div>
