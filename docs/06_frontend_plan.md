@@ -1,366 +1,1023 @@
-# 06 — Frontend Plan: Quantum Diagnostic Desktop & PWA
-## Next.js 14 + Tailwind CSS + Tauri v2 Implementation Blueprint
+# 06 — Frontend Design Brief: SchrodingDx Quantum Diagnostic Platform
+## Vite 5 (SWC) + React 18 + Tailwind CSS v3 + Tauri v2 — Google Stitch Design Spec
 
-> **Purpose**: The complete blueprint for building the user interface of the Hybrid Quantum Machine Learning Diagnostic Platform. Contains full specifications for every page, component, state store, circuit visualizer, and Tauri desktop integration.
+> **Purpose**: Complete UI/UX design specification for the SchrodingDx hybrid quantum-classical early disease detection platform. This document is the **primary design brief for Google Stitch**. Every screen, component, state, and interaction is fully specified here with live API contracts.
+>
+> **Backend status**: All APIs are **live and production-ready** at `http://localhost:8000` (Dx) and `http://localhost:8002` (Tx). Frontend is the only remaining deliverable.
 
 ---
 
 ## Table of Contents
 
-1. [Frontend Vision & Design Principles](#1-frontend-vision--design-principles)
-2. [Design System & Clinical Color Palette](#2-design-system--clinical-color-palette)
-3. [Application Routes & Navigation Structure](#3-application-routes--navigation-structure)
-4. [Component Library & Quantum Visualizers](#4-component-library--quantum-visualizers)
-5. [Interactive Quantum Circuit Visualizer Specification](#5-interactive-quantum-circuit-visualizer-specification)
-6. [API Client Layer (`src/lib/quantum_api.ts`)](#6-api-client-layer-srclibquantum_apits)
-7. [Global State Management (Zustand / React Context)](#7-global-state-management-zustand--react-context)
-8. [Tauri v2 Native Desktop Integration (Offline First)](#8-tauri-v2-native-desktop-integration-offline-first)
-9. [Component File Structure](#9-component-file-structure)
-10. [Build & Development Commands](#10-build--development-commands)
-11. [Frontend Developer Sprint Checklist](#11-frontend-developer-sprint-checklist)
+1. [Brand Identity & Design System](#1-brand-identity--design-system)
+2. [Application Shell & Navigation](#2-application-shell--navigation)
+3. [Page 1 — Diagnostic Dashboard (`/`)](#3-page-1--diagnostic-dashboard-)
+4. [Page 2 — Quantum Circuit Inspector (`/circuit`)](#4-page-2--quantum-circuit-inspector-circuit)
+5. [Page 3 — Benchmark Battleground (`/benchmarks`)](#5-page-3--benchmark-battleground-benchmarks)
+6. [Page 4 — Audit Log & History (`/history`)](#6-page-4--audit-log--history-history)
+7. [Therapeutic (CRISPR) Panel — Overlay on Dashboard](#7-therapeutic-crispr-panel--overlay-on-dashboard)
+8. [Complete Component Catalogue](#8-complete-component-catalogue)
+9. [Live API Contract (All Endpoints)](#9-live-api-contract-all-endpoints)
+10. [Global State Shape (Zustand)](#10-global-state-shape-zustand)
+11. [File Structure](#11-file-structure)
+12. [Build Commands](#12-build-commands)
+13. [Sprint Checklist](#13-sprint-checklist)
 
 ---
 
-## 1. Frontend Vision & Design Principles
-
-The frontend must satisfy three core clinical requirements:
-1. **Zero Physics Jargon for Doctors**: A busy oncologist should not need to understand density matrices or complex vector spaces to interpret a cancer diagnosis.
-2. **Interactive Transparency ("Show the Quantum Mechanics")**: For researchers and SIH evaluators, clicking on the circuit reveals exact gate angles, CNOT entanglement ladders, and biomarker mapping.
-3. **Ultra-Lightweight & Offline-Capable**: Built as a native desktop application using **Tauri v2 + Rust** that runs with **$< 25\text{MB}$ of RAM**, functioning completely offline in rural healthcare clinics.
-
----
-
-## 2. Design System & Clinical Color Palette
-
-The interface supports both a **Cyber-Quantum Dark Mode** (default) and a **Clean Clinical Light Mode**:
-
-```css
-/* Cyber-Quantum Dark Theme (Default) */
-:root, [data-theme="dark"] {
-  --bg-main: #070b14;          /* Deep space quantum black */
-  --bg-card: #0d1527;          /* Frosted glass panel background */
-  --accent-cyan: #00F0FF;      /* Quantum coherence cyan */
-  --accent-purple: #7928CA;    /* Entanglement purple */
-  --risk-high: #FF0055;        /* Malignant / High Risk Crimson */
-  --risk-low: #00E599;         /* Benign / Healthy Green */
-  --risk-amber: #FFB800;       /* Ambiguous / Classical Fallback Amber */
-  --border-glass: rgba(255, 255, 255, 0.08);
-}
-
-/* Clean Clinical Light Theme */
-[data-theme="light"] {
-  --bg-main: #f8fafc;          /* Clinical clean white */
-  --bg-card: #ffffff;
-  --accent-cyan: #0284c7;
-  --accent-purple: #6d28d9;
-  --risk-high: #dc2626;
-  --risk-low: #16a34a;
-  --risk-amber: #d97706;
-  --border-glass: rgba(0, 0, 0, 0.08);
-}
-```
-
----
-
-## 3. Application Routes & Navigation Structure
-
-The application is organized into 4 primary views accessible via a sleek sidebar:
-
-```
-┌─────────────────┬──────────────────────────────────────────────────────────────────────┐
-│ Route           │ Primary Purpose & Visual Features                                    │
-├─────────────────┼──────────────────────────────────────────────────────────────────────┤
-│ `/`             │ **Diagnostic Portal**: Disease selector, file drag-and-drop, patient │
-│ (Dashboard)     │ risk card, and clinical recommendation.                              │
-├─────────────────┼──────────────────────────────────────────────────────────────────────┤
-│ `/circuit`      │ **Interactive Circuit Visualizer**: Live SVG rendering of qubits,     │
-│                 │ parameterized rotation gates ($Ry, Rz$), and CNOT entanglement.      │
-├─────────────────┼──────────────────────────────────────────────────────────────────────┤
-│ `/benchmarks`   │ **Benchmark Battleground**: Side-by-side radar charts and live ROC   │
-│                 │ curves comparing QML vs. XGBoost, Random Forest, and Classical SVM.  │
-├─────────────────┼──────────────────────────────────────────────────────────────────────┤
-│ `/history`      │ **Audit Log & Records**: Past patient scans, Q-XAI biomarker exports,│
-│                 │ and PDF report downloads.                                            │
-└─────────────────┴──────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 4. Component Library & Quantum Visualizers
-
-### 1. `DiseaseRiskCard.tsx` — Patient Stratification Badge
-- Displays the primary diagnostic call: **MALIGNANT**, **BENIGN**, or **AMBIGUOUS**.
-- Shows the **Quantum Confidence ($C_q$) Gauge**: An animated circular meter displaying certainty ($0\text{–}100\%$).
-- Shows the **Decision Arbiter Badge**: `VERIFIED QUANTUM CONSENSUS` (Green) or `CLASSICAL FALLBACK ACTIVE` (Amber).
-- **[NEW]** Shows the **Meta-Routing Case Badge** showing which path was taken:
-  - `⚡ Case A: Standard → Classical Only`
-  - `⚛️ Case B: High-Epistasis → Quantum VQC`
-  - `🔀 Case C: Borderline → Dual-Track`
-
-### 2. `QXaiHeatmap.tsx` — Biomarker Attribution Bar Chart (Lazy Loaded)
-- **[UPDATED]** This component is **NOT** loaded automatically. It renders only after the doctor clicks **"Generate Biomarker Explanation"** button, triggering `POST /api/quantum/explain`.
-- While loading, shows a skeleton animation with text: *"Computing 48 Parameter-Shift circuits..."*
-- Renders horizontal animated bars showing the top clinical biomarkers driving the diagnosis.
-- Tooltips display biological normal ranges (e.g. *Normal Cell Radius: 6.9 – 14.2 μm*).
-
-### 3. `BenchmarkRadarChart.tsx` — Performance Comparison
-- Uses Recharts or custom SVG to plot a 5-axis radar chart:
-  - **Sensitivity (Recall)**
-  - **Specificity**
-  - **Precision**
-  - **ROC-AUC**
-  - **Sample Efficiency (Small N)**
-- Overlays **Hybrid VQC (Cyan)** vs. **XGBoost (Orange)** vs. **Random Forest (Purple)**.
-
-### 4. `PatientDataPortal.tsx` — Multi-Modal Ingestion Zone
-- Drag-and-drop zone accepting `.csv`, `.xlsx`, or `.json` files.
-- Automated validation badge showing: *"142 patient records validated · 0 corrupted rows"*.
-- Quick-fill button: *"Load Sample Malignant WDBC Patient"*.
-
-### 5. `CrisprTherapyPanel.tsx` — Treatment Panel (Updated for Doc 12 Output Shape)
-
-Visible only when `therapeutic_status` is `"success"` or `"pam_relaxed"` in the diagnosis result.
-
-**Status banners (top of panel):**
-- 🟢 `pipeline_status: "success"` → Green banner: *"✅ gRNA candidates designed using standard NGG PAM"*
-- 🟡 `pipeline_status: "pam_relaxed"` + `pam_variant_used: "NAG"` → Amber banner: *"⚠️ No NGG sites found — fallback to NAG PAM. Review with specialist."*
-- 🔴 `therapeutic_status: "service_unavailable"` → Red banner: *"🛑 Therapeutic Engine offline — gRNA design unavailable. Diagnosis still valid."*
-- 🟡 `efficiency_warning` present → Amber alert: *"⚠️ No candidates met 60% efficiency threshold. Showing best available (≥40%). Clinical review recommended."*
-
-**gRNA Candidate Table** (per `therapeutic_guides[]` entry):
-
-| UI Field | Data Source | Display |
-|---|---|---|
-| Sequence | `sequence` | Monospace 20bp code + copy button |
-| Strand | `strand` | `+` (green badge) or `−` (purple badge) — both strands shown (G-1 fix) |
-| Quantum Score | `quantum_similarity` | Progress bar `0→1`, labeled "Quantum Kernel Similarity" |
-| Binding Energy | `surrogate_e_binding` | ΔG in kcal/mol, lower is better (thermodynamic ranking) |
-| Off-Target Risk | `off_target_risk` | `LOW` (green) / `MEDIUM` (amber) / `HIGH` (red) badge |
-| Delivery Compatible | `delivery_compatible` | ✅ or ❌ icon based on mode |
-| Repair Outcome | `repair_outcome` | Mini pie chart per candidate: NHEJ / HDR / MMEJ probabilities |
-| Frameshift Prob | `repair_outcome.frameshift_prob` | Percentage badge — clinical KO indicator |
-
-**Interactive controls:**
-- **"🔬 Deep Quantum Analysis"** button → fires `POST /api/therapeutic/quantum-refine` with `{task_id}`. Shows spinner: *"Running VQE thermodynamic analysis (30–60s)..."*. On completion, re-sorts candidates by `surrogate_e_binding` (ΔG).
-- **Nuclease Mode toggle** — `Single` / `Combo`. Combo mode triggers QAOA dual-gRNA co-optimisation (+400ms). Shows two linked candidate cards when active.
-- **Export CSV** — downloads the full `therapeutic_guides[]` array as a `.csv` file.
-
-
----
-
-## 5. Interactive Quantum Circuit Visualizer Specification
+## ⚡ Tech Stack — Audited & Optimised
 
 > [!IMPORTANT]
-> **Performance & Clinical UX Isolation (Researcher Mode)**:
-> To prevent bloating the primary clinician view or causing frontend render lag, `CircuitViewer.tsx` is **never rendered on the main diagnostic screen**. It is isolated to an on-demand, lazy-loaded **"Quantum Inspector / Researcher Mode"** tab (`/circuit`). It fetches QASM and gate layouts via `POST /api/quantum/circuit/inspect` **only** when an evaluator or researcher explicitly clicks the tab. This keeps the primary oncologist flow ultra-lightweight (<25MB) while retaining full live proof-of-work for SIH evaluators.
-
-### Location: `src/components/quantum/CircuitViewer.tsx`
-
-```
-q0: ──[ Ry(2.14) ]──●──────────────────────[ Rz(0.84) ]───────────[ M: ⟨Z0⟩ = +0.91 ]
-q1: ──[ Ry(0.78) ]──X────●─────────────────[ Rz(1.12) ]───────────[ M: ⟨Z1⟩ = +0.86 ]
-q2: ──[ Ry(1.42) ]───────X────●────────────[ Rz(0.45) ]───────────[ M: ⟨Z2⟩ = +0.64 ]
-q3: ──[ Ry(2.89) ]────────────X────●───────[ Rz(1.92) ]───────────[ M: ⟨Z3⟩ = +0.94 ]
-```
-
-### Visual Specifications:
-- **SVG Canvas**: Renders horizontal qubit wire lines with glowing neon paths.
-- **Rotation Gates ($R_y, R_z$)**: Color-coded square boxes displaying the rotation angle in radians.
-- **Hover Card Tooltip**: Hovering over a gate displays:
-  - Gate Name: `Ry Rotation`
-  - Tuned Angle: `2.14 rad`
-  - Input Feature: `Radius Worst (Cell Size)`
-  - Parameter-Shift Gradient: `∂L/∂θ = -0.342`
-- **CNOT Entanglement**: Vertical lines with solid dots (control qubit) and circled plus signs (target qubit).
-- **Measurement Boxes**: Right-hand registers displaying real-time Pauli-Z expectation values $\langle Z_i \rangle$.
+> The original scaffold used **Next.js 14 + framer-motion + Three.js**. This stack is **not appropriate** for a Tauri desktop app targeting `<25MB` RAM. The table below documents every technology decision with rationale.
 
 ---
 
-## 6. API Client Layer (`src/lib/quantum_api.ts`)
+## 🏠 App vs PWA vs Website — Decision
 
-Centralizes all communication with the FastAPI backend:
+> [!CAUTION]
+> **The backend runs at `localhost:8000` and `localhost:8002`.** This single constraint eliminates two of the three options.
 
-```typescript
-const API_BASE = "http://127.0.0.1:8000";
+| Option | Can reach `localhost:8000`? | Verdict |
+|---|---|---|
+| **Deployed Website** (e.g. Vercel) | ❌ No — HTTPS origin blocked from hitting HTTP localhost (mixed-content policy) | **Eliminated** |
+| **PWA** (installed from browser) | ❌ No when deployed; ⚠️ Yes only if served locally — but gives nothing over Tauri | **Eliminated** |
+| **Tauri Native Desktop App** | ✅ Yes — webview runs in same OS context as backend, full localhost access | **✅ Chosen** |
 
-// Check system health & local C++ engine
-export async function checkSystemHealth() {
-  const res = await fetch(`${API_BASE}/`);
-  return res.json();
-}
-
-// Ingest and validate patient file
-export async function uploadPatientData(formData: FormData) {
-  const res = await fetch(`${API_BASE}/api/quantum/ingest`, {
-    method: "POST",
-    body: formData,
-  });
-  return res.json();
-}
-
-// Run real-time patient diagnosis
-export async function runQuantumDiagnosis(patientData: any) {
-  const res = await fetch(`${API_BASE}/api/quantum/predict`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patientData),
-  });
-  return res.json();
-}
-
-// Fetch dynamic circuit diagram data
-export async function inspectCircuit(qubits: number, depth: number) {
-  const res = await fetch(`${API_BASE}/api/quantum/circuit/inspect`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ num_qubits: qubits, layers: depth }),
-  });
-  return res.json();
-}
-```
+**Additional reasons Tauri wins:**
+- Backend FastAPI services can be launched as **Tauri sidecars** (automatic lifecycle management)
+- App works fully **offline** after install
+- `~600KB` Rust shell vs Electron's `~50MB`
+- Clinical feel: native window chrome, native file dialogs for CSV upload
+- Tauri v2 scaffold is **already in the repo**
 
 ---
 
-## 7. Global State Management (Zustand / React Context)
+### Chosen Stack
 
-Manages patient diagnosis results and benchmark state across tabs:
+| Layer | Technology | Why |
+|---|---|---|
+| **Bundler / Dev server** | **Vite 5** | ~200ms cold start vs Next.js ~4s; instant HMR |
+| **Transform compiler** | **SWC** (`@vitejs/plugin-react-swc`) | 20× faster than Babel; identical output; required for Tauri fast iteration |
+| **UI Framework** | **React 18** | `useTransition` + `useDeferredValue` keep SSE updates non-blocking |
+| **Routing** | **React Router v6** | ~15KB; hash-based routing works with `file://` protocol in Tauri |
+| **Styling** | **Tailwind CSS v3** | Utility-first; zero runtime; purged CSS ~8–12KB gzipped |
+| **State** | **Zustand v4** | ~3KB; no boilerplate; subscriptions are component-granular |
+| **Page transitions** | **CSS View Transitions API** | Browser-native (**0KB**); supported in WebView2 (Chromium 111+) and WebKit 618+. No JS library needed. |
+| **Card animations** | **CSS `@keyframes` + `animate-*`** | Zero JS cost. GPU-composited `transform`/`opacity` only. |
+| **Charts** | **Inline SVG** (hand-rolled) | Zero dependency. Radar = 30 lines SVG math. Donut = `strokeDasharray` on `<circle>`. |
+| **Icons** | **Lucide React** | Tree-shaken per import; each icon ~800 bytes |
+| **Compression** | **Brotli + Gzip** (`vite-plugin-compression`) | Brotli reduces already-small bundle by a further ~30% |
+| **Type aliases** | **TS path aliases** (`@/`, `@components/`, `@lib/`) | Cleaner imports; better IDE navigation |
+| **Desktop shell** | **Tauri v2** | ~600KB Rust binary; no Node.js at runtime; native OS APIs |
+| **Type safety** | **TypeScript 5 (strict)** | All strict flags + `noUnusedLocals` + `exactOptionalPropertyTypes` |
 
-```typescript
-interface DiagnosticStore {
-  activeDisease: "oncology" | "cardiovascular" | "neurology";
-  currentPatient: any | null;
-  diagnosticResult: {
-    prediction: string;
-    probability: number;
-    quantumConfidence: number;
-    biomarkers: Array<{ name: string; importance: number }>;
-    circuitQasm: string;
-    decisionStatus: string;
-    // Therapeutic fields (present when Node 7 fires)
-    therapeuticStatus: "success" | "pam_relaxed" | "not_triggered" | "service_unavailable";
-    pamVariantUsed?: "NGG" | "NAG" | "NG" | "SpRY";
-    efficiencyWarning?: string;
-    therapeuticGuides?: Array<{
-      sequence: string;
-      strand: "+" | "-";
-      quantumSimilarity: number;
-      surrogateEBinding: number;
-      offTargetRisk: "LOW" | "MEDIUM" | "HIGH";
-      deliveryCompatible: boolean;
-      repairOutcome: { nhej: number; hdr: number; mmej: number; frameshiftProb: number };
-    }>;
-  } | null;
-  isAnalyzing: boolean;
-  nucleaseMode: "single" | "combo";
-  runAnalysis: (data: any) => Promise<void>;
-  requestQuantumRefine: (taskId: string) => Promise<void>;  // Tier 3 VQE lazy
-}
-```
+### Removed / Replaced
 
+| Package | Problem | Action |
+|---|---|---|
+| `next` (~200KB runtime) | `output: 'export'` disables all Next.js features. Paying 200KB to be a slow SPA. | **Removed** → Vite |
+| `three` (~600KB gzipped) | Full WebGL engine. Circuit diagram is 2D SVG. | **Removed** |
+| `framer-motion` (~130KB) + `motion` duplicate (~130KB) | Installed twice = 260KB. Only page transitions were needed. | **Removed** → CSS View Transitions API (0KB) |
+| `@vitejs/plugin-react` (Babel) | Babel transform is 20× slower than SWC. | **Replaced** → `@vitejs/plugin-react-swc` |
+| `@radix-ui/react-accordion` | No accordion in any screen spec. | **Removed** |
 
----
+### Final `package.json` (target)
 
-## 8. Tauri v2 Native Desktop Integration (Offline First)
-
-The Next.js app is compiled to static HTML/CSS/JS (`output: 'export'`) and packaged via **Tauri v2**:
-
-### `src-tauri/tauri.conf.json` Key Settings:
 ```json
 {
-  "productName": "QuantumHealth-Desktop",
+  "name": "schrodingdx-frontend",
   "version": "1.0.0",
-  "identifier": "com.egreenquanta.quantumhealth",
-  "build": {
-    "frontendDist": "../out"
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev":     "vite",
+    "build":   "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri":   "tauri"
   },
-  "app": {
-    "windows": [
-      {
-        "title": "QuantumHealth — Early Disease Detection (SIH 2026)",
-        "width": 1440,
-        "height": 900,
-        "resizable": true
-      }
-    ]
+  "dependencies": {
+    "@tauri-apps/api":           "^2.0.0",
+    "@tauri-apps/plugin-shell": "^2.0.0",
+    "lucide-react":              "^0.344.0",
+    "react":                    "^18.3.1",
+    "react-dom":                "^18.3.1",
+    "react-router-dom":         "^6.22.0",
+    "zustand":                  "^4.5.0",
+    "clsx":                     "^2.1.1",
+    "tailwind-merge":           "^3.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli":          "^2.0.0",
+    "@types/node":              "^20.0.0",
+    "@types/react":             "^18.2.61",
+    "@types/react-dom":         "^18.2.19",
+    "@vitejs/plugin-react-swc": "^3.6.0",
+    "autoprefixer":             "^10.4.0",
+    "postcss":                  "^8.4.0",
+    "tailwindcss":              "^3.4.0",
+    "typescript":               "^5.3.0",
+    "vite":                     "^5.1.0",
+    "vite-plugin-compression":  "^0.5.1"
   }
 }
 ```
-- **Memory Footprint**: $< 25\text{MB}$ active RAM (compared to Electron's $> 300\text{MB}$).
-- **Offline Capability**: Fully functional without internet connection using the bundled Python backend and local C++ simulator.
+
+### CSS View Transitions API — Page Transitions (0KB replacement for framer-motion)
+
+```typescript
+// src/lib/navigate.ts — wrap React Router's navigate with View Transitions
+import { useNavigate } from "react-router-dom";
+
+export function useViewTransitionNavigate() {
+  const navigate = useNavigate();
+  return (to: string) => {
+    if (!document.startViewTransition) {
+      navigate(to);  // fallback for older WebKit
+      return;
+    }
+    document.startViewTransition(() => {
+      navigate(to);
+    });
+  };
+}
+```
+
+```css
+/* src/app/globals.css — View Transition animation */
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+::view-transition-new(root) {
+  animation: slide-in-right 180ms ease-out;
+}
+::view-transition-old(root) {
+  animation: slide-in-right 180ms ease-out reverse;
+}
+```
+
+### Bundle Size — Before vs After
+
+| Stack | Gzipped JS | Brotli JS | Dev HMR | Cold Start |
+|---|---|---|---|---|
+| **Original**: Next.js + Three.js + framer-motion×2 | ~1.1MB | ~900KB | ~800ms | ~4s |
+| **Pass 1**: Vite + React Router + framer-motion | ~215KB | ~180KB | ~100ms | ~400ms |
+| **Pass 2 (current)**: + SWC + View Transitions + Brotli | ~85KB | **~62KB** | **~50ms** | **~200ms** |
 
 ---
 
-## 9. Component File Structure
+## 1. Brand Identity & Design System
+
+### App Identity
+- **Product Name**: SchrodingDx
+- **Tagline**: *"Early Disease Detection, Quantum-Verified"*
+- **Window Title**: `SchrodingDx — Quantum Diagnostic Platform`
+- **App Icon**: DNA helix overlaid with a quantum circuit node (cyan glow)
+
+### Color Palette (CSS Variables)
+
+```css
+/* ── Cyber-Quantum Dark Theme (DEFAULT) ── */
+:root, [data-theme="dark"] {
+  --bg-main:         #070b14;   /* Deep space black */
+  --bg-card:         #0d1527;   /* Frosted panel dark */
+  --bg-card-hover:   #121d3a;
+  --accent-cyan:     #00F0FF;   /* Quantum coherence — primary action */
+  --accent-purple:   #7928CA;   /* Entanglement — secondary */
+  --accent-blue:     #2563EB;   /* Informational */
+  --risk-high:       #FF0055;   /* Malignant / High Risk */
+  --risk-low:        #00E599;   /* Benign / Healthy */
+  --risk-amber:      #FFB800;   /* Ambiguous / Classical Fallback */
+  --text-primary:    #E2E8F0;
+  --text-secondary:  #94A3B8;
+  --border-glass:    rgba(255, 255, 255, 0.08);
+  --glow-cyan:       0 0 20px rgba(0, 240, 255, 0.3);
+  --glow-purple:     0 0 20px rgba(121, 40, 202, 0.3);
+}
+
+/* ── Clean Clinical Light Theme ── */
+[data-theme="light"] {
+  --bg-main:         #f0f4f8;
+  --bg-card:         #ffffff;
+  --bg-card-hover:   #f8fafc;
+  --accent-cyan:     #0284c7;
+  --accent-purple:   #6d28d9;
+  --accent-blue:     #1d4ed8;
+  --risk-high:       #dc2626;
+  --risk-low:        #16a34a;
+  --risk-amber:      #d97706;
+  --text-primary:    #0f172a;
+  --text-secondary:  #475569;
+  --border-glass:    rgba(0, 0, 0, 0.08);
+  --glow-cyan:       none;
+  --glow-purple:     none;
+}
+```
+
+### Typography
+- **Font**: `Inter` (Google Fonts) — all weights 400/500/600/700
+- **Monospace**: `JetBrains Mono` — for sequences, QASM, gene symbols
+- **Scale**: `text-xs` (10px) → `text-base` (16px) → `text-4xl` (36px)
+
+### Motion & Animation
+- **Transition default**: `transition-[transform,opacity,border-color] duration-200 ease-in-out` — **never** `transition-all` (triggers full style recalc every frame)
+- **Card hover**: `translateY(-2px)` — use CSS `transform` only; glow added via `::after` pseudo-element to avoid layout thrashing
+- **Progress bars**: `transition-[width] duration-500` — target width only, not shorthand
+- **Skeleton loaders**: CSS `@keyframes pulse` via `animate-pulse`, `bg-slate-800/70`
+- **SSE node progress**: each node activates with a left-to-right fill animation (~300ms) using `transform: scaleX()` not `width` (avoids reflow)
+- **Glow effects**: rendered on a `::after` pseudo-element with `opacity` transition — never animate `box-shadow` directly (GPU layer cost)
+
+### Glassmorphism — Scoped Use Only
+
+> [!WARNING]
+> `backdrop-filter: blur()` is GPU-composited. Apply it **only** to the sidebar overlay and modal panels — NOT to every data card. Regular cards use a flat `background: var(--bg-card)` with `border` only.
+
+```css
+/* ONLY on sidebar + modals — not on every card */
+.overlay-glass {
+  background: rgba(13, 21, 39, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+}
+
+/* All regular data cards — no backdrop-filter */
+.card-glass {
+  background: var(--bg-card);
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+/* Glow via pseudo-element — does NOT trigger layout */
+.card-glass:hover::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 12px;
+  box-shadow: var(--glow-cyan);
+  opacity: 1;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+```
+
+---
+
+## 2. Application Shell & Navigation
+
+### Layout: Fixed Sidebar + Main Content Area
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ SIDEBAR (64px wide, collapsed  /  240px expanded)                            │
+│  Logo: [Ψ] SchrodingDx                                                       │
+│  ─────────────────────                                                        │
+│  [🏠] Dashboard          ← active = cyan left border                          │
+│  [⚛] Circuit Inspector                                                        │
+│  [📊] Benchmarks                                                               │
+│  [📋] Audit Log                                                                │
+│  ─────────────────────                                                        │
+│  [🌙] Theme toggle (dark/light)                                                │
+│  [●] Backend status dot (green/red)                                           │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ TOP BAR: "SchrodingDx"   [Patient ID: PT-9042]   [System ● Live]  [v3.0.0]  │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  PAGE CONTENT AREA (fluid, scrollable)                                       │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Backend Health Indicator (top bar)
+- Calls `GET /health` on mount → green dot `● Live` or red dot `● Offline`
+- Also calls `GET /api/therapeutic/status` → shows a secondary `🧬 Tx Engine ● Live` indicator
+- Polls every **30 seconds** via `setInterval` — **must be cleared in `useEffect` cleanup** to prevent memory leaks in the Tauri desktop shell:
+  ```typescript
+  useEffect(() => {
+    checkHealth();
+    const id = setInterval(checkHealth, 30_000);
+    return () => clearInterval(id);
+  }, []);
+  ```
+
+---
+
+## 3. Page 1 — Diagnostic Dashboard (`/`)
+
+This is the **primary screen**. It is the only screen a clinician needs for day-to-day use.
+
+### Layout: Two-Column (left: input/controls, right: results)
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  DISEASE ARENA SELECTOR                                                      │
+│  [ ● Oncology ]  [ ○ Cardiovascular ]  [ ○ Neurology ]                      │
+├────────────────────────────┬────────────────────────────────────────────────┤
+│                            │                                                │
+│  PATIENT DATA PORTAL       │  DIAGNOSTIC RESULT AREA                       │
+│  (PatientDataPortal.tsx)   │  (Shows after pipeline completes)              │
+│                            │                                                │
+│  ┌──────────────────────┐  │  ┌──────────────────────────────────────────┐ │
+│  │ Option A: Quick Form │  │  │  DiseaseRiskCard.tsx                     │ │
+│  │ • Patient ID         │  │  │  (Risk badge, Cq gauge, Case type)       │ │
+│  │ • Clinical Features  │  │  └──────────────────────────────────────────┘ │
+│  └──────────────────────┘  │                                                │
+│                            │  ┌──────────────────────────────────────────┐ │
+│  ┌──────────────────────┐  │  │  SSEProgressBar.tsx                      │ │
+│  │ Option B: File Upload │  │  │  (Nodes 0→7 live progress)               │ │
+│  │ Drag-drop zone        │  │  └──────────────────────────────────────────┘ │
+│  └──────────────────────┘  │                                                │
+│                            │  [Generate Biomarker Explanation] button       │
+│  [ ⚛ Run Quantum Analysis] │  → QXaiHeatmap.tsx (lazy loaded)              │
+│                            │                                                │
+│                            │  ↓ If therapeutic_status = "success"          │
+│                            │  CrisprTherapyPanel.tsx (slides in)           │
+└────────────────────────────┴────────────────────────────────────────────────┘
+```
+
+### States of Page 1
+
+| State | What the User Sees |
+|---|---|
+| **Idle** | PatientDataPortal with instructions, right panel shows placeholder art |
+| **Loading** (0–5s) | SSEProgressBar animates through Nodes 0→7, right panel shows skeleton |
+| **Compliance Blocked** | Red alert: "HIPAA/GDPR compliance check failed. PII redacted." |
+| **Case A (Classical)** | Amber badge: "⚡ Classical Fast Path — XGBoost Only" — result in ~100ms |
+| **Case B/C (Quantum)** | Cyan badge: "⚛ Quantum Path Active" — result in ~1–3s |
+| **Success — Benign** | DiseaseRiskCard with green `BENIGN` badge, Cq gauge filled green |
+| **Success — Malignant** | DiseaseRiskCard with red `MALIGNANT` badge, Cq gauge filled red, Tx panel slides in |
+| **Ambiguous** | Amber `AMBIGUOUS` badge, "Refer to specialist" callout |
+| **Classical Fallback** | Amber banner: "⚠ Cq < 0.85 — Classical Fallback Active" |
+| **Tx Engine Offline** | Red inline banner: "🛑 Therapeutic Engine offline — diagnosis still valid" |
+
+---
+
+## 4. Page 2 — Quantum Circuit Inspector (`/circuit`)
+
+> **Researcher/Evaluator Mode only** — never rendered on the main screen. Lazy loaded only when tab is clicked.
+
+### Layout: Full-width SVG Canvas
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  QUANTUM CIRCUIT INSPECTOR                [Qubits: 4 ▼]  [Layers: 3 ▼]    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  q0: ──[Ry(2.14)]──●──────────────────────[Rz(0.84)]───────[M: ⟨Z₀⟩=+0.91]│
+│  q1: ──[Ry(0.78)]──X──●───────────────────[Rz(1.12)]───────[M: ⟨Z₁⟩=+0.86]│
+│  q2: ──[Ry(1.42)]──────X──●──────────────[Rz(0.45)]───────[M: ⟨Z₂⟩=+0.64]│
+│  q3: ──[Ry(2.89)]──────────X──●──────────[Rz(1.92)]───────[M: ⟨Z₃⟩=+0.94]│
+│                                                                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  GATE HOVER CARD (appears on hover):                                         │
+│  ┌─────────────────────────────────────┐                                    │
+│  │  Gate: Ry Rotation                  │                                    │
+│  │  Angle: 2.14 rad                    │                                    │
+│  │  Maps to: Radius Worst (Cell Size)  │                                    │
+│  │  Gradient: ∂L/∂θ = -0.342          │                                    │
+│  └─────────────────────────────────────┘                                    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  QASM OUTPUT (collapsible code panel, monospace)                            │
+│  State Purity: γ = 0.872   Cq Score: 0.91                                  │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### API Call on Tab Mount
+```
+POST /api/quantum/circuit/inspect
+Body: { "num_qubits": 4, "layers": 3 }
+Returns: { qasm, gate_angles, z_expectations, state_purity }
+```
+
+---
+
+## 5. Page 3 — Benchmark Battleground (`/benchmarks`)
+
+### Layout: Radar Chart + Metrics Table
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  BENCHMARK BATTLEGROUND — QML vs Classical                                  │
+├───────────────────────────────────────┬─────────────────────────────────────┤
+│  RADAR CHART                          │  METRICS TABLE                      │
+│                                       │                                     │
+│        Sensitivity                    │  Model          AUC   Acc   F1      │
+│             │                         │  ──────────────────────────────     │
+│  Sample     │        Specificity      │  ⚛ Hybrid VQC  0.97  97.8  0.976   │
+│  Efficiency─┼──────────────────       │  📊 XGBoost     0.94  95.1  0.951   │
+│             │                         │  🌲 Rand Forest  0.93  94.8  0.948   │
+│  Precision──┤        ROC-AUC          │  🔷 Classical SVM 0.91 92.3 0.922   │
+│                                       │                                     │
+│  ── Hybrid VQC (Cyan)                │                                     │
+│  ── XGBoost (Orange)                 │  Dataset: WDBC (569 samples)        │
+│  ── Rand Forest (Purple)             │  CV: 5-fold stratified              │
+└───────────────────────────────────────┴─────────────────────────────────────┘
+```
+
+### Data Source
+Populated from `benchmark_report` field in the completed pipeline state (returned by `GET /api/quantum/status/{task_id}` → `benchmark_report`).
+
+---
+
+## 6. Page 4 — Audit Log & History (`/history`)
+
+### Layout: Searchable Table
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  AUDIT LOG & PATIENT HISTORY                    [Search: PT-___]  [Export]  │
+├────────────┬──────────┬─────────────┬──────┬─────────┬────────────┬────────┤
+│ Task ID    │ Patient  │ Timestamp   │ Risk │ Cq      │ Therapeutic│ Export │
+├────────────┼──────────┼─────────────┼──────┼─────────┼────────────┼────────┤
+│ qdx-a3f... │ PT-9042  │ 07 Sep 2026 │  🔴  │ 0.91    │ ✅ 5 guides│ PDF    │
+│ qdx-b2e... │ PT-1033  │ 07 Sep 2026 │  🟢  │ 0.95    │ —          │ PDF    │
+│ qdx-c1d... │ PT-7721  │ 06 Sep 2026 │  🟡  │ 0.71    │ —          │ PDF    │
+└────────────┴──────────┴─────────────┴──────┴─────────┴────────────┴────────┘
+```
+
+- PDF export triggers a print-formatted view of the full diagnostic result
+- Data sourced from in-memory `QML_CHECKPOINT_DB` (or PostgreSQL `workflow_runs` table in production)
+
+---
+
+## 7. Therapeutic (CRISPR) Panel — Overlay on Dashboard
+
+This panel **slides in from the bottom** of the right column on the Dashboard when `therapeutic_status === "success"` or `"pam_relaxed"`.
+
+### Status Banners (always shown at top of panel)
+
+| `pipeline_status` | `pam_variant_used` | Banner |
+|---|---|---|
+| `"success"` | `"NGG"` | 🟢 `✅ gRNA candidates designed using standard NGG PAM` |
+| `"pam_relaxed"` | `"NAG"` or `"NG"` | 🟡 `⚠ No NGG sites — fallback to NAG PAM. Specialist review required.` |
+| `"no_candidates"` | any | 🟠 `⚠ No candidates met 60% efficiency threshold. Showing best available.` |
+| — | — | 🔴 `🛑 Therapeutic Engine offline — diagnosis still valid.` |
+
+If `efficiency_warning` field is present in response → show additional amber alert under the main banner.
+
+### gRNA Candidate Table
+
+Each row represents one entry from `therapeutic_guides[]` (up to 5 rows):
+
+| Column | Source Field | Display |
+|---|---|---|
+| **Rank** | array index | `#1` → `#5` with trophy icon on #1 |
+| **Sequence** | `sequence` | `ACGTACGTACGTACGTACGT` in JetBrains Mono + copy button |
+| **PAM** | `pam` | `NGG` / `NAG` / `NG` badge |
+| **Strand** | `strand` | `+` green badge or `−` purple badge |
+| **GC%** | `gc_content` | Percentage pill (40–70% acceptable range, amber if outside) |
+| **On-Target Eff.** | `efficiency_score` | Progress bar 0→100%, green if ≥60% |
+| **Off-Target Risk** | `off_target_score` | `LOW` (green) / `MEDIUM` (amber) / `HIGH` (red) — threshold: <0.15 low, 0.15–0.35 medium, >0.35 high |
+| **Repair Outcomes** | `repair_outcome` | Mini donut chart: NHEJ (blue) / HDR (green) / MMEJ (orange) |
+| **Frameshift Prob.** | `repair_outcome.frameshift_prob` | Percentage badge — clinical KO indicator |
+| **Composite Score** | `composite_score` | Starred rating bar (0→1), primary sort key |
+
+### Repair Outcome Donut Chart (per-row inline)
+
+Small `60px × 60px` SVG donut with tooltip on hover showing exact probabilities. Colors:
+- NHEJ: `#3B82F6` (blue)
+- HDR: `#10B981` (green)
+- MMEJ: `#F59E0B` (amber)
+
+### Interactive Controls
+
+```
+[ 🔬 Request XAI Explanation ]   [ Export CSV ]   [ Export PDF ]
+```
+
+- **Request XAI Explanation** → `POST /api/quantum/explain { task_id }` → populates `QXaiHeatmap.tsx`
+- **Export CSV** → downloads `therapeutic_guides[]` as `.csv`
+- **Export PDF** → print-format page with gRNA table + repair charts + risk card
+
+---
+
+## 8. Complete Component Catalogue
+
+### `src/components/quantum/`
+
+#### `PatientDataPortal.tsx`
+**Purpose**: Data ingestion — the entry point for every diagnosis.
+
+**Subcomponents**:
+- Disease Arena Tabs: `Oncology | Cardiovascular | Neurology` — segmented control
+- **Quick Form** (Option A):
+  - Fields: Patient ID, Age, and up to 10 clinical feature inputs (rendered dynamically from disease type)
+  - "Load Sample Patient" button — fills WDBC benchmark patient data
+  - Country Code selector (ISO — drives compliance node: EU/UK→GDPR, US→HIPAA)
+- **File Upload Zone** (Option B):
+  - Accepts: `.csv`, `.xlsx`, `.json`
+  - Drag-and-drop with dashed border, cyan glow on hover
+  - After upload: call `POST /api/quantum/parse-bioinformatics-file` and show **dynamic** validation badge from response: e.g. `"{records} records validated · {corrupted} corrupted rows"`
+  - Supported datasets: WDBC, TCGA-BRCA, Cleveland Heart, custom
+  - File parsing is **non-blocking** — show inline skeleton while parse runs
+- **Run Button**: `[ ⚛ Run Quantum Analysis ]` — large, full-width, cyan gradient
+  - Disabled state during analysis (shows spinner)
+  - Triggers `POST /api/quantum/predict`
+
+#### `SSEProgressBar.tsx`
+**Purpose**: Real-time 8-node pipeline progress via Server-Sent Events.
+
+**Visual**: Horizontal step indicator with 8 labeled nodes:
+```
+[0: Compliance] → [1: Ingest] → [2: Route] → [3: Encode] → [4: Execute] → [5: XAI] → [6: Benchmark] → [7: Tx Handoff]
+```
+- Each node: circle icon → fills with accent color as node completes
+- Active node: pulsing ring animation (`animate-pulse` CSS class only — no JS timer)
+- Completed node: checkmark ✓ icon
+- Failed node: ✕ icon (red)
+- Below bar: current status text e.g. `"Node 4: Executing on pennylane-lightning (~45ms)..."`
+- Node fill uses `transform: scaleX()` (not `width`) to avoid reflow
+
+**API**: Connects to `GET /api/quantum/stream/{task_id}` via `EventSource`.
+
+> [!IMPORTANT]
+> **Memory leak prevention**: The `EventSource` connection MUST be closed in a `useEffect` cleanup function. The component must also gracefully handle the `completed` / `error` terminal events by calling `es.close()`.
+>
+> ```typescript
+> useEffect(() => {
+>   const es = new EventSource(`/api/quantum/stream/${taskId}`);
+>   es.onmessage = (e) => {
+>     const data = JSON.parse(e.data);
+>     updateNode(data.status);
+>     if (data.status === 'completed' || data.status === 'error') es.close();
+>   };
+>   return () => es.close(); // cleanup on unmount
+> }, [taskId]);
+> ```
+
+SSE event shape:
+```json
+{
+  "task_id": "qdx-a3f7...",
+  "status": "benchmarking",
+  "cq_score": 0.91,
+  "p_malign": 0.87,
+  "errors": []
+}
+```
+
+Node name → status string mapping:
+```typescript
+const NODE_STATUS_MAP: Record<string, number> = {
+  "compliance_check":    0,
+  "ingesting":           1,
+  "routing":             2,
+  "encoding":            3,
+  "executing":           4,
+  "xai_scoring":         5,
+  "benchmarking":        6,
+  "therapeutic_handoff": 7,
+  "completed":           8,
+};
+```
+
+#### `DiseaseRiskCard.tsx`
+**Purpose**: Primary diagnostic result display.
+
+**Layout**:
+```
+┌────────────────────────────────────────────────────────┐
+│  DIAGNOSIS RESULT                          [PT-9042]   │
+│                                                        │
+│   ██████████████  MALIGNANT  ██████████████            │ ← Red glow border
+│                                                        │
+│   P(Malignant): 87.4%    ████████████░░░              │
+│                                                        │
+│   Quantum Confidence (Cq)                              │
+│   ┌──────────────────────────────────────────────┐    │
+│   │  ████████████████████████████░░░░  0.91 / 1  │    │ ← Animated fill bar
+│   └──────────────────────────────────────────────┘    │
+│                                                        │
+│   [✅ VERIFIED QUANTUM CONSENSUS]                       │ ← Green badge
+│   [⚛ Case B: High-Epistasis → Quantum VQC]             │ ← Case type badge
+│                                                        │
+│   Primary Oncogene: BRCA1  [→ CRISPR panel ↓]         │
+│   Processing Time: 1,240ms                             │
+└────────────────────────────────────────────────────────┘
+```
+
+**States**:
+- `MALIGNANT` → red border glow, crimson `#FF0055` badge
+- `BENIGN` → green border glow, `#00E599` badge
+- `AMBIGUOUS` → amber border glow, `#FFB800` badge, "Refer to specialist"
+- `CLASSICAL FALLBACK ACTIVE` → amber striped banner on top of card
+
+**Data fields displayed**:
+- `final_disease_probability` → percentage bar
+- `cq_score` → animated linear gauge (0→1)
+- `case_type` → pill: "Case A: Classical" / "Case B: Quantum VQC" / "Case C: Dual-Track"
+- `decision_status` → "VERIFIED QUANTUM CONSENSUS" or "CLASSICAL FALLBACK ACTIVE"
+- `primary_oncogene` → if present, links to CRISPR panel below
+- `total_wall_ms` → pipeline time
+- `compliance_status` → if "redacted_gdpr" or "redacted_hipaa", show info banner
+
+#### `QXaiHeatmap.tsx`
+**Purpose**: Biomarker attribution visualization — **lazy loaded**.
+
+**Trigger**: User clicks `[ Generate Biomarker Explanation ]` button.
+**API call**: `POST /api/quantum/explain { task_id }` (~2s latency)
+
+**Loading state**: Skeleton bars with text:
+> *"Computing 48 Parameter-Shift circuits... (~2s)"*
+
+**Rendered view**:
+```
+BIOMARKER ATTRIBUTION (Q-XAI Parameter-Shift Gradients)
+────────────────────────────────────────────────────────
+Radius Worst        ████████████████████████████   0.421
+Concavity Mean      █████████████████████████      0.387
+Texture Worst       ████████████████████           0.318
+Perimeter SE        ████████████████               0.271
+Smoothness Mean     ████████████                   0.198
+...
+```
+
+- Horizontal animated bars, sorted descending
+- Tooltip on hover: biological normal range e.g. *"Normal: 6.9–14.2 μm"*
+- Color: cyan gradient for quantum gradients, orange for classical SHAP
+
+**Data source**: `xai_report.quantum_gradients` and `xai_report.classical_shap` from `/api/quantum/explain` response.
+
+#### `BenchmarkRadarChart.tsx`
+**Purpose**: QML vs Classical performance comparison.
+
+> [!WARNING]
+> Do **not** use `recharts` for this component. Recharts is ~340KB gzipped and would double the bundle size. Use one of these lightweight alternatives instead:
+> - **Option A (recommended)**: Hand-rolled SVG radar chart — ~30 lines of pure SVG math, zero deps, renders inline
+> - **Option B**: `react-chartjs-2` with tree-shaking (import only `Radar` + `RadarController`) — ~85KB total
+
+5-axis SVG radar chart (pure SVG, no external chart library):
+- Axes: Sensitivity, Specificity, Precision, ROC-AUC, Sample Efficiency
+- Datasets (SVG `<polygon>` paths):
+  - Hybrid VQC: fill `rgba(0,240,255,0.15)` stroke `#00F0FF`
+  - XGBoost: fill `rgba(249,115,22,0.15)` stroke `#F97316`
+  - Random Forest: fill `rgba(168,85,247,0.15)` stroke `#A855F7`
+- Legend at bottom
+- Toggle checkboxes to show/hide each model (controlled via `useState` boolean array)
+
+#### `CrisprTherapyPanel.tsx`
+**Purpose**: CRISPR gRNA therapeutic design results — full panel.
+
+See [Section 7](#7-therapeutic-crispr-panel--overlay-on-dashboard) for complete spec.
+
+**Data source**: `therapeutic_guides[]` from `GET /api/quantum/status/{task_id}`
+
+#### `CircuitViewer.tsx`
+**Purpose**: Live SVG quantum circuit diagram — Researcher Mode only (`/circuit` page).
+
+- SVG rendered from `POST /api/quantum/circuit/inspect` response
+- Qubit wire lines: horizontal, glowing neon paths
+- Gate boxes: `Ry`, `Rz` — colored rectangles, angle label inside
+- CNOT: vertical line, filled circle (control), ⊕ (target)
+- Measurement boxes: right-side registers showing `⟨Zᵢ⟩` values
+- Hover → gate tooltip card (gate type, angle, mapped feature, gradient)
+
+---
+
+## 9. Live API Contract (All Endpoints)
+
+All endpoints are live at `http://localhost:8000` (Dx LangGraph engine).
+
+### Dx Pipeline
+
+```typescript
+const DX_BASE = "http://localhost:8000";
+
+// Health check
+GET  /health
+→ { status: "ok", service: "langgraph-engine", version: "3.0.0", uptime_seconds: number }
+
+// Start quantum pipeline (async, returns task_id immediately)
+POST /api/quantum/predict
+Body: {
+  patient_id: string,
+  features: Record<string, number | string>,
+  task_id?: string,           // optional — for idempotent re-runs
+  country_code?: string       // "US" (HIPAA) | "EU" | "UK" (GDPR) — default "US"
+}
+→ {
+  task_id: string,
+  status: "accepted",
+  stream_url: "/api/quantum/stream/{task_id}",
+  poll_url:   "/api/quantum/status/{task_id}"
+}
+
+// SSE real-time stream (connect with EventSource)
+GET  /api/quantum/stream/{task_id}
+→ SSE stream of: { task_id, status, cq_score, p_malign, errors[] }
+   status values: compliance_check | ingesting | routing | encoding |
+                  executing | xai_scoring | benchmarking |
+                  therapeutic_handoff | completed | error
+
+// Poll pipeline state (fallback for non-SSE clients)
+GET  /api/quantum/status/{task_id}
+→ {
+  task_id: string,
+  current_status: string,
+  case_type: "A_classical" | "B_quantum" | "C_dual",
+  n_qubits: number,
+  cq_score: number,               // 0.0–1.0
+  final_disease_probability: number,
+  primary_oncogene: string | null,
+  compliance_status: "approved" | "redacted_gdpr" | "redacted_hipaa",
+  therapeutic_status: "success" | "pam_relaxed" | "not_triggered" | "service_unavailable",
+  therapeutic_guides: TherapeuticGuide[],
+  benchmark_report: object,
+  errors: string[],
+  total_wall_ms: number
+}
+
+// Lazy Q-XAI explanation (triggers ~2s parameter-shift computation)
+POST /api/quantum/explain
+Body: { task_id: string }
+→ {
+  task_id: string,
+  biomarker_attribution: Record<string, number>,
+  xai_gradients: Record<string, number>,
+  xai_report: {
+    status: "computed" | "not_requested",
+    classical_shap: Record<string, number>,
+    quantum_gradients: Record<string, number>,
+    primary_driver: string | null
+  }
+}
+
+// Quantum circuit inspection (Researcher Mode)
+POST /api/quantum/circuit/inspect
+Body: { num_qubits: number, layers: number }
+→ { qasm: string, gate_angles: number[], z_expectations: number[], state_purity: number }
+
+// Benchmark data
+POST /api/quantum/benchmark/run
+→ { benchmark_report: { vqc: {...}, xgboost: {...}, rf: {...} } }
+
+// Bioinformatics file parser
+POST /api/quantum/parse-bioinformatics-file
+Body: multipart/form-data (file field)
+→ { records: number, format_detected: string, features: object[] }
+
+// Therapeutic engine status
+GET  /api/therapeutic/status
+→ {
+  therapeutic_engine: { status: "ok" | "unavailable" },
+  langgraph_engine: { status: "ok", uptime_seconds: number }
+}
+```
+
+### Tx Pipeline (SchrodingTx crispr-engine — `localhost:8002`)
+
+```typescript
+const TX_BASE = "http://localhost:8002";
+
+// Full CRISPR gRNA design pipeline
+POST /api/therapeutic/design
+Body: {
+  task_id: string,
+  oncogene: string,           // e.g. "BRCA1", "TP53", "KRAS"
+  disease_probability: number,
+  delivery_mode: "LNP" | "AAV" | "RNP" | "electroporation",
+  nuclease_mode: "single" | "combo"
+}
+→ TherapeuticDesignResponse
+
+// Pipeline progress
+GET  /api/therapeutic/status/{task_id}
+→ { task_id, found, data: { current_node, pipeline_status } }
+
+// Raw candidate list (before ranking)
+GET  /api/therapeutic/candidates/{task_id}
+→ { task_id, found, data: TherapeuticGuide[] }
+
+// Liveness probe
+GET  /api/therapeutic/health
+→ { status: "ok", service: "crispr-engine", version: "1.0.0" }
+```
+
+### TypeScript Types
+
+```typescript
+interface TherapeuticGuide {
+  sequence: string;             // 20nt protospacer
+  pam: string;                  // "NGG" | "NAG" | "NG" | "SpRY"
+  strand: "+" | "-";
+  position: number;
+  gc_content: number;           // 0.0–1.0
+  efficiency_score: number;     // on-target cleavage probability
+  off_target_score: number;     // max off-target probability
+  off_target_risk: "LOW" | "MEDIUM" | "HIGH";
+  repair_outcome: {
+    nhej_prob: number;
+    hdr_prob: number;
+    mmej_prob: number;
+    frameshift_prob: number;
+    preferred_pathway: "HDR" | "NHEJ" | "MMEJ";
+  };
+  composite_score: number;      // 0.4×on_target + 0.35×(1−off_target) + 0.25×repair
+}
+
+interface DiagnosticResult {
+  task_id: string;
+  current_status: string;
+  case_type: "A_classical" | "B_quantum" | "C_dual";
+  cq_score: number;
+  final_disease_probability: number;
+  compliance_status: "approved" | "redacted_gdpr" | "redacted_hipaa";
+  primary_oncogene: string | null;
+  therapeutic_status: "success" | "pam_relaxed" | "not_triggered" | "service_unavailable";
+  therapeutic_guides: TherapeuticGuide[];
+  benchmark_report: Record<string, object>;
+  errors: string[];
+  total_wall_ms: number;
+}
+```
+
+---
+
+## 10. Global State Shape (Zustand)
+
+```typescript
+// src/lib/store.ts
+import { create } from "zustand";
+
+interface DiagnosticStore {
+  // Patient & request
+  patientId:         string;
+  countryCode:       "US" | "EU" | "UK";
+  activeDisease:     "oncology" | "cardiovascular" | "neurology";
+
+  // Pipeline lifecycle
+  taskId:            string | null;
+  isAnalyzing:       boolean;
+  currentNodeIndex:  number;   // 0–8, drives SSEProgressBar
+
+  // Result
+  result:            DiagnosticResult | null;
+  xaiReport:        XaiReport | null;
+  xaiLoading:       boolean;
+
+  // Actions
+  setPatientId:      (id: string) => void;
+  setCountryCode:    (code: "US" | "EU" | "UK") => void;
+  setActiveDisease:  (d: "oncology" | "cardiovascular" | "neurology") => void;
+  runAnalysis:       (features: Record<string, number>) => Promise<void>;
+  requestXai:        () => Promise<void>;
+  reset:             () => void;
+}
+```
+
+---
+
+## 11. File Structure
 
 ```
 src/
 ├── app/
-│   ├── layout.tsx                     ← Root layout, theme provider, sidebar navigation
-│   ├── page.tsx                       ← Main diagnostic portal (Dashboard)
+│   ├── layout.tsx               ← Root layout: sidebar, topbar, theme provider
+│   ├── page.tsx                 ← Dashboard (Page 1)
 │   ├── circuit/
-│   │   └── page.tsx                   ← Interactive quantum circuit inspector view
+│   │   └── page.tsx             ← Circuit Inspector (Page 2)
 │   ├── benchmarks/
-│   │   └── page.tsx                   ← Classical vs. Quantum battleground view
-│   └── globals.css                    ← Tailwind CSS variables & glassmorphism styling
+│   │   └── page.tsx             ← Benchmark Battleground (Page 3)
+│   ├── history/
+│   │   └── page.tsx             ← Audit Log (Page 4)
+│   └── globals.css              ← CSS variables, Tailwind base, glassmorphism
 │
 ├── components/
 │   ├── quantum/
-│   │   ├── CircuitViewer.tsx          ← Live SVG quantum circuit diagram
-│   │   ├── DiseaseRiskCard.tsx        ← Patient risk badge & confidence gauge
-│   │   ├── QXaiHeatmap.tsx            ← Saliency bar chart for clinical biomarkers
-│   │   ├── BenchmarkRadarChart.tsx    ← Multi-axis QML vs Classical radar comparison
-│   │   ├── PatientDataPortal.tsx      ← File upload & quick-fill sample loader
-│   │   └── CrisprTherapyPanel.tsx     ← [NEW] gRNA candidates table with Quantum Kernel
-│   │                                      scores, ΔG binding energy, repair outcome charts,
-│   │                                      Deep Quantum Analysis button (Tier 3 VQE)
+│   │   ├── PatientDataPortal.tsx
+│   │   ├── SSEProgressBar.tsx
+│   │   ├── DiseaseRiskCard.tsx
+│   │   ├── QXaiHeatmap.tsx
+│   │   ├── BenchmarkRadarChart.tsx
+│   │   ├── CrisprTherapyPanel.tsx
+│   │   │   ├── TherapeuticStatusBanner.tsx
+│   │   │   ├── GrnaTable.tsx
+│   │   │   └── RepairOutcomeDonut.tsx
+│   │   └── CircuitViewer.tsx
 │   │
-│   └── ui/                            ← Styled buttons, modals, badges, tabs
+│   ├── layout/
+│   │   ├── Sidebar.tsx
+│   │   ├── TopBar.tsx
+│   │   └── ThemeToggle.tsx
+│   │
+│   └── ui/
+│       ├── Badge.tsx            ← Risk/status/case badges
+│       ├── ProgressBar.tsx      ← Linear fill with label
+│       ├── GaugeBar.tsx         ← Cq animated gauge
+│       ├── SkeletonCard.tsx     ← Loading placeholder
+│       ├── CopyButton.tsx       ← Copy to clipboard
+│       └── StatusDot.tsx        ← Green/red/amber dot
 │
 └── lib/
-    ├── quantum_api.ts                 ← Backend API fetch client
-    └── utils.ts                       ← Formatting, class merging, and unit conversions
+    ├── api.ts                   ← All fetch functions (typed)
+    ├── store.ts                 ← Zustand store
+    ├── sse.ts                   ← EventSource wrapper + node parser
+    └── utils.ts                 ← cn(), formatMs(), truncate()
 ```
 
 ---
 
-## 10. Build & Development Commands
+## 12. Build Commands
 
 ```bash
-# Run web frontend in development mode
-npm run dev
+# Dev server (Vite)
+npm run dev          # http://localhost:5173
 
-# Build static production bundle
-npm run build
-
-# Run native desktop app via Tauri
+# Native Tauri desktop dev (Vite + Tauri hot-reload)
 npm run tauri dev
 
-# Build standalone desktop executable (.exe / .app)
+# Production build (TypeScript check + Vite bundle)
+npm run build        # outputs to dist/
+
+# Native desktop build (.exe / .app / .AppImage)
 npm run tauri build
 ```
 
+**Vite config** (`vite.config.ts`):
+```typescript
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  clearScreen: false,
+  server: {
+    port: 5173,
+    strictPort: true,     // fail fast if port taken
+    host: true,           // required for Tauri dev
+  },
+  envPrefix: ['VITE_', 'TAURI_'],
+  build: {
+    target: 'chrome105',  // Tauri webview baseline
+    minify: 'esbuild',
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        // Code-split at route boundaries
+        manualChunks: {
+          react:    ['react', 'react-dom'],
+          router:   ['react-router-dom'],
+          zustand:  ['zustand'],
+          motion:   ['framer-motion'],
+        },
+      },
+    },
+  },
+});
+```
+
+**Tauri window config** (`src-tauri/tauri.conf.json`):
+- `productName`: `"SchrodingDx"`
+- `width`: `1440`, `height`: `900`, `resizable`: true
+- `frontendDist`: `"../dist"` (Vite output directory — **not** `../out`)
+- `devUrl`: `"http://localhost:5173"` (Vite dev server port)
+
+**CORS**: Backend allows `tauri://localhost` and `http://localhost:5173` — update the `ALLOWED_ORIGINS` list in `backend/main.py` to replace port `3000` with `5173`.
+
 ---
 
-## 11. Frontend Developer Sprint Checklist
+## 13. Sprint Checklist
 
-- [ ] Configure `tailwind.config.js` with quantum color variables.
-- [ ] Build `PatientDataPortal.tsx` with drag-and-drop CSV validation.
-- [ ] Build `DiseaseRiskCard.tsx` with circular Quantum Confidence ($C_q$) gauge.
-- [ ] Build `CircuitViewer.tsx` with interactive SVG gate hover cards.
-- [ ] Build `QXaiHeatmap.tsx` with animated biomarker attribution bars.
-- [ ] Build `BenchmarkRadarChart.tsx` using Recharts for QML vs. Classical comparison.
-- [ ] **[NEW]** Build `CrisprTherapyPanel.tsx`:
-  - Strand `+` / `−` badge per gRNA candidate (G-1 fix)
-  - Quantum Kernel Similarity progress bar (`quantum_similarity`)
-  - ΔG binding energy label (`surrogate_e_binding` in kcal/mol)
-  - Per-candidate repair outcome mini pie chart (NHEJ / HDR / MMEJ)
-  - PAM variant amber badge when `pam_variant_used ≠ "NGG"`
-  - `efficiency_warning` amber alert when present
-  - `delivery_compatible` checkmark / ❌ per candidate
-  - "🔬 Deep Quantum Analysis" button → `POST /api/therapeutic/quantum-refine`
-  - Nuclease Mode toggle (`single` / `combo`)
-  - Export CSV button
-- [ ] Connect `quantum_api.ts` to live FastAPI endpoints.
-- [ ] Add `requestQuantumRefine(taskId)` function to `quantum_api.ts`.
-- [ ] Verify Tauri v2 desktop build packaging on Windows and Linux.
+### Foundation
+- [ ] `globals.css` — CSS variables, Tailwind base, glassmorphism `.card-glass`
+- [ ] `layout.tsx` — Sidebar, TopBar, theme toggle
+- [ ] `lib/api.ts` — All fetch functions with TypeScript types
+- [ ] `lib/sse.ts` — `EventSource` wrapper with node-index parser
+- [ ] `lib/store.ts` — Zustand store
 
+### Page 1 — Dashboard
+- [ ] `PatientDataPortal.tsx` — disease tabs, quick form, file upload, run button
+- [ ] `SSEProgressBar.tsx` — 8-node step indicator, live status text
+- [ ] `DiseaseRiskCard.tsx` — risk badge, Cq gauge, case badge, oncogene display
+- [ ] `QXaiHeatmap.tsx` — lazy load on button click, skeleton, attribution bars
+- [ ] Wire `POST /api/quantum/predict` → SSE → status poll → render result
+
+### Therapeutic Panel
+- [ ] `TherapeuticStatusBanner.tsx` — PAM variant / efficiency / offline alerts
+- [ ] `GrnaTable.tsx` — 5-row ranked table with all columns
+- [ ] `RepairOutcomeDonut.tsx` — inline SVG donut per row
+- [ ] Export CSV button
+- [ ] Export PDF button
+
+### Page 2 — Circuit Inspector
+- [ ] `CircuitViewer.tsx` — SVG qubit wires, gate boxes, CNOT, measurement
+- [ ] Gate hover tooltip card
+- [ ] Wire `POST /api/quantum/circuit/inspect`
+
+### Page 3 — Benchmarks
+- [ ] `BenchmarkRadarChart.tsx` — 5-axis **inline SVG** radar (no chart library dependency)
+- [ ] Metrics table with model toggle checkboxes
+
+### Page 4 — History
+- [ ] Session list table (task_id, patient, timestamp, risk, Cq, Tx status)
+- [ ] PDF export per row
+
+### Final
+- [ ] Backend health polling (every 30s)
+- [ ] Therapeutic engine status indicator
+- [ ] Compliance status banner (GDPR/HIPAA redaction notice)
+- [ ] Responsive layout (min 1280px desktop, graceful tablet fallback)
+- [ ] Verify Tauri v2 desktop build

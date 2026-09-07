@@ -65,8 +65,10 @@ app = FastAPI(
 
 # ── CORS — restricted to own frontends only (improvement ①) ────────────────
 ALLOWED_ORIGINS = [
-    "http://localhost:3000",
+    "http://localhost:3000",      # Next.js legacy (keep for backward compat)
     "http://127.0.0.1:3000",
+    "http://localhost:5173",      # Vite dev server
+    "http://127.0.0.1:5173",
     "tauri://localhost",
     "https://tauri.localhost",
 ]

@@ -1,39 +1,36 @@
 {
-  "name": "schrodingtx",
-  "version": "0.1.0",
+  "name": "schrodingdx-frontend",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
-    "tauri": "tauri"
+    "dev":     "vite",
+    "build":   "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri":   "tauri"
   },
   "dependencies": {
-    "@radix-ui/react-accordion": "^1.2.20",
-    "@radix-ui/react-slot": "^1.3.3",
-    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/api":           "^2.0.0",
     "@tauri-apps/plugin-shell": "^2.0.0",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "framer-motion": "^12.43.0",
-    "lucide-react": "^0.344.0",
-    "motion": "^12.43.0",
-    "next": "^14.2.15",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "tailwind-merge": "^3.6.0",
-    "three": "^0.162.0"
+    "lucide-react":              "^0.344.0",
+    "react":                    "^18.3.1",
+    "react-dom":                "^18.3.1",
+    "react-router-dom":         "^6.22.0",
+    "zustand":                  "^4.5.0",
+    "clsx":                     "^2.1.1",
+    "tailwind-merge":           "^3.0.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.0.0",
-    "@types/node": "^20.11.24",
-    "@types/react": "^18.2.61",
-    "@types/react-dom": "^18.2.19",
-    "@types/three": "^0.162.0",
-    "autoprefixer": "^10.5.4",
-    "postcss": "^8.5.25",
-    "tailwindcss": "^3.4.19",
-    "typescript": "^5.3.3"
+    "@tauri-apps/cli":         "^2.0.0",
+    "@types/node":             "^20.0.0",
+    "@types/react":            "^18.2.61",
+    "@types/react-dom":        "^18.2.19",
+    "@vitejs/plugin-react-swc":"^3.6.0",
+    "autoprefixer":            "^10.4.0",
+    "postcss":                 "^8.4.0",
+    "tailwindcss":             "^3.4.0",
+    "typescript":              "^5.3.0",
+    "vite":                    "^5.1.0",
+    "vite-plugin-compression": "^0.5.1"
   }
 }

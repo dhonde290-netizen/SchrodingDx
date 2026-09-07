@@ -1,26 +1,32 @@
 {
   "$schema": "https://schema.tauri.app/config/2.0.0",
-  "productName": "SchrödingTx",
-  "version": "0.1.0",
-  "identifier": "com.schrodingtx.app",
+  "productName": "SchrodingDx",
+  "version": "1.0.0",
+  "identifier": "com.schrodingdx.app",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:3000",
+    "devUrl": "http://localhost:5173",
     "beforeBuildCommand": "npm run build",
-    "frontendDist": "../out"
+    "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
-        "title": "SchrödingTx",
-        "width": 1280,
-        "height": 800,
+        "title": "SchrodingDx — Quantum Diagnostic Platform",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1280,
+        "minHeight": 720,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "center": true,
+        "decorations": true,
+        "transparent": false,
+        "shadow": true
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' tauri: asset: https://asset.localhost; connect-src 'self' http://localhost:8000 http://localhost:8002 http://127.0.0.1:8000 http://127.0.0.1:8002; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: asset: https://asset.localhost; script-src 'self'"
     }
   },
   "bundle": {
