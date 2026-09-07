@@ -234,7 +234,8 @@ def _winsorize(features: Dict[str, float], sigma: float = 4.0) -> Dict[str, floa
     vals = list(features.values())
     mu   = sum(vals) / len(vals)
     if _NUMPY_AVAILABLE:
-        std = float(np.std(vals)) or 1.0  # np imported at module level
+        import numpy as np  # noqa: F811 — cached by sys.modules, O(1); needed for static analysis
+        std = float(np.std(vals)) or 1.0
     else:
         variance = sum((v - mu) ** 2 for v in vals) / len(vals)
         std = math.sqrt(variance) or 1.0
@@ -250,7 +251,8 @@ def _z_score_to_angles(features: Dict[str, float]) -> List[float]:
         return []
     mu = sum(vals) / len(vals)
     if _NUMPY_AVAILABLE:
-        std = float(np.std(vals)) or 1.0  # np imported at module level
+        import numpy as np  # noqa: F811 — cached by sys.modules, O(1); needed for static analysis
+        std = float(np.std(vals)) or 1.0
     else:
         std = math.sqrt(sum((v - mu) ** 2 for v in vals) / len(vals)) or 1.0
     # Multiply by 2 to scale from arctan's (-π/2, π/2) to the full (-π, π) range,
