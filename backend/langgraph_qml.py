@@ -1035,31 +1035,58 @@ async def step_cardiology_qlstm_agent(state: QuantumDiseaseState) -> QuantumDise
     if not combined_vals:
         combined_vals = [0.0] * n_qubits
 
-    # Run PennyLane VQC if available, else use classical surrogate
+    # Load trained VQC weights (v2 checkpoint from train_qlstm_cardiology.py)
+    _CARDIO_CKPT = os.path.join(os.path.dirname(__file__), "checkpoints", "qlstm_cardiology_weights_v2.json")
+    _cardio_weights = None
+    if os.path.exists(_CARDIO_CKPT):
+        try:
+            with open(_CARDIO_CKPT) as _f:
+                _cd = json.load(_f)
+                _cardio_weights = _cd.get("weights")  # shape: (n_layers, n_qubits)
+        except Exception:
+            pass
+
     z_vals: List[float] = []
     if _PENNYLANE_AVAILABLE:
         try:
             dev = qml.device("default.qubit", wires=n_qubits)
 
-            @qml.qnode(dev)
-            def qlstm_circuit():
-                """QLSTM quantum gate layer replacing classical forget/input gates."""
-                angles = [(math.atan(v) * 2.0) for v in combined_vals[:n_qubits]]
-                padded = (angles + [0.0] * n_qubits)[:n_qubits]
-                qml.AngleEmbedding(padded, wires=range(n_qubits), rotation='Y')
-                # Entangling layer: captures temporal correlations in ECG
-                for i in range(n_qubits - 1):
-                    qml.CNOT(wires=[i, i + 1])
-                # Parameterized rotation (mock weights — trainable in Phase 2)
-                for i in range(n_qubits):
-                    angle_w = math.pi / (i + 2)  # deterministic mock weight
-                    qml.RZ(angle_w, wires=i)
-                # Ring closure for global entanglement
-                if n_qubits > 2:
-                    qml.CNOT(wires=[n_qubits - 1, 0])
-                return [qml.expval(qml.PauliZ(i)) for i in range(n_qubits)]
+            if _cardio_weights is not None and _NUMPY_AVAILABLE:
+                # ── Trained path: BasicEntanglerLayers with loaded weights ──────
+                import pennylane.numpy as pnp
+                w = pnp.array(_cardio_weights, requires_grad=False)
+                n_layers_loaded = len(_cardio_weights)
+
+                @qml.qnode(dev)
+                def qlstm_circuit():
+                    angles = [(math.atan(v) * 2.0) for v in combined_vals[:n_qubits]]
+                    padded = (angles + [0.0] * n_qubits)[:n_qubits]
+                    qml.AngleEmbedding(padded, wires=range(n_qubits), rotation='Y')
+                    qml.BasicEntanglerLayers(w, wires=range(n_qubits), rotation=qml.RZ)
+                    if n_qubits > 2:
+                        qml.CNOT(wires=[n_qubits - 1, 0])
+                    return [qml.expval(qml.PauliZ(i)) for i in range(n_qubits)]
+
+            else:
+                # ── Analytical fallback (pre-training) ──────────────────────────
+                @qml.qnode(dev)
+                def qlstm_circuit():
+                    """QLSTM quantum gate layer replacing classical forget/input gates."""
+                    angles = [(math.atan(v) * 2.0) for v in combined_vals[:n_qubits]]
+                    padded = (angles + [0.0] * n_qubits)[:n_qubits]
+                    qml.AngleEmbedding(padded, wires=range(n_qubits), rotation='Y')
+                    for i in range(n_qubits - 1):
+                        qml.CNOT(wires=[i, i + 1])
+                    for i in range(n_qubits):
+                        angle_w = math.pi / (i + 2)
+                        qml.RZ(angle_w, wires=i)
+                    if n_qubits > 2:
+                        qml.CNOT(wires=[n_qubits - 1, 0])
+                    return [qml.expval(qml.PauliZ(i)) for i in range(n_qubits)]
 
             z_vals = [round(float(z), 4) for z in qlstm_circuit()]
+            if _cardio_weights is not None:
+                logger.debug("[%s] QLSTM using trained weights (v2 checkpoint)", state['task_id'])
         except Exception as e:
             logger.warning(f"[{state['task_id']}] QLSTM circuit failed: {e} — using surrogate")
             z_vals = []
@@ -1154,26 +1181,50 @@ async def step_neurology_qcnn_agent(state: QuantumDiseaseState) -> QuantumDiseas
         try:
             dev = qml.device("default.qubit", wires=n_qubits)
 
-            @qml.qnode(dev)
-            def qcnn_circuit():
-                """QCNN: MRI latent vector + APOE entanglement for neuro diagnosis."""
-                # Encode MRI latent onto qubits 0..(n_qubits-2)
-                angles = [(math.atan(v) * 2.0) for v in mri_vals]
-                padded = (angles + [0.0] * n_qubits)[:n_qubits - 1]
-                qml.AngleEmbedding(padded, wires=range(n_qubits - 1), rotation='Y')
-                # Encode APOE status on last qubit (0=no e4, π=e4/e4 homozygous)
-                qml.RY(apoe_flag * math.pi, wires=n_qubits - 1)
-                # Convolutional entanglement sweep (stride-2)
-                for i in range(0, n_qubits - 1, 2):
-                    qml.CNOT(wires=[i, (i + 1) % n_qubits])
-                # Parameterized pooling (mock weights)
-                for i in range(n_qubits):
-                    angle_w = math.pi / (i + 3)
-                    qml.RZ(angle_w, wires=i)
-                # APOE-MRI cross-entanglement (THE quantum advantage):
-                # evaluates JOINT P(Alzheimer's | brain_morphology, APOE_genotype)
-                qml.CNOT(wires=[0, n_qubits - 1])
-                return [qml.expval(qml.PauliZ(i)) for i in range(n_qubits)]
+            # Load trained QCNN weights (v2 checkpoint from train_qcnn_neurology.py)
+            _NEURO_CKPT = os.path.join(os.path.dirname(__file__), "checkpoints", "qcnn_neurology_weights_v2.json")
+            _neuro_weights = None
+            if os.path.exists(_NEURO_CKPT):
+                try:
+                    with open(_NEURO_CKPT) as _nf:
+                        _nd = json.load(_nf)
+                        _neuro_weights = _nd.get("weights")
+                except Exception:
+                    pass
+
+            if _neuro_weights is not None and _NUMPY_AVAILABLE:
+                # ── Trained path: BasicEntanglerLayers ───────────────────────────
+                import pennylane.numpy as pnp
+                wn = pnp.array(_neuro_weights, requires_grad=False)
+
+                @qml.qnode(dev)
+                def qcnn_circuit():
+                    angles = [(math.atan(v) * 2.0) for v in mri_vals]
+                    padded = (angles + [0.0] * n_qubits)[:n_qubits - 1]
+                    qml.AngleEmbedding(padded, wires=range(n_qubits - 1), rotation='Y')
+                    qml.RY(apoe_flag * math.pi, wires=n_qubits - 1)
+                    qml.BasicEntanglerLayers(wn, wires=range(n_qubits), rotation=qml.RZ)
+                    qml.CNOT(wires=[0, n_qubits - 1])
+                    return [qml.expval(qml.PauliZ(i)) for i in range(n_qubits)]
+
+                logger.debug("[%s] QCNN using trained weights (v2 checkpoint)", state['task_id'])
+
+            else:
+                # ── Analytical fallback (pre-training) ───────────────────────────
+                @qml.qnode(dev)
+                def qcnn_circuit():
+                    """QCNN: MRI latent vector + APOE entanglement for neuro diagnosis."""
+                    angles = [(math.atan(v) * 2.0) for v in mri_vals]
+                    padded = (angles + [0.0] * n_qubits)[:n_qubits - 1]
+                    qml.AngleEmbedding(padded, wires=range(n_qubits - 1), rotation='Y')
+                    qml.RY(apoe_flag * math.pi, wires=n_qubits - 1)
+                    for i in range(0, n_qubits - 1, 2):
+                        qml.CNOT(wires=[i, (i + 1) % n_qubits])
+                    for i in range(n_qubits):
+                        angle_w = math.pi / (i + 3)
+                        qml.RZ(angle_w, wires=i)
+                    qml.CNOT(wires=[0, n_qubits - 1])
+                    return [qml.expval(qml.PauliZ(i)) for i in range(n_qubits)]
 
             z_vals = [round(float(z), 4) for z in qcnn_circuit()]
         except Exception as e:
@@ -1707,7 +1758,6 @@ class QuantumDiagnosticPipeline:
             "task_id":                   tid,
             "patient_id":                patient_id,
             "created_at":                time.time(),
-<<<<<<< HEAD
             # ─ Multi-modal routing (Stream G) ──────────────────────────────────
             "disease_category":          str(raw_features.get("disease_category", "ONCOLOGY")).upper(),
             "prediction_mode":           str(raw_features.get("prediction_mode", "classification")),
@@ -1718,11 +1768,6 @@ class QuantumDiagnosticPipeline:
             "feature_warnings":          [],
             "feature_selection_meta":    {},
             # ─ Node 2 routing ──────────────────────────────────────────────────
-=======
-            "disease_category":          category,
-            "cleaned_features":          cleaned_features,
-            "angular_features":          angular_features,
->>>>>>> 31ea84d (feat: Client-Side Zero-Trust Data Ingestion)
             "case_type":                 "B_quantum",
             "n_qubits":                  QB_MIN,
             "encoding_strategy":         "angle",
