@@ -178,91 +178,91 @@ export function useViewTransitionNavigate() {
 ### Color Palette (CSS Variables)
 
 ```css
-/* ── Cyber-Quantum Dark Theme (DEFAULT) ── */
-:root, [data-theme="dark"] {
-  --bg-main:         #070b14;   /* Deep space black */
-  --bg-card:         #0d1527;   /* Frosted panel dark */
-  --bg-card-hover:   #121d3a;
-  --accent-cyan:     #00F0FF;   /* Quantum coherence — primary action */
-  --accent-purple:   #7928CA;   /* Entanglement — secondary */
-  --accent-blue:     #2563EB;   /* Informational */
-  --risk-high:       #FF0055;   /* Malignant / High Risk */
-  --risk-low:        #00E599;   /* Benign / Healthy */
-  --risk-amber:      #FFB800;   /* Ambiguous / Classical Fallback */
-  --text-primary:    #E2E8F0;
-  --text-secondary:  #94A3B8;
-  --border-glass:    rgba(255, 255, 255, 0.08);
-  --glow-cyan:       0 0 20px rgba(0, 240, 255, 0.3);
-  --glow-purple:     0 0 20px rgba(121, 40, 202, 0.3);
+/* ── Premium Clinical Light Theme (DEFAULT) ── */
+/* Replaces the old Cyber-Quantum Dark Theme to humanise the UI and build trust */
+:root, [data-theme="light"] {
+  --bg-main:         #F7F9FC;   /* Soft off-white clinical background */
+  --bg-card:         #FFFFFF;   /* Pure white cards */
+  --bg-card-hover:   #F1F5F9;
+  --accent-primary:  #0F62FE;   /* Trust-first Cobalt Blue (IBM/Health) */
+  --accent-secondary:#059669;   /* Emerald Green for success/health */
+  --risk-high:       #E02424;   /* High Risk / Malignant (Accessible Red) */
+  --risk-low:        #059669;   /* Benign / Healthy */
+  --risk-amber:      #D97706;   /* Ambiguous / Classical Fallback */
+  --text-primary:    #0F172A;   /* Slate 900 for high readability */
+  --text-secondary:  #475569;   /* Slate 600 for secondary info */
+  --border-glass:    rgba(15, 23, 42, 0.06);
+  --shadow-card:     0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
 }
 
-/* ── Clean Clinical Light Theme ── */
-[data-theme="light"] {
-  --bg-main:         #f0f4f8;
-  --bg-card:         #ffffff;
-  --bg-card-hover:   #f8fafc;
-  --accent-cyan:     #0284c7;
-  --accent-purple:   #6d28d9;
-  --accent-blue:     #1d4ed8;
-  --risk-high:       #dc2626;
-  --risk-low:        #16a34a;
-  --risk-amber:      #d97706;
-  --text-primary:    #0f172a;
-  --text-secondary:  #475569;
-  --border-glass:    rgba(0, 0, 0, 0.08);
-  --glow-cyan:       none;
-  --glow-purple:     none;
+/* ── Accessible Dark Theme (Fallback) ── */
+[data-theme="dark"] {
+  --bg-main:         #0F172A;
+  --bg-card:         #1E293B;
+  --bg-card-hover:   #334155;
+  --accent-primary:  #3B82F6;
+  --accent-secondary:#10B981;
+  --risk-high:       #F87171;
+  --risk-low:        #34D399;
+  --risk-amber:      #FBBF24;
+  --text-primary:    #F8FAFC;
+  --text-secondary:  #94A3B8;
+  --border-glass:    rgba(255, 255, 255, 0.08);
+  --shadow-card:     0 4px 6px -1px rgba(0, 0, 0, 0.2);
 }
 ```
 
-### Typography
-- **Font**: `Inter` (Google Fonts) — all weights 400/500/600/700
-- **Monospace**: `JetBrains Mono` — for sequences, QASM, gene symbols
-- **Scale**: `text-xs` (10px) → `text-base` (16px) → `text-4xl` (36px)
+### Typography (Taste-Skill Compliant)
+- **Font**: `Geist` or `Satoshi` — for a premium, clean, humanised consumer feel. (Do not use `Inter` as a default).
+- **Monospace**: `JetBrains Mono` — for sequences, QASM, gene symbols.
+- **Scale**: `text-xs` (10px) → `text-base` (16px) → `text-4xl` (36px).
 
 ### Motion & Animation
-- **Transition default**: `transition-[transform,opacity,border-color] duration-200 ease-in-out` — **never** `transition-all` (triggers full style recalc every frame)
-- **Card hover**: `translateY(-2px)` — use CSS `transform` only; glow added via `::after` pseudo-element to avoid layout thrashing
-- **Progress bars**: `transition-[width] duration-500` — target width only, not shorthand
-- **Skeleton loaders**: CSS `@keyframes pulse` via `animate-pulse`, `bg-slate-800/70`
-- **SSE node progress**: each node activates with a left-to-right fill animation (~300ms) using `transform: scaleX()` not `width` (avoids reflow)
-- **Glow effects**: rendered on a `::after` pseudo-element with `opacity` transition — never animate `box-shadow` directly (GPU layer cost)
+- **Transition default**: `transition-[transform,opacity,border-color,box-shadow] duration-200 ease-in-out` — **never** `transition-all`.
+- **Card hover**: `translateY(-2px)` with subtle shadow enhancement (`shadow-md`). No neon glows.
+- **Progress bars**: `transition-[width] duration-500` — target width only, not shorthand.
+- **Skeleton loaders**: CSS `@keyframes pulse` via `animate-pulse`, `bg-slate-200`.
+- **Tactile CTAs**: On `:active`, use `-translate-y-[1px]` to simulate a physical push.
 
 ### Glassmorphism — Scoped Use Only
 
 > [!WARNING]
-> `backdrop-filter: blur()` is GPU-composited. Apply it **only** to the sidebar overlay and modal panels — NOT to every data card. Regular cards use a flat `background: var(--bg-card)` with `border` only.
+> `backdrop-filter: blur()` is GPU-composited. Apply it **only** to the sidebar overlay and modal panels. 
 
 ```css
-/* ONLY on sidebar + modals — not on every card */
+/* ONLY on sidebar + modals */
 .overlay-glass {
-  background: rgba(13, 21, 39, 0.85);
+  background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-glass);
   border-radius: 12px;
 }
 
-/* All regular data cards — no backdrop-filter */
+/* All regular data cards — crisp, clean, clinical */
 .card-glass {
   background: var(--bg-card);
   border: 1px solid var(--border-glass);
-  border-radius: 12px;
+  border-radius: 12px; /* Strict shape consistency lock */
   padding: 24px;
+  box-shadow: var(--shadow-card);
+  transition: transform 200ms ease, box-shadow 200ms ease;
 }
 
-/* Glow via pseudo-element — does NOT trigger layout */
-.card-glass:hover::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: 12px;
-  box-shadow: var(--glow-cyan);
-  opacity: 1;
-  transition: opacity 200ms ease;
-  pointer-events: none;
+/* Tactile interaction, no AI neon glow */
+.card-glass:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
 }
 ```
+
+### 🎨 Taste-Skill Rules for Humanised UI
+To ensure the UI is premium and builds patient trust:
+1. **Color Consistency Lock**: Cobalt Blue (`#0F62FE`) is the primary accent. Do not mix with neon colors.
+2. **Accessible CTAs**: WCAG AA contrast ratio is mandatory. CTAs must not wrap on desktop. 
+3. **No Split-Header Default**: Section headers must have ONE focused message (headline on top, body below, max-width 65ch).
+4. **Restraint on Eyebrows**: Maximum 1 small-caps eyebrow per 3 sections to prevent an "AI templated" rhythm.
+5. **Shape Consistency**: Strictly adhere to a 12px border radius for all cards and modals. Do not mix sharp and rounded components.
 
 ---
 
@@ -346,7 +346,7 @@ This is the **primary screen**. It is the only screen a clinician needs for day-
 | **Loading** (0–5s) | SSEProgressBar animates through Nodes 0→7, right panel shows skeleton |
 | **Compliance Blocked** | Red alert: "HIPAA/GDPR compliance check failed. PII redacted." |
 | **Case A (Classical)** | Amber badge: "⚡ Classical Fast Path — XGBoost Only" — result in ~100ms |
-| **Case B/C (Quantum)** | Cyan badge: "⚛ Quantum Path Active" — result in ~1–3s |
+| **Case B/C (Quantum)** | Cobalt badge: "⚛ Quantum Path Active" — result in ~1–3s |
 | **Success — Benign** | DiseaseRiskCard with green `BENIGN` badge, Cq gauge filled green |
 | **Success — Malignant** | DiseaseRiskCard with red `MALIGNANT` badge, Cq gauge filled red, Tx panel slides in |
 | **Ambiguous** | Amber `AMBIGUOUS` badge, "Refer to specialist" callout |
@@ -513,7 +513,7 @@ Small `60px × 60px` SVG donut with tooltip on hover showing exact probabilities
   - After upload: call `POST /api/quantum/parse-bioinformatics-file` and show **dynamic** validation badge from response: e.g. `"{records} records validated · {corrupted} corrupted rows"`
   - Supported datasets: WDBC, TCGA-BRCA, Cleveland Heart, custom
   - File parsing is **non-blocking** — show inline skeleton while parse runs
-- **Run Button**: `[ ⚛ Run Quantum Analysis ]` — large, full-width, cyan gradient
+- **Run Button**: `[ ⚛ Run Quantum Analysis ]` — large, full-width, solid high-contrast primary CTA (Cobalt Blue).
   - Disabled state during analysis (shows spinner)
   - Triggers `POST /api/quantum/predict`
 
@@ -600,10 +600,10 @@ const NODE_STATUS_MAP: Record<string, number> = {
 ```
 
 **States**:
-- `MALIGNANT` → red border glow, crimson `#FF0055` badge
-- `BENIGN` → green border glow, `#00E599` badge
-- `AMBIGUOUS` → amber border glow, `#FFB800` badge, "Refer to specialist"
-- `CLASSICAL FALLBACK ACTIVE` → amber striped banner on top of card
+- `MALIGNANT` → Accessible red border, crimson `#E02424` badge
+- `BENIGN` → Green border, `#059669` badge
+- `AMBIGUOUS` → Amber border, `#D97706` badge, "Refer to specialist"
+- `CLASSICAL FALLBACK ACTIVE` → Amber striped banner on top of card
 
 **Data fields displayed**:
 - `final_disease_probability` → percentage bar
@@ -637,7 +637,7 @@ Smoothness Mean     ████████████                   0.198
 
 - Horizontal animated bars, sorted descending
 - Tooltip on hover: biological normal range e.g. *"Normal: 6.9–14.2 μm"*
-- Color: cyan gradient for quantum gradients, orange for classical SHAP
+- Color: Cobalt Blue for quantum gradients, orange for classical SHAP
 
 **Data source**: `xai_report.quantum_gradients` and `xai_report.classical_shap` from `/api/quantum/explain` response.
 
@@ -652,9 +652,9 @@ Smoothness Mean     ████████████                   0.198
 5-axis SVG radar chart (pure SVG, no external chart library):
 - Axes: Sensitivity, Specificity, Precision, ROC-AUC, Sample Efficiency
 - Datasets (SVG `<polygon>` paths):
-  - Hybrid VQC: fill `rgba(0,240,255,0.15)` stroke `#00F0FF`
-  - XGBoost: fill `rgba(249,115,22,0.15)` stroke `#F97316`
-  - Random Forest: fill `rgba(168,85,247,0.15)` stroke `#A855F7`
+  - Hybrid VQC: fill `rgba(15,98,254,0.15)` stroke `#0F62FE` (Cobalt Blue)
+  - XGBoost: fill `rgba(249,115,22,0.15)` stroke `#F97316` (Orange)
+  - Random Forest: fill `rgba(168,85,247,0.15)` stroke `#A855F7` (Purple)
 - Legend at bottom
 - Toggle checkboxes to show/hide each model (controlled via `useState` boolean array)
 
@@ -669,7 +669,7 @@ See [Section 7](#7-therapeutic-crispr-panel--overlay-on-dashboard) for complete 
 **Purpose**: Live SVG quantum circuit diagram — Researcher Mode only (`/circuit` page).
 
 - SVG rendered from `POST /api/quantum/circuit/inspect` response
-- Qubit wire lines: horizontal, glowing neon paths
+- Qubit wire lines: horizontal, solid clean paths (no neon glow)
 - Gate boxes: `Ry`, `Rz` — colored rectangles, angle label inside
 - CNOT: vertical line, filled circle (control), ⊕ (target)
 - Measurement boxes: right-side registers showing `⟨Zᵢ⟩` values
