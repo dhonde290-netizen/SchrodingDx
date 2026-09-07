@@ -96,10 +96,10 @@ graph TD
     User --> Portal
     Portal --> Ingest_EP --> N1
     N1 --> N2
-    N2 -->|Case A: Standard| N6
-    N2 -->|Case B/C: Oncology| N3
-    N2 -->|Case B/C: Cardiology| N5A
-    N2 -->|Case B/C: Neurology| N5B
+    N2 -->|Case A: Low Epistasis All Diseases| N6
+    N2 -->|Case B/C: High Epistasis Oncology| N3
+    N2 -->|Case B/C: High Epistasis Cardiology| N5A
+    N2 -->|Case B/C: High Epistasis Neurology| N5B
     N3 --> N4 --> N6
     N5A --> N6
     N5B --> N6
@@ -180,12 +180,12 @@ graph TD
 
 Instead of naive mathematical thresholds, the Brain evaluates the full patient feature vector for "Clinical Complexity" and "Disease Modality" to map the diagnostic request to a specific **Case Type**:
 
-| Clinical Modality | Data Characteristic | Routing Decision | Justification |
+| Clinical Modality & Case | Data Characteristic | Routing Decision | Justification |
 |---|---|---|---|
-| **Oncology (Breast/Lung)** | High-Epistasis genomics or morphology. | **Quantum VQC/QSVM (Nodes 3/4)** | Classical models fail on tangled, interacting biomarkers. The data requires Hilbert space projection. |
-| **Cardiology (Coronary)** | Time-series ECG data. | **Quantum LSTM (Node 5A)** | QLSTM excels at temporal sequence modeling using quantum memory states. |
-| **Neurology (Alzheimer's)** | MRI image latent vectors. | **Quantum CNN (Node 5B)** | QCNN with ResNet transfer learning handles spatial hierarchy in NISQ devices. |
-| **Case A: Standard / Orthogonal** | Clear clinical signals, low feature cross-correlation. | **Classical Only (XGBoost)** | Standard vitals or distinct tumor geometries can be solved perfectly by classical trees in $< 0.1\text{s}$. |
+| **Case A: Low Epistasis (All Diseases)** | Clear clinical signals, low feature cross-correlation. | **Domain Classical Only (Node 6 Bypass)** | Standard vitals/EHR can be solved perfectly by XGBoost, Framingham, or APOE baselines in $< 0.1\text{s}$. Skips quantum layer to save compute. |
+| **Case B/C: High Epistasis Oncology** | High-Epistasis genomics or morphology. | **Quantum VQC/QSVM (Nodes 3/4)** | Classical models fail on tangled, interacting biomarkers. The data requires Hilbert space projection (ZZ-Feature Map). |
+| **Case B/C: High Epistasis Cardiology** | Complex time-series ECG data with hidden correlations. | **Quantum LSTM (Node 5A)** | QLSTM excels at temporal sequence modeling using quantum memory states. |
+| **Case B/C: High Epistasis Neurology** | MRI image latent vectors + multi-modal genetic links. | **Quantum CNN (Node 5B)** | QCNN with ResNet transfer learning handles spatial hierarchy cross-entangled with APOE in NISQ devices. |
 
 **Step 2B — Dynamic Qubit Provisioning**
 

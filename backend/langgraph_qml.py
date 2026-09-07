@@ -1121,7 +1121,8 @@ async def step_cardiology_qlstm_agent(state: QuantumDiseaseState) -> QuantumDise
         "ecg_features_count": len(ecg),
         "ehr_features_count": len(ehr),
     }
-    state["final_disease_probability"] = max(arrhythmia_p, ischemia_p)
+    # Write quantum prediction for Node 6 arbitration (NOT final — Node 6 decides)
+    state["qml_prediction"] = max(arrhythmia_p, ischemia_p)
 
     state["current_status"] = "qlstm_done"
     await _checkpoint(state)
@@ -1265,18 +1266,84 @@ async def step_neurology_qcnn_agent(state: QuantumDiseaseState) -> QuantumDiseas
         "mri_features_count": len(mri_feats),
         "mmse_score": neuro_feats.get("mmse_score"),
     }
-    state["final_disease_probability"] = max(alzheimers_p, parkinsons_p)
+    # Write quantum prediction for Node 6 arbitration (NOT final — Node 6 decides)
+    state["qml_prediction"] = max(alzheimers_p, parkinsons_p)
 
     state["current_status"] = "qcnn_done"
     await _checkpoint(state)
     logger.info(f"[{state['task_id']}] Node5B done in {(time.perf_counter()-t0)*1000:.2f}ms "
-                f"P(neuro)={state['final_disease_probability']:.4f} APOE={apoe_str}")
+                f"p_qml={state['qml_prediction']:.4f} APOE={apoe_str}")
     return state
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ── Node 6: BenchmarkOrchestrator (Deep Optimization) ────────────────────────
 # ─────────────────────────────────────────────────────────────────────────────
+
+# ── Domain-specific classical heuristics for Cardiology & Neurology ──────────
+
+def _classical_cardiology_predict(features: Dict[str, float]) -> float:
+    """
+    Classical cardiology risk score (Framingham-inspired linear model).
+    Inputs: age, sex, chest_pain_type, resting_bp, cholesterol,
+            fasting_blood_sugar, max_heart_rate, exercise_angina, oldpeak,
+            slope, major_vessels, thal, troponin, bnp, ck_mb, ecg_*
+    Returns: P(cardiac disease) in [0.05, 0.95]
+    """
+    score = 0.0
+    # Age risk (normalized 0-1 for age 20-90)
+    age = features.get("age", 55.0)
+    score += 0.25 * min(1.0, max(0.0, (age - 30) / 50))
+    # Troponin / CK-MB elevation — strongest acute indicators
+    troponin = max(features.get("troponin", 0.0),
+                   features.get("troponin_i", 0.0),
+                   features.get("troponin_t", 0.0))
+    score += 0.30 * min(1.0, troponin)
+    ck_mb = features.get("ck_mb", 0.0) or features.get("ck-mb", 0.0)
+    score += 0.10 * min(1.0, ck_mb)
+    # BNP (heart failure marker)
+    bnp = features.get("bnp", 0.0)
+    score += 0.15 * min(1.0, bnp / 400.0)   # BNP >400 pg/mL = severe
+    # Blood pressure
+    resting_bp = features.get("resting_bp", 120.0)
+    score += 0.10 * min(1.0, max(0.0, (resting_bp - 120) / 80))
+    # Cholesterol
+    chol = features.get("cholesterol", 200.0)
+    score += 0.05 * min(1.0, max(0.0, (chol - 200) / 100))
+    # Exercise angina
+    score += 0.05 * float(features.get("exercise_angina", 0.0) > 0.5)
+    return round(min(0.95, max(0.05, score)), 4)
+
+
+def _classical_neurology_predict(features: Dict[str, float]) -> float:
+    """
+    Classical neurology risk score (APOE + MRI + cognitive-test model).
+    Inputs: apoe_e4 (0/1/2 alleles), mri_hippocampal_vol, mmse_score,
+            mri_entorhinal_thickness, eeg_*, age
+    Returns: P(neurological disease) in [0.05, 0.95]
+    """
+    score = 0.0
+    # APOE-e4 allele count — single strongest Alzheimer's genetic risk factor
+    apoe_raw = str(features.get("apoe", features.get("apoe_e4", 0.0)))
+    apoe_alleles = 2 if "e4/e4" in apoe_raw else (1 if "e4" in apoe_raw else 0)
+    score += 0.30 * (apoe_alleles / 2.0)
+    # MMSE score: 30=normal, <24=MCI, <20=moderate AD
+    mmse = features.get("mmse_score", 30.0)
+    score += 0.25 * min(1.0, max(0.0, (30 - mmse) / 15))
+    # Hippocampal volume (lower = worse; normalized 0-1 where 0=normal, 1=severe atrophy)
+    hc_vol = features.get("mri_hippocampal_vol", 3500.0)  # mm³
+    score += 0.20 * min(1.0, max(0.0, (3500 - hc_vol) / 2000))
+    # Entorhinal cortex thickness
+    ec_thick = features.get("mri_entorhinal_thickness", 3.5)  # mm
+    score += 0.10 * min(1.0, max(0.0, (3.5 - ec_thick) / 2.0))
+    # Age risk
+    age = features.get("age", 65.0)
+    score += 0.10 * min(1.0, max(0.0, (age - 50) / 40))
+    # EEG alpha/theta ratio (theta dominant = cognitive decline)
+    theta_alpha = features.get("eeg_theta_alpha_ratio", 0.5)
+    score += 0.05 * min(1.0, max(0.0, theta_alpha))
+    return round(min(0.95, max(0.05, score)), 4)
+
 
 # ── Trained classical model loader (lazy, cached) ─────────────────────────
 import pickle as _pickle
@@ -1324,11 +1391,19 @@ def _features_to_vector(features: Dict[str, float],
         return None
 
 
-def _classical_xgboost_predict(features: Dict[str, float]) -> float:
+def _classical_xgboost_predict(features: Dict[str, float],
+                               disease_category: str = "ONCOLOGY") -> float:
     """
-    XGBoost prediction — loads trained Wisconsin Breast Cancer model.
-    Falls back to heuristic if checkpoint missing.
+    XGBoost prediction — dispatches by disease_category:
+      ONCOLOGY:   trained Wisconsin Breast Cancer XGBoost (AUC=0.9871)
+      CARDIOLOGY: Framingham-inspired linear clinical risk model
+      NEUROLOGY:  APOE + MRI + cognitive composite model
     """
+    if disease_category == "CARDIOLOGY":
+        return _classical_cardiology_predict(features)
+    if disease_category == "NEUROLOGY":
+        return _classical_neurology_predict(features)
+    # ONCOLOGY — load trained XGBoost checkpoint
     models = _load_classical_models()
     if models and _NUMPY_AVAILABLE:
         vec = _features_to_vector(
@@ -1343,7 +1418,7 @@ def _classical_xgboost_predict(features: Dict[str, float]) -> float:
                 return round(proba, 4)
             except Exception:
                 pass
-    # Heuristic fallback
+    # Oncology heuristic fallback
     vals = list(features.values())
     if not vals:
         return 0.0
@@ -1352,11 +1427,19 @@ def _classical_xgboost_predict(features: Dict[str, float]) -> float:
     return round(min(0.95, max(0.05, 0.5 + (mu / (std + 1e-6)) * 0.15)), 4)
 
 
-def _classical_rf_predict(features: Dict[str, float]) -> float:
+def _classical_rf_predict(features: Dict[str, float],
+                          disease_category: str = "ONCOLOGY") -> float:
     """
-    Random Forest prediction — loads trained Wisconsin Breast Cancer model.
-    Falls back to heuristic if checkpoint missing.
+    Random Forest prediction — dispatches by disease_category:
+      ONCOLOGY:   trained Wisconsin Breast Cancer RF (AUC=0.9894)
+      CARDIOLOGY: 0.92-shrinkage variant of Cardiology linear model
+      NEUROLOGY:  0.92-shrinkage variant of Neurology composite model
     """
+    if disease_category in ("CARDIOLOGY", "NEUROLOGY"):
+        # RF variant: slightly more conservative than XGB
+        xgb_p = _classical_xgboost_predict(features, disease_category)
+        return round(0.5 + (xgb_p - 0.5) * 0.92, 4)
+    # ONCOLOGY — load trained RF checkpoint
     models = _load_classical_models()
     if models and _NUMPY_AVAILABLE:
         vec = _features_to_vector(
@@ -1371,8 +1454,8 @@ def _classical_rf_predict(features: Dict[str, float]) -> float:
                 return round(proba, 4)
             except Exception:
                 pass
-    # Heuristic fallback (RF tends to be more conservative)
-    xgb_p = _classical_xgboost_predict(features)
+    # Oncology heuristic fallback (RF tends to be more conservative)
+    xgb_p = _classical_xgboost_predict(features, "ONCOLOGY")
     return round(0.5 + (xgb_p - 0.5) * 0.92, 4)
 
 
@@ -1399,50 +1482,77 @@ _ONCOGENE_BIOMARKERS = {
 
 async def step_benchmark_orchestrator(state: QuantumDiseaseState) -> QuantumDiseaseState:
     """
-    Node 6 — BenchmarkOrchestrator (~15ms)
-    ① Run classical baselines in parallel (XGBoost + RF)
-    ② Gate 1: Cq ≥ 0.85 → quantum confidence sufficient
-    ③ Gate 2: all 3 models agree within 5% → VERIFIED QUANTUM CONSENSUS
-    ④ If Cq < 0.85 or disagreement → CLASSICAL FALLBACK (amber UI card)
-    ⑤ Q-XAI attribution → extract primary oncogene (→ triggers Node 7 if found)
+    Node 6 — BenchmarkOrchestrator — Full 3×3 Routing Matrix
+
+    Dispatches by disease_category × case_type:
+
+      Oncology-A:     Classical XGBoost/RF (AUC=0.987/0.989)
+      Oncology-B/C:   70% QML (ZZ-VQC) + 15% XGBoost + 15% RF
+      Cardiology-A:   Classical Framingham linear model only
+      Cardiology-B/C: 70% QML (QLSTM-VQC) + 30% Cardiology classical
+      Neurology-A:    Classical APOE+MRI composite model only
+      Neurology-B/C:  70% QML (QCNN-VQC) + 30% Neurology classical
+
+    ① Domain-specific classical baselines
+    ② Quantum prediction from state (set by Node 5/5A/5B)
+    ③ Gate: Cq ≥ 0.85 → quantum consensus check → final ensemble
+    ④ Disease staging (Stream F)
+    ⑤ Oncogene attribution (for Node 7 therapeutic handoff)
     """
     state["current_status"] = "benchmarking"
     t0 = time.perf_counter()
 
     features = state.get("cleaned_features", {})
-    cq       = state.get("cq_score", 0.0)
-    z_vals   = state.get("pauli_z_expectations", [])
+    disease_cat = state.get("disease_category", "ONCOLOGY")
+    case_type   = state.get("case_type", "A_classical")
+    cq          = state.get("cq_score", 0.0)
+    z_vals      = state.get("pauli_z_expectations", [])
 
-    # ── ① Classical baselines in parallel ────────────────────────────────────
+    # ── ① Domain-specific classical baselines in parallel ─────────────────────
     p_xgb, p_rf = await asyncio.gather(
-        asyncio.to_thread(_classical_xgboost_predict, features),
-        asyncio.to_thread(_classical_rf_predict, features)
+        asyncio.to_thread(_classical_xgboost_predict, features, disease_cat),
+        asyncio.to_thread(_classical_rf_predict, features, disease_cat)
     )
+    p_classical = round((p_xgb + p_rf) / 2, 4)
 
-    p_qml = _compute_qml_prediction(z_vals, cq)
+    # ── ② Quantum prediction (written by Node 5 / 5A / 5B) ───────────────────
+    # For Case A (classical-only) or if quantum nodes didn't run, p_qml = 0
+    # Node 5A / 5B write their prediction into state["qml_prediction"];
+    # Node 5 (Oncology) writes via _compute_qml_prediction below.
+    if case_type == "A_classical":
+        # Pure classical path — no quantum node ran
+        p_qml = 0.0
+    else:
+        # Read quantum prediction already in state, or derive from Z-vals
+        p_qml = state.get("qml_prediction") or _compute_qml_prediction(z_vals, cq)
+
     state["qml_prediction"]       = p_qml
-    state["classical_prediction"] = round((p_xgb + p_rf) / 2, 4)
+    state["classical_prediction"] = p_classical
 
-    # ── ② Cq threshold gate ──────────────────────────────────────────────────
+    # ── ③ Final ensemble by routing track ─────────────────────────────────────
     consensus   = False
     final_p     = 0.0
     report_note = ""
 
-    if cq >= CQ_THRESHOLD:
-        # Gate 2: all 3 models agree within 5%
+    if case_type == "A_classical":
+        # ─ Case A: classical baselines win entirely (no quantum ran) ───────────
+        final_p     = p_classical
+        report_note = f"CASE A (Classical-Only) | {disease_cat} | XGB+RF ensemble"
+
+    elif cq >= CQ_THRESHOLD:
+        # ─ Case B / C with sufficient quantum confidence ───────────────────────
         spread = max(p_qml, p_xgb, p_rf) - min(p_qml, p_xgb, p_rf)
         if spread <= 0.05:
-            consensus = True
-            # Weighted ensemble: 70% QML + 15% XGBoost + 15% RF
+            consensus   = True
             final_p     = round(0.70 * p_qml + 0.15 * p_xgb + 0.15 * p_rf, 4)
-            report_note = "VERIFIED QUANTUM CONSENSUS"
+            report_note = f"VERIFIED QUANTUM CONSENSUS | {disease_cat} | {case_type}"
         else:
             final_p     = round(0.70 * p_qml + 0.15 * p_xgb + 0.15 * p_rf, 4)
-            report_note = "Quantum active but models disagree — human review advised"
+            report_note = f"Quantum active, models spread — human review | {disease_cat} | {case_type}"
     else:
-        # Case A classical-only or low Cq → classical ensemble wins
-        final_p     = round((p_xgb + p_rf) / 2, 4)
-        report_note = "CLASSICAL FALLBACK ACTIVE — Cq below threshold"
+        # ─ Case B/C but Cq too low → fall back to classical ───────────────────
+        final_p     = p_classical
+        report_note = f"CLASSICAL FALLBACK (Cq={cq:.3f}<{CQ_THRESHOLD}) | {disease_cat} | {case_type}"
         state["errors"] = state.get("errors", []) + [
             f"Node6: Cq={cq:.4f} below threshold {CQ_THRESHOLD} — classical fallback."
         ]
@@ -1450,9 +1560,12 @@ async def step_benchmark_orchestrator(state: QuantumDiseaseState) -> QuantumDise
     state["final_disease_probability"] = final_p
     state["prediction_consensus"]      = consensus
     state["benchmark_report"] = {
+        "disease_category": disease_cat,
+        "case_type":        case_type,
         "p_qml":        p_qml,
         "p_xgboost":    p_xgb,
         "p_rf":         p_rf,
+        "p_classical":  p_classical,
         "p_final":      final_p,
         "cq_score":     cq,
         "consensus":    consensus,
@@ -1460,7 +1573,51 @@ async def step_benchmark_orchestrator(state: QuantumDiseaseState) -> QuantumDise
         "evaluated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
 
-    # ── ③ Oncogene attribution from Q-XAI biomarkers ─────────────────────────
+    # ── ④ Domain-specific state backfill (Case A: Nodes 5A/5B were skipped) ────
+    # Ensures cardiology_risk / neurology_risk / apoe_status are ALWAYS present
+    # in the output state, regardless of which routing track was taken.
+    if disease_cat == "CARDIOLOGY" and not state.get("cardiology_risk"):
+        troponin = max(features.get("troponin", 0.0),
+                       features.get("troponin_i", 0.0),
+                       features.get("troponin_t", 0.0))
+        bnp      = features.get("bnp", 0.0)
+        arrhythmia_p = round(min(0.99, max(0.01, p_classical + 0.10 * min(1.0, troponin))), 4)
+        ischemia_p   = round(min(0.99, max(0.01, p_classical + 0.15 * min(1.0, troponin))), 4)
+        state["cardiology_risk"] = {
+            "arrhythmia_prob":    arrhythmia_p,
+            "ischemia_prob":      ischemia_p,
+            "troponin_elevated":  troponin > 0.5,
+            "bnp_elevated":       bnp > 100.0,
+            "ecg_features_count": sum(1 for k in features if "ecg" in k.lower()),
+            "ehr_features_count": sum(1 for k in features
+                                     if k.lower() in {"age","resting_bp","cholesterol",
+                                                       "exercise_angina","bnp"}),
+            "source":             "node6_classical_backfill",
+        }
+        logger.debug("[%s] Node6: backfilled cardiology_risk (Case A)", state["task_id"])
+
+    elif disease_cat == "NEUROLOGY" and not state.get("neurology_risk"):
+        apoe_raw     = str(features.get("apoe", features.get("apoe_e4", 0.0)))
+        apoe_str     = apoe_raw if "/" in apoe_raw else "e3/e3"
+        apoe_e4      = apoe_str in ("e3/e4", "e4/e4")
+        mmse         = features.get("mmse_score", 30.0)
+        hc_vol       = features.get("mri_hippocampal_vol", 3500.0)
+        alzheimers_p = round(min(0.99, max(0.01, p_classical + (0.08 if apoe_e4 else 0.0))), 4)
+        parkinsons_p = round(min(0.99, max(0.01, p_classical + 0.02)), 4)
+        state["neurology_risk"] = {
+            "alzheimers_prob":     alzheimers_p,
+            "parkinsons_prob":     parkinsons_p,
+            "apoe_e4_carrier":     apoe_e4,
+            "apoe_homozygous":     apoe_str == "e4/e4",
+            "mmse_score":          mmse,
+            "mri_hippocampal_vol": hc_vol,
+            "mri_features_count":  sum(1 for k in features if "mri" in k.lower()),
+            "source":              "node6_classical_backfill",
+        }
+        state["apoe_status"] = apoe_str
+        logger.debug("[%s] Node6: backfilled neurology_risk (Case A)", state["task_id"])
+
+    # ── ⑤ Oncogene attribution from Q-XAI biomarkers ─────────────────────────
     attribution = state.get("biomarker_attribution") or {}
     oncogene    = None
     for biomarker, gene in _ONCOGENE_BIOMARKERS.items():
@@ -1740,20 +1897,13 @@ class QuantumDiagnosticPipeline:
     @staticmethod
     def initialize_state(
         patient_id: str,
-        angular_features: List[float],
-        cleaned_features: Dict[str, float],
+        raw_features: Dict[str, Any],
         task_id: Optional[str] = None,
+        **kwargs,                         # accepts country_code, prediction_mode, etc.
     ) -> QuantumDiseaseState:
         import uuid, time
         tid = task_id or f"qdx-{uuid.uuid4().hex[:10]}"
-        
-        # Infer disease category from cleaned features
-        category = "ONCOLOGY"
-        if any(key.lower() in ["ecg", "troponin", "ck-mb"] for key in cleaned_features.keys()):
-            category = "CARDIOLOGY"
-        elif any(key.lower() in ["mri", "apoe", "eeg"] for key in cleaned_features.keys()):
-            category = "NEUROLOGY"
-            
+
         state: QuantumDiseaseState = {
             "task_id":                   tid,
             "patient_id":                patient_id,
@@ -1837,22 +1987,31 @@ class QuantumDiagnosticPipeline:
                     f"features={len(state['raw_features'])}")
 
         try:
-            state = await step_meta_routing_brain(state)        # Node 2        # Node 2
+            state = await step_meta_routing_brain(state)           # Node 2
 
-            if state["case_type"] != "A_classical":
-                state = await step_quantum_encoding_agent(state)   # Node 3
-                state = await step_hybrid_execution_agent(state)   # Node 4
-                state = await step_qxai_agent(state)               # Node 5
-
-            # Nodes 5A/5B run for ALL case types for their disease category.
-            # They carry their own VQC circuits (with classical surrogates) and
-            # do NOT depend on Nodes 3-4 outputs. Even Case A patients get
-            # full domain-specific cardiology/neurology quantum evaluation.
             disease_cat = state.get("disease_category", "ONCOLOGY")
-            if disease_cat == "CARDIOLOGY":
-                state = await step_cardiology_qlstm_agent(state)    # Node 5A
-            elif disease_cat == "NEUROLOGY":
-                state = await step_neurology_qcnn_agent(state)      # Node 5B
+            case_type   = state.get("case_type", "A_classical")
+
+            if disease_cat == "ONCOLOGY":
+                # ── Oncology routing: Cases A/B/C ────────────────────────────
+                # Case A: skip quantum entirely (classical in Node 6)
+                # Case B/C: full quantum stack (Nodes 3→4→5 = ZZ-VQC)
+                if case_type != "A_classical":
+                    state = await step_quantum_encoding_agent(state)  # Node 3
+                    state = await step_hybrid_execution_agent(state)  # Node 4
+                    state = await step_qxai_agent(state)              # Node 5
+
+            else:
+                # ── Cardiology / Neurology routing: Cases A/B/C ───────────────
+                # Case A: skip ALL quantum (domain classical heuristics in Node 6)
+                # Case B/C: domain-specific VQC only (5A or 5B), NOT generic 3→4→5
+                #   (Nodes 3/4/5 use ZZ-Feature-Map tuned for genomic/oncology
+                #    features — not appropriate for ECG/MRI/APOE data)
+                if case_type != "A_classical":
+                    if disease_cat == "CARDIOLOGY":
+                        state = await step_cardiology_qlstm_agent(state)  # Node 5A
+                    elif disease_cat == "NEUROLOGY":
+                        state = await step_neurology_qcnn_agent(state)    # Node 5B
 
             state = await step_benchmark_orchestrator(state)    # Node 6
             state = await step_therapeutic_handoff(state)       # Node 7

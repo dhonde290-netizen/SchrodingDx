@@ -1,0 +1,13 @@
+{
+    "patient_id": "ONC-B-102",
+    "disease_category": "ONCOLOGY",
+    "country_code": "UK",
+    "features": {
+        "brca1": 0.95,
+        "tp53": 0.88,
+        "pik3ca": 0.7,
+        "egfr": 0.82,
+        "area_worst": 1.2,
+        "concave_points_worst": 1.1
+    }
+}

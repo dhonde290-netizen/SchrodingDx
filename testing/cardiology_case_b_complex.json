@@ -1,0 +1,18 @@
+{
+    "patient_id": "CAR-B-202",
+    "disease_category": "CARDIOLOGY",
+    "country_code": "JP",
+    "features": {
+        "age": 72,
+        "resting_bp": 160,
+        "cholesterol": 280,
+        "troponin": 1.2,
+        "bnp": 400,
+        "exercise_angina": 1.0,
+        "ecg_st_depression": 2.5,
+        "ecg_rr_interval": 500.0,
+        "ecg_qrs_duration": 130.0,
+        "ecg_qtc_interval": 480.0,
+        "ecg_t_wave_inversion": 1.0
+    }
+}
