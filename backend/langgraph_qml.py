@@ -101,6 +101,10 @@ class QuantumDiseaseState(TypedDict):
     patient_id:             str
     created_at:             float
 
+    # Node 0 compliance & privacy
+    country_code:           str                    # "US", "EU", "UK", "OTHER"
+    compliance_status:      str                    # "approved", "redacted", "rejected"
+
     # Input features (raw → preprocessed)
     raw_features:           Dict[str, Any]
     cleaned_features:       Dict[str, float]       # after KNN + Winsorization + Z-score
@@ -128,6 +132,7 @@ class QuantumDiseaseState(TypedDict):
     cq_score:               float                  # Cq = Tr(ρ²) × |⟨Z⟩| — always computed
     xai_gradients:          Optional[Dict[str, float]]   # lazy — only on /explain
     biomarker_attribution:  Optional[Dict[str, float]]
+    xai_report:             Optional[Dict[str, Any]]     # detailed SHAP / parameter-shift breakdown
 
     # Node 6 benchmark
     qml_prediction:         Optional[float]        # P(Malignant) from QML path
@@ -189,6 +194,46 @@ async def _checkpoint(state: QuantumDiseaseState) -> None:
             }, default=str))
         except Exception as e:
             logger.warning(f"Redis checkpoint failed: {e}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ── Node 0: ComplianceGuardAgent (Privacy RAG / Rules) ───────────────────────
+# ─────────────────────────────────────────────────────────────────────────────
+async def step_compliance_guard_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
+    """
+    Node 0 — ComplianceGuardAgent (Privacy Guard)
+    Intercepts the incoming request and applies country-specific privacy rules
+    before the data enters the pipeline.
+    """
+    state["current_status"] = "compliance_check"
+    country = state.get("country_code", "OTHER").upper()
+    
+    # Synthetic Ruleset
+    if country in ("EU", "UK"):
+        # GDPR / UK-GDPR: Redact all PII
+        pii_fields = ["name", "email", "ssn", "address", "phone"]
+        for field in pii_fields:
+            if field in state["raw_features"]:
+                state["raw_features"][field] = "[REDACTED_GDPR]"
+                state["errors"].append(f"GDPR Compliance: Redacted {field}")
+        state["compliance_status"] = "redacted_gdpr"
+    
+    elif country == "US":
+        # HIPAA: Redact direct identifiers, allow demographic stats
+        strict_pii = ["name", "email", "ssn"]
+        for field in strict_pii:
+            if field in state["raw_features"]:
+                state["raw_features"][field] = "[REDACTED_HIPAA]"
+                state["errors"].append(f"HIPAA Compliance: Redacted {field}")
+        state["compliance_status"] = "redacted_hipaa"
+        
+    else:
+        # Default: warn but allow
+        state["compliance_status"] = "approved_default"
+
+    await _checkpoint(state)
+    logger.info(f"[{state['task_id']}] Node 0 done: country={country}, status={state['compliance_status']}")
+    return state
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -715,12 +760,35 @@ async def step_qxai_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
     # ── Lazy path: gradients only if pre-computed and stored ─────────────────
     # The actual parameter-shift computation is done by POST /api/quantum/explain
     # endpoint in main.py — this node reads from state if already available.
+    
+    # Initialize an empty report to be safe
+    state["xai_report"] = {
+        "status": "not_requested",
+        "classical_shap": {},
+        "quantum_gradients": {}
+    }
+    
     if state.get("xai_gradients"):
         gradients = state["xai_gradients"]
         n         = min(len(_BIOMARKER_LABELS), len(gradients))
+        
+        # Populate biomarker attribution for backwards compatibility
         state["biomarker_attribution"] = {
             _BIOMARKER_LABELS[i]: round(abs(list(gradients.values())[i]), 4)
             for i in range(n)
+        }
+        
+        # Populate the new deep xai_report
+        # Surrogate SHAP (Classical) - mock derivation based on raw feature magnitude
+        shap_mock = {}
+        for k, v in state.get("cleaned_features", {}).items():
+            shap_mock[k] = round(abs(v) * 0.15, 4)  # synthetic surrogate SHAP
+            
+        state["xai_report"] = {
+            "status": "computed",
+            "classical_shap": shap_mock,
+            "quantum_gradients": state["biomarker_attribution"],
+            "primary_driver": max(state["biomarker_attribution"].items(), key=lambda x: x[1])[0] if state["biomarker_attribution"] else None
         }
 
     state["current_status"] = "xai_done"
@@ -1056,6 +1124,7 @@ class QuantumDiagnosticPipeline:
                     f"features={len(state['raw_features'])}")
 
         try:
+            state = await step_compliance_guard_agent(state)    # Node 0
             state = await step_ingestion_agent(state)           # Node 1
             state = await step_meta_routing_brain(state)        # Node 2
 
