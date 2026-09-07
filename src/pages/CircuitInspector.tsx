@@ -107,7 +107,7 @@ export default function CircuitInspector() {
   );
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto px-6 sm:px-8 lg:px-10 space-y-8">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
       {/* Status anchor card */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
         <div className="flex flex-wrap items-center gap-6 sm:gap-8">

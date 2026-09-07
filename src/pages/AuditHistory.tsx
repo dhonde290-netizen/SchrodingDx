@@ -23,7 +23,7 @@ export default function AuditHistory() {
   const filteredLogs = LOGS.filter(l => filter === 'all' || l.status === filter);
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto px-6 sm:px-8 lg:px-10 space-y-8">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
       {/* Header Card */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">

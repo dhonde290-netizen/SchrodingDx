@@ -28,7 +28,7 @@ function radarPoint(val: number, maxR: number, idx: number): [number, number] {
   const angle = (idx / N) * 2 * Math.PI - Math.PI / 2;
   return [cx + maxR * val * Math.cos(angle), cy + maxR * val * Math.sin(angle)];
 }
-const cx = 200, cy = 200, maxR = 160;
+const cx = 200, cy = 200, maxR = 125;
 
 function modelToRadar(m: Model): [number, number][] {
   const speedScore = Math.max(0, 1 - m.latency / 200);
@@ -63,7 +63,7 @@ export default function BenchmarkBattleground() {
   const metricFn = (m: Model) => ({ auc: m.auc, f1: m.f1, sens: m.sens })[metricKey];
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto px-6 sm:px-8 lg:px-10 space-y-8">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
       {/* Header */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">

@@ -8,7 +8,7 @@ import {
 
 export default function ClinicianProfile() {
   return (
-    <div className="w-full max-w-[1560px] mx-auto px-6 sm:px-8 lg:px-10 space-y-8">
+    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
       {/* Header & ID Card */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs flex flex-col md:flex-row items-center md:items-start gap-8 relative overflow-hidden">
         {/* Avatar/Badge */}

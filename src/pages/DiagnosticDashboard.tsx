@@ -103,7 +103,7 @@ function PipelineNode({ idx, label, subtitle, status, ms }: NodeProps) {
 
   return (
     <div
-      className={`flex flex-col p-5 rounded-2xl transition-all relative border ${
+      className={`flex flex-col items-center text-center p-3 sm:p-3.5 rounded-2xl transition-all relative border ${
         isActive
           ? 'bg-blue-50/90 border-blue-300 shadow-sm ring-2 ring-blue-500/20'
           : isReady
@@ -111,9 +111,9 @@ function PipelineNode({ idx, label, subtitle, status, ms }: NodeProps) {
           : 'bg-white border-slate-200/80 shadow-xs'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 mb-3">
+      <div className="w-full flex items-center justify-between gap-1 mb-2">
         <span
-          className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold tracking-wide uppercase ${
+          className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold tracking-wide uppercase ${
             isActive
               ? 'bg-blue-600 text-white'
               : isReady
@@ -123,12 +123,12 @@ function PipelineNode({ idx, label, subtitle, status, ms }: NodeProps) {
         >
           {isActive ? 'ACTIVE' : isReady ? 'READY' : 'PASS'}
         </span>
-        <span className="text-xs font-mono text-slate-500">{ms}ms</span>
+        <span className="text-[10px] font-mono text-slate-400">{ms}ms</span>
       </div>
 
-      <div className="flex items-center gap-3 my-1">
+      <div className="flex flex-col items-center gap-1.5 my-0.5">
         <div
-          className={`w-9 h-9 rounded-xl flex items-center justify-center font-mono font-bold text-sm ${
+          className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono font-bold text-xs shrink-0 ${
             isActive
               ? 'bg-blue-600 text-white shadow-sm animate-pulse'
               : isReady
@@ -139,10 +139,10 @@ function PipelineNode({ idx, label, subtitle, status, ms }: NodeProps) {
           {idx}
         </div>
         <div className="flex flex-col">
-          <span className={`text-sm font-semibold ${isActive ? 'text-blue-900' : 'text-slate-800'}`}>
+          <span className={`text-xs font-bold leading-tight ${isActive ? 'text-blue-900' : 'text-slate-800'}`}>
             {label}
           </span>
-          <span className="text-xs text-slate-500">{subtitle}</span>
+          <span className="text-[10px] text-slate-400 leading-tight pt-0.5">{subtitle}</span>
         </div>
       </div>
     </div>
@@ -150,13 +150,13 @@ function PipelineNode({ idx, label, subtitle, status, ms }: NodeProps) {
 }
 
 const NODES: NodeProps[] = [
-  { idx: 0, label: 'Ingest', subtitle: 'Client ZK Redact', status: 'pass', ms: 12 },
-  { idx: 1, label: 'Routing', subtitle: 'Epistatic Classifier', status: 'pass', ms: 4 },
-  { idx: 2, label: 'Encoding', subtitle: 'Bloch Sphere Ry', status: 'pass', ms: 8 },
-  { idx: 3, label: 'Hybrid VQC', subtitle: 'CZ-Ring 3-Layer', status: 'active', ms: 28 },
-  { idx: 4, label: 'Lazy XAI', subtitle: 'Param-Shift Saliency', status: 'pass', ms: 11 },
-  { idx: 5, label: 'Arbitrate', subtitle: 'Bayesian Fusion', status: 'pass', ms: 9 },
-  { idx: 6, label: 'Handoff', subtitle: 'EDI-CRISPR Synthesizer', status: 'ready', ms: 6 },
+  { idx: 0, label: 'Ingest', subtitle: 'ZK-Redact', status: 'pass', ms: 12 },
+  { idx: 1, label: 'Routing', subtitle: 'Classifier', status: 'pass', ms: 4 },
+  { idx: 2, label: 'Encoding', subtitle: 'Bloch Ry', status: 'pass', ms: 8 },
+  { idx: 3, label: 'Hybrid VQC', subtitle: 'CZ-Ring 3L', status: 'active', ms: 28 },
+  { idx: 4, label: 'Lazy XAI', subtitle: 'Param-Shift', status: 'pass', ms: 11 },
+  { idx: 5, label: 'Arbitrate', subtitle: 'Bayesian', status: 'pass', ms: 9 },
+  { idx: 6, label: 'Handoff', subtitle: 'EDI-CRISPR', status: 'ready', ms: 6 },
 ];
 
 export default function DiagnosticDashboard() {
@@ -235,7 +235,7 @@ export default function DiagnosticDashboard() {
   }, [radius, concave, area, texture, smoothness]);
 
   return (
-    <div className="w-full max-w-[1560px] mx-auto px-6 sm:px-8 lg:px-12 space-y-12 sm:space-y-14">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
       {/* ── Top Micro-Telemetry Ticker Ribbon ────────────────────────── */}
       <div className="w-full bg-white/90 backdrop-blur-md px-6 py-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-6 text-slate-600 text-xs font-mono">
