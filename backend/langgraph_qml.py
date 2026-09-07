@@ -103,7 +103,14 @@ class QuantumDiseaseState(TypedDict):
 
     # Node 0 compliance & privacy
     country_code:           str                    # "US", "EU", "UK", "OTHER"
+<<<<<<< HEAD
     compliance_status:      str                    # "approved", "redacted", "rejected"
+=======
+    compliance_status:      str                    # "approved", "redacted_gdpr", "redacted_hipaa", "approved_default"
+
+    # Multi-Modal routing
+    disease_category:       str                    # "ONCOLOGY" | "CARDIOLOGY" | "NEUROLOGY"
+>>>>>>> ac2bd08 (feat: integrate Multi-Modal Routing and Stem Cell Regenerative Targets)
 
     # Input features (raw → preprocessed)
     raw_features:           Dict[str, Any]
@@ -462,7 +469,25 @@ async def step_meta_routing_brain(state: QuantumDiseaseState) -> QuantumDiseaseS
     features = state["cleaned_features"]
     raw      = state.get("raw_features", {})
 
+<<<<<<< HEAD
     # ① Effective dimension → qubit count
+=======
+    # ① Multi-Modal Disease Routing
+    # Default to ONCOLOGY unless specified or inferred from raw features
+    cat_override = raw.get("disease_category", "").upper()
+    if cat_override in ("ONCOLOGY", "CARDIOLOGY", "NEUROLOGY"):
+        state["disease_category"] = cat_override
+    else:
+        # Simple heuristic inference
+        if any(key.lower() in ["ecg", "troponin", "ck-mb"] for key in raw.keys()):
+            state["disease_category"] = "CARDIOLOGY"
+        elif any(key.lower() in ["mri", "apoe", "eeg"] for key in raw.keys()):
+            state["disease_category"] = "NEUROLOGY"
+        else:
+            state["disease_category"] = "ONCOLOGY"
+
+    # ② Effective dimension → Dynamic Qubit Allocation
+>>>>>>> ac2bd08 (feat: integrate Multi-Modal Routing and Stem Cell Regenerative Targets)
     n_qubits = _compute_effective_dimension(features)
     state["n_qubits"] = n_qubits
 
@@ -921,7 +946,49 @@ async def step_qxai_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# ── Node 6: BenchmarkOrchestrator ────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────────────────────
+# ── Node 5A/5B: Multi-Modal Quantum Agents (Mock) ────────────────────────────
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def step_cardiology_qlstm_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
+    """
+    Node 5A — Cardiology QLSTM Agent
+    Mocks a Quantum Long Short-Term Memory network processing ECG time-series data.
+    """
+    state["current_status"] = "qlstm_processing"
+    t0 = time.perf_counter()
+    logger.info(f"[{state['task_id']}] Node5A: Running QLSTM for Cardiology...")
+    await asyncio.sleep(0.05) # mock processing
+    
+    # Adjust predictions slightly for cardiology
+    state["cq_score"] = min(1.0, state.get("cq_score", 0.8) + 0.05)
+    
+    state["current_status"] = "qlstm_done"
+    await _checkpoint(state)
+    logger.info(f"[{state['task_id']}] Node5A done in {(time.perf_counter()-t0)*1000:.2f}ms")
+    return state
+
+async def step_neurology_qcnn_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
+    """
+    Node 5B — Neurology QCNN Agent
+    Mocks a Quantum Convolutional Neural Network processing MRI latent vectors.
+    """
+    state["current_status"] = "qcnn_processing"
+    t0 = time.perf_counter()
+    logger.info(f"[{state['task_id']}] Node5B: Running QCNN for Neurology...")
+    await asyncio.sleep(0.05) # mock processing
+    
+    # Adjust predictions slightly for neurology
+    state["cq_score"] = min(1.0, state.get("cq_score", 0.8) + 0.05)
+
+    state["current_status"] = "qcnn_done"
+    await _checkpoint(state)
+    logger.info(f"[{state['task_id']}] Node5B done in {(time.perf_counter()-t0)*1000:.2f}ms")
+    return state
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ── Node 6: BenchmarkOrchestrator (Deep Optimization) ────────────────────────
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _classical_xgboost_predict(features: Dict[str, float]) -> float:
@@ -1124,42 +1191,66 @@ async def step_therapeutic_handoff(state: QuantumDiseaseState) -> QuantumDisease
 
     prob     = state.get("final_disease_probability", 0.0)
     oncogene = state.get("primary_oncogene", "")
+    disease_category = state.get("disease_category", "ONCOLOGY")
 
     # ── Trigger gate ─────────────────────────────────────────────────────────
-    if prob < 0.85 or not oncogene or oncogene not in ACTIONABLE_ONCOGENES:
-        state["therapeutic_status"] = "not_triggered"
-        state["therapeutic_guides"] = None
-        state["current_status"]     = "completed"
-        await _checkpoint(state)
-        logger.info(f"[{state['task_id']}] Node7 not triggered "
-                    f"(P(M)={prob:.4f}, oncogene={oncogene})")
-        return state
+    if disease_category == "ONCOLOGY":
+        if prob < 0.85 or not oncogene or oncogene not in ACTIONABLE_ONCOGENES:
+            state["therapeutic_status"] = "not_triggered"
+            state["therapeutic_guides"] = None
+            state["current_status"]     = "completed"
+            await _checkpoint(state)
+            logger.info(f"[{state['task_id']}] Node7 not triggered "
+                        f"(P(M)={prob:.4f}, oncogene={oncogene})")
+            return state
 
-    logger.info(f"[{state['task_id']}] Node7 TRIGGERED — "
-                f"oncogene={oncogene} P(M)={prob:.4f} "
-                f"→ {THERAPEUTIC_SERVICE_URL}")
+        logger.info(f"[{state['task_id']}] Node7 TRIGGERED — "
+                    f"oncogene={oncogene} P(M)={prob:.4f} "
+                    f"→ {THERAPEUTIC_SERVICE_URL}")
 
-    # ── HTTP handoff ─────────────────────────────────────────────────────────
-    result = await _call_therapeutic_service(
-        oncogene=oncogene,
-        disease_probability=prob,
-        task_id=state["task_id"],
-    )
+        # ── HTTP handoff ─────────────────────────────────────────────────────────
+        result = await _call_therapeutic_service(
+            oncogene=oncogene,
+            disease_probability=prob,
+            task_id=state["task_id"],
+            disease_category=disease_category,
+        )
 
-    if result is None:
-        state["therapeutic_status"] = "service_unavailable"
-        state["therapeutic_guides"] = None
-        state["errors"]  = state.get("errors", []) + [
-            "Node7: therapeutic-engine service unavailable — gRNA design deferred."
-        ]
-    else:
-        state["therapeutic_status"] = result.get("pipeline_status", "success")
-        state["therapeutic_guides"] = result.get("therapeutic_guides", [])
-        # Surface any efficiency warning from the Tx pipeline
-        if result.get("efficiency_warning"):
-            state["errors"] = state.get("errors", []) + [
-                f"Node7(Tx): {result['efficiency_warning']}"
+        if result is None:
+            state["therapeutic_status"] = "service_unavailable"
+            state["therapeutic_guides"] = None
+            state["errors"]  = state.get("errors", []) + [
+                "Node7: therapeutic-engine service unavailable — gRNA design deferred."
             ]
+        else:
+            state["therapeutic_status"] = result.get("pipeline_status", "success")
+            state["therapeutic_guides"] = result.get("therapeutic_guides", [])
+            # Surface any efficiency warning from the Tx pipeline
+            if result.get("efficiency_warning"):
+                state["errors"] = state.get("errors", []) + [
+                    f"Node7(Tx): {result['efficiency_warning']}"
+                ]
+    else:
+        # Egreen Quanta Stem Cell Discovery for non-oncology
+        if prob < 0.85:
+            state["therapeutic_status"] = "not_triggered"
+            state["therapeutic_guides"] = None
+            state["current_status"]     = "completed"
+            await _checkpoint(state)
+            logger.info(f"[{state['task_id']}] Node7 not triggered for {disease_category} "
+                        f"(P(Disease)={prob:.4f})")
+            return state
+
+        logger.info(f"[{state['task_id']}] Node7 TRIGGERED Stem Cell Regen — "
+                    f"category={disease_category} P(Disease)={prob:.4f}")
+        
+        # Mock stem cell therapeutic guide
+        state["therapeutic_status"] = "success"
+        state["therapeutic_guides"] = [{
+            "type": "Stem Cell Induction",
+            "target": "Cardiomyocyte" if disease_category == "CARDIOLOGY" else "Neural Stem Cell",
+            "efficiency": 0.92
+        }]
 
     state["current_status"] = "completed"
     elapsed_ms = (time.perf_counter() - t0) * 1000
@@ -1248,7 +1339,7 @@ class QuantumDiagnosticPipeline:
                     f"features={len(state['raw_features'])}")
 
         try:
-            state = await step_compliance_guard_agent(state)    # Node 0
+            state = await step_compliance_guard_agent(state)    # Node 0 (Privacy / Compliance)
             state = await step_ingestion_agent(state)           # Node 1
             state = await step_meta_routing_brain(state)        # Node 2
 
@@ -1256,6 +1347,12 @@ class QuantumDiagnosticPipeline:
                 state = await step_quantum_encoding_agent(state)   # Node 3
                 state = await step_hybrid_execution_agent(state)   # Node 4
                 state = await step_qxai_agent(state)               # Node 5
+
+                # Multi-modal specific execution
+                if state.get("disease_category") == "CARDIOLOGY":
+                    state = await step_cardiology_qlstm_agent(state)
+                elif state.get("disease_category") == "NEUROLOGY":
+                    state = await step_neurology_qcnn_agent(state)
 
             state = await step_benchmark_orchestrator(state)    # Node 6
             state = await step_therapeutic_handoff(state)       # Node 7

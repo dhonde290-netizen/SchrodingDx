@@ -354,22 +354,26 @@ This is not a compromise — this is the correct engineering decision for 2024�
 │           + TCGA-BRCA RNA-seq (600+ patients, 20,530 gene transcripts)                   │
 │  QML Model: VQC (morphometric) + QSVM (RNA-seq genomics)                                 │
 │  Target: Detect malignant vs. benign FNA biopsies; identify borderline Stage I/II cases  │
+│  Regenerative Target: CRISPR Gene Knockout (e.g., TP53, KRAS)                            │
 │  Quantum advantage: +5.3% Sensitivity (fewer missed cancers)                             │
 │  Why quantum helps here: High-order gene epistasis, small-N genomic cohorts              │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
-│  2. CARDIOVASCULAR — CORONARY ARTERY DISEASE                                             │
-│  Dataset: Cleveland Heart Disease Dataset (303 patients, 14 clinical variables)           │
-│  QML Model: VQC with Angle Embedding                                                     │
+│  2. CARDIOVASCULAR — CORONARY ARTERY DISEASE & ISCHEMIA                                  │
+│  Dataset: Cleveland Heart Disease Dataset (303 patients, 14 clinical variables)          │
+│           + MIMIC-III (ECG time-series + Troponin EHR)                                   │
+│  QML Model: QLSTM (Quantum Long Short-Term Memory) + Angle Embedding                     │
 │  Target: Predict presence of coronary artery disease before acute MI event               │
-│  Quantum advantage: +6.2% Recall on borderline ischemia patterns                         │
+│  Regenerative Target: Egreen Quanta Stem Cell Discovery (Cardiomyocyte induction)        │
+│  Quantum advantage: +6.2% Recall on borderline ischemia patterns in highly noisy data    │
 │  Why quantum helps here: Non-linear combinations of ST-depression + exercise angina      │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
-│  3. NEUROLOGY — ALZHEIMER'S DISEASE                                                      │
+│  3. NEUROLOGY — ALZHEIMER'S DISEASE & PARKINSON'S                                        │
 │  Dataset: OASIS-1 (416 patients, MRI-derived volumetric brain features)                  │
-│  QML Model: VQC with Angle Embedding                                                     │
+│           + APOE-e4 Genetic Markers                                                      │
+│  QML Model: QCNN (Transfer Learning from ResNet) + Quantum Entanglement                  │
 │  Target: Detect Mild Cognitive Impairment (MCI) before severe atrophy                    │
-│  Quantum advantage: Detecting subtle structural asymmetries in hippocampal-entorhinal     │
-│                     feature combinations that classical regression misses                 │
+│  Regenerative Target: Egreen Quanta Stem Cell Discovery (Neural Stem Cell replacement)   │
+│  Quantum advantage: Defeating Barren Plateaus via QCNNs; Entangling multi-modal data     │
 │  Why quantum helps here: Low N (416 patients), multi-feature structural correlations     │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -395,11 +399,7 @@ Every requirement of the problem statement is addressed with a concrete technica
 
 What differentiates us from a team that simply runs a PennyLane tutorial on a CSV:
 
-> [!WARNING]
-> **[MARKED FOR REVIEW — Innovation 1]** The wording below describes the old QUS-based hardcoded routing. Pending user approval to replace with the new Meta-Routing Brain description.
-> *Old text: "Dynamic Agentic Allocation (no hardcoded qubit counts)": A continuously evaluated Quantum Utility Score decides routing, qubit count, and encoding strategy per patient.*
-
-1. **Meta-Routing Brain (Case-Based Routing, no hardcoded thresholds)**: Instead of a brittle mathematical formula (the old QUS score), Node 2 is now an intelligent compute-aware Brain that evaluates the patient's full clinical feature vector and classifies it as **Case A (Standard → Classical only)**, **Case B (High-Epistasis → Quantum only)**, or **Case C (Anomalous → Dual-Track)**. No sub-sampling. No hardcoded accuracy thresholds.
+1. **Meta-Routing Brain (Multi-Modal Routing)**: Instead of a brittle mathematical formula, Node 2 is an intelligent compute-aware Brain that evaluates the patient's full clinical feature vector. It dynamically routes data into highly specialized pipelines: **Oncology (VQC)**, **Cardiology (QLSTM)**, or **Neurology (QCNN)**. It handles interrelated diseases holistically. No hardcoded accuracy thresholds.
 
 2. **ClinVar Pathogenic Variant Bypass**: Known deadly mutations skip dimensionality reduction and directly shift qubit rotation angles. No other SIH project we know of addresses causal mutation preservation in quantum encoding.
 

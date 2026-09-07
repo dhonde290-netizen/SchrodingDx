@@ -65,13 +65,16 @@ graph TD
 
     subgraph LG["Layer 3: LangGraph State Machine"]
         N1["Node 1\nIngestionAgent"]
-        N2["Node 2\nMeta-Routing Brain\n(Case-Based Routing)"]
+        N2["Node 2\nMeta-Routing Brain\n(Multi-Modal & Case Routing)"]
         N3["Node 3\nQuantumEncodingAgent"]
         N4["Node 4\nHybridExecutionAgent"]
         N5["Node 5\nLazy QXaiAgent\n(On-Demand Only)"]
+        N5A["Node 5A\nCardiology QLSTM Agent\n(Time-Series)"]
+        N5B["Node 5B\nNeurology QCNN Agent\n(Image Latent Vectors)"]
         N6["Node 6\nBenchmarkOrchestrator\n(Dual-Track Arbiter)"]
-        N7["Node 7\nTherapeuticHandoffClient\n(HTTP → crispr-engine :8002)"]
+        N7["Node 7\nTherapeuticHandoffClient\n(CRISPR / Stem Cell Regen)"]
         CrispEngine(["EDI-CRISPR-Therapeutic\nmicroservice\n(separate repo)"])
+        EgreenQuanta(["Egreen Quanta\nStem Cell Discovery\n(Mock Service)"])
         State[("QuantumDiseaseState\n(shared dict, all nodes read/write)")]
     end
 
@@ -94,11 +97,16 @@ graph TD
     Portal --> Ingest_EP --> N1
     N1 --> N2
     N2 -->|Case A: Standard| N6
-    N2 -->|Case B: High-Epistasis| N3
-    N2 -->|Case C: Borderline| N3 & N6
+    N2 -->|Case B/C: Oncology| N3
+    N2 -->|Case B/C: Cardiology| N5A
+    N2 -->|Case B/C: Neurology| N5B
     N3 --> N4 --> N6
+    N5A --> N6
+    N5B --> N6
     N6 -->|"oncogene detected"| N7
-    N7 -->|"HTTP POST /api/therapeutic/design"| CrispEngine
+    N6 -->|"cardio/neuro target"| N7
+    N7 -->|"ONCOLOGY: HTTP POST /api/therapeutic/design"| CrispEngine
+    N7 -->|"CARDIO/NEURO: Stem Cell Induction"| EgreenQuanta
     N7 -->|"service_unavailable (graceful)"| RiskCard
 
     N5 -.->|On Demand| N4
@@ -170,13 +178,14 @@ graph TD
 
 **Step 2A — Full-Vector Clinical Profiling & Case-Based Routing**
 
-Instead of naive mathematical thresholds, the Brain evaluates the full patient feature vector for "Clinical Complexity" (e.g., feature cross-correlation, Mahalanobis distance, and epistasis markers) to map the diagnostic request to a specific **Case Type**:
+Instead of naive mathematical thresholds, the Brain evaluates the full patient feature vector for "Clinical Complexity" and "Disease Modality" to map the diagnostic request to a specific **Case Type**:
 
-| Clinical Case Type | Data Characteristic | Routing Decision | Justification |
+| Clinical Modality | Data Characteristic | Routing Decision | Justification |
 |---|---|---|---|
+| **Oncology (Breast/Lung)** | High-Epistasis genomics or morphology. | **Quantum VQC/QSVM (Nodes 3/4)** | Classical models fail on tangled, interacting biomarkers. The data requires Hilbert space projection. |
+| **Cardiology (Coronary)** | Time-series ECG data. | **Quantum LSTM (Node 5A)** | QLSTM excels at temporal sequence modeling using quantum memory states. |
+| **Neurology (Alzheimer's)** | MRI image latent vectors. | **Quantum CNN (Node 5B)** | QCNN with ResNet transfer learning handles spatial hierarchy in NISQ devices. |
 | **Case A: Standard / Orthogonal** | Clear clinical signals, low feature cross-correlation. | **Classical Only (XGBoost)** | Standard vitals or distinct tumor geometries can be solved perfectly by classical trees in $< 0.1\text{s}$. |
-| **Case B: High-Epistasis / Entangled** | Dense multi-morbidity, highly correlated genomics. | **Quantum Only (VQC/QSVM)** | Classical models fail on tangled, interacting biomarkers. The data requires Hilbert space projection. |
-| **Case C: Anomalous / Borderline** | Conflicting signals, rare presentation. | **Dual-Track (Run Both)** | The Brain refuses to guess on anomalies. Both pipelines execute asynchronously. Node 6 arbitrates the winner. |
 
 **Step 2B — Dynamic Qubit Provisioning**
 
@@ -468,23 +477,30 @@ The 70/15/15 weighting reflects quantum's validated accuracy advantage while kee
 ---
 
 ### ────────────────────────────────────────────────────────────────
-### 🧬 NODE 7: CRISPR Therapeutic Handoff (Detect-to-Treat Bridge)
+### 🧬 NODE 7: Therapeutic Handoff (CRISPR & Stem Cell Regen)
 ### ────────────────────────────────────────────────────────────────
 
 > [!IMPORTANT]
-> Node 7's logic lives in a **separate standalone repository** (`EDI-CRISPR-Therapeutic`). The `step_therapeutic_handoff()` function in `langgraph_engine.py` is a **lightweight HTTP client** (`TherapeuticHandoffClient`) that calls `POST /api/therapeutic/design` on the `crispr-engine` container (port 8002). See Doc 14 for the full project separation plan.
+> Node 7's Oncology logic lives in a **separate standalone repository** (`EDI-CRISPR-Therapeutic`). The `step_therapeutic_handoff()` function in `langgraph_engine.py` is a **lightweight HTTP client** (`TherapeuticHandoffClient`) that routes to the appropriate restorative model.
 
-**What it does in one sentence**: Fires an HTTP request to the CRISPR Therapeutic Engine microservice — which designs, ranks, and safety-scores gRNA candidates for the detected oncogene using a 3-tier quantum chemistry pipeline.
+**What it does in one sentence**: Acts as a Detect-to-Treat Bridge, routing Oncology cases to a CRISPR gRNA designer, and Cardiology/Neurology cases to the Egreen Quanta Stem Cell Discovery model.
 
 #### Trigger Condition
 
 ```python
 ACTIONABLE_ONCOGENES = {"KRAS", "EGFR", "BRCA1", "BRCA2", "TP53", "BRAF", "ALK"}
 
-if final_disease_probability >= 0.85 and primary_oncogene in ACTIONABLE_ONCOGENES:
-    # → fires HTTP handoff
+if disease_category == "ONCOLOGY":
+    if final_disease_probability >= 0.85 and primary_oncogene in ACTIONABLE_ONCOGENES:
+        # → fires HTTP handoff to CRISPR Engine
+    else:
+        therapeutic_status = "not_triggered"
 else:
-    therapeutic_status = "not_triggered"   # pipeline still completes
+    # Egreen Quanta Stem Cell Discovery for non-oncology
+    if final_disease_probability >= 0.85:
+        # → fires handoff to Egreen Quanta Stem Cell Model
+    else:
+        therapeutic_status = "not_triggered"
 ```
 
 #### Inputs (sent as HTTP POST body)

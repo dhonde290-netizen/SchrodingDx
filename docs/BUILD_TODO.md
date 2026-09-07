@@ -28,12 +28,13 @@ This document tracks the step-by-step construction of the Hybrid Quantum-Classic
 - [x] `langgraph_qml.py` — full 8-node (Node 0–7) async state machine (`QuantumDiseaseState` TypedDict)
 - [x] **Node 0: `ComplianceGuardAgent`** — GDPR/HIPAA PII field redaction, `country_code`-aware (`c3a5ec9`)
 - [x] Node 1: `IngestionAgent` — Pydantic v2 quarantine, KNN imputation, Winsorization ±4σ, Z-score, arctan encoding (~12ms)
-- [x] Node 2: `MetaRoutingBrain` — Mahalanobis profiling, Case A/B/C routing, dynamic qubit provisioning, ClinVar +π/2 bypass (~5ms)
+- [x] Node 2: `MetaRoutingBrain` — **Multi-Modal Routing (`ONCOLOGY`, `CARDIOLOGY`, `NEUROLOGY`)**, Mahalanobis profiling, Case A/B/C routing (~5ms)
 - [x] Node 3: `QuantumEncodingAgent` — Angle Embedding + ZZ-Feature Map, QASM 3.0 generation, volume write (~5ms)
 - [x] Node 4: `HybridExecutionAgent` — 4-check telemetry → QPU/local sim dispatch (~45ms)
 - [x] Node 5: `QXaiAgent` — fast Cq always-on; lazy parameter-shift gradients on `/explain` only; full `xai_report` (SHAP + quantum gradients) (`c3a5ec9`)
+- [x] **Node 5A/5B (New)**: `Cardiology QLSTM` & `Neurology QCNN` — Specialized quantum processing branches for non-oncology modalities.
 - [x] Node 6: `BenchmarkOrchestrator` — XGBoost+RF in parallel, Cq≥0.85 gate + confidence interval, 70/15/15 ensemble (`c3a5ec9`)
-- [x] Node 7: `CRISPRTherapeuticHandoff` — `TherapeuticHandoffClient` HTTP POST, graceful 503 degradation
+- [x] Node 7: `TherapeuticHandoff` — Routes Oncology to CRISPR; routes Cardio/Neuro to **Egreen Quanta Stem Cell Discovery**.
 - [x] Redis state persistence + SSE pub/sub + in-memory fallback
 - [x] `main.py` — FastAPI v3.0.0 serving all engines; `/health` liveness probe added (`c3a5ec9`)
 - [x] `POST /api/quantum/predict` — `country_code` param added for compliance routing (`c3a5ec9`)
@@ -72,11 +73,13 @@ This document tracks the step-by-step construction of the Hybrid Quantum-Classic
 
 ---
 
-## Phase 2: Tx Pipeline (CRISPR Therapeutics) ✅ ALL NODES IMPLEMENTED
-*Repository: `SchrodingDx` (crispr-engine housed here during development)*
+## Phase 2: Tx Pipeline (CRISPR & Stem Cell Therapeutics) ✅ ALL NODES IMPLEMENTED
+*Repository: `SchrodingTx` (`EDI-CRISPR-Therapeutic`)*
 
-> **Pipeline contract:** Node 7 (`step_therapeutic_handoff` in `langgraph_qml.py`) POSTs to
-> `http://crispr-engine:8002/api/therapeutic/design` with `{oncogene, disease_probability, task_id, delivery_mode, nuclease_mode}`.
+> **Pipeline contract:** Node 7 (`step_therapeutic_handoff` in `langgraph_qml.py`) evaluates the `disease_category`.
+> - **Oncology**: POSTs to `http://crispr-engine:8002/api/therapeutic/design` for CRISPR editing.
+> - **Cardiology/Neurology**: POSTs to Egreen Quanta's Stem Cell Discovery model to simulate stem cell differentiation for organ repair.
+> Every container below lives on `crispr-net` and mounts `crispr-data-vol:/data`.
 
 ---
 

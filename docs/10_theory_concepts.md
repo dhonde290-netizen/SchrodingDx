@@ -315,4 +315,27 @@ $$|\gamma, \beta\rangle = U_B(\beta_p) U_C(\gamma_p) \cdots U_B(\beta_1) U_C(\ga
 > See **Doc 14** for the `EDI-CRISPR-Therapeutic` repo structure where this pipeline is implemented.
 
 ---
+
+## 8. Multi-Modal Disease Routing & Stem Cell Discovery
+
+To become a universal disease detection engine, SchrodingDx extends beyond Oncology by utilizing Specialized Quantum Feature Extractors for **Cardiology** and **Neurology**.
+
+### 8.1 Quantum Long Short-Term Memory (QLSTM) for Cardiology
+- **How it works:** Classical LSTMs use neural network layers for their internal "forget", "input", and "output" gates to process time-series data. A **QLSTM** replaces these classical layers with Variational Quantum Circuits (VQCs). 
+- **Pipeline Impact:** When diagnosing cardiovascular issues, we process highly noisy, periodic ECG/EKG time-series data alongside static EHR (Troponin levels). QLSTMs excel at finding hidden, long-range dependencies in extremely noisy environments, detecting subtle arrhythmias days before classical models.
+- **Data Encoding:** Periodic ECG data is embedded using a **ZZ-Feature Map** (to mathematically capture periodic frequencies natively), while tabular data uses Angle Embedding.
+
+### 8.2 Quantum Convolutional Neural Networks (QCNN) via Transfer Learning for Neurology
+- **How it works:** Directly loading a high-dimensional 3D MRI brain scan into a NISQ quantum computer is impossible due to qubit constraints. We use **Transfer Learning**: a classical ResNet (CNN) compresses the MRI into a dense 16-dimensional latent vector. This vector is then fed into a QCNN for classification.
+- **Pipeline Impact:** For Alzheimer's and Parkinson's diagnosis, the QCNN analyzes the complex spatial patterns of neurodegeneration. Crucially, QCNN architectures naturally avoid the **Barren Plateau** problem (vanishing gradients), ensuring the model reliably converges during training.
+
+### 8.3 Quantum Multi-Modal Entanglement
+- **How it works:** When a patient's case involves both imaging and genetic markers (e.g., an MRI scan + the APOE-e4 gene), classical models struggle to cross-reference them effectively. We load the MRI latent vector onto one set of qubits and the genetic markers onto another, then apply **CNOT (Controlled-NOT)** gates to entangle them.
+- **Pipeline Impact:** The quantum model evaluates the joint probability distribution of the genes and the brain structure simultaneously, drastically reducing false positives.
+
+### 8.4 "Egreen Quanta" Stem Cell Integration (Regenerative Handoff)
+- **How it works:** For Oncology, our platform hands off to a CRISPR gene-editing engine. However, for severe Cardiology (Heart Attacks) and Neurology (Alzheimer's), the tissue is dead. The platform hands off to the **Egreen Quanta Stem Cell QNN**.
+- **Pipeline Impact:** The QNN analyzes the patient's single-cell RNA sequencing (scRNA-seq) to identify the precise molecular triggers needed to differentiate induced pluripotent stem cells (iPSCs) into healthy replacement cells (e.g., Cardiomyocytes or Neural Stem Cells). This provides a complete detect-to-cure pipeline.
+
+---
 *This document will be continuously updated as new terms and concepts are discussed.*
