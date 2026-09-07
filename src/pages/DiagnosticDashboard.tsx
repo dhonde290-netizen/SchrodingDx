@@ -7,9 +7,6 @@ import {
   Lock,
   UploadCloud,
   Play,
-  Pause,
-  FastForward,
-  RotateCcw,
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
@@ -419,7 +416,6 @@ export default function DiagnosticDashboard() {
   /* LangGraph Real-Time Pipeline State */
   const [activeNodeIdx, setActiveNodeIdx] = useState<number>(3);
   const [selectedInspectNode, setSelectedInspectNode] = useState<number>(3);
-  const [liveAutoCycle, setLiveAutoCycle] = useState<boolean>(false);
   const [nodeLiveMs, setNodeLiveMs] = useState<number>(28.6);
 
   /* Run state */
@@ -429,28 +425,6 @@ export default function DiagnosticDashboard() {
   const [patientUuid, setPatientUuid] = useState(config.patientUuid);
   const [pipelineWidth, setPipelineWidth] = useState(57);
   const [copiedFasta, setCopiedFasta] = useState(false);
-  const [copiedTensor, setCopiedTensor] = useState(false);
-
-  /* Step next node manually */
-  const stepNextNode = () => {
-    setActiveNodeIdx(prev => {
-      const next = (prev + 1) % 7;
-      setSelectedInspectNode(next);
-      setPipelineWidth(Math.round(((next + 1) / 7) * 100));
-      setWallclock((18 + next * 9.5 + Math.random() * 4).toFixed(1) + ' ms');
-      setNodeLiveMs(Number((PIPELINE_NODES_SPEC[next].defaultMs + (Math.random() * 2 - 1)).toFixed(1)));
-      return next;
-    });
-  };
-
-  /* Reset pipeline to Node 0 */
-  const resetPipeline = () => {
-    setActiveNodeIdx(0);
-    setSelectedInspectNode(0);
-    setPipelineWidth(14);
-    setWallclock('12.4 ms');
-    setNodeLiveMs(PIPELINE_NODES_SPEC[0].defaultMs);
-  };
 
   /* Real-time micro-fluctuations on active node latency */
   useEffect(() => {
@@ -463,22 +437,6 @@ export default function DiagnosticDashboard() {
     }, 600);
     return () => clearInterval(timer);
   }, [activeNodeIdx]);
-
-  /* Auto-cycle real-time simulation */
-  useEffect(() => {
-    if (!liveAutoCycle) return;
-    const interval = setInterval(() => {
-      setActiveNodeIdx(prev => {
-        const next = (prev + 1) % 7;
-        setSelectedInspectNode(next);
-        setPipelineWidth(Math.round(((next + 1) / 7) * 100));
-        setWallclock((18 + next * 9.5 + Math.random() * 4).toFixed(1) + ' ms');
-        setNodeLiveMs(Number((PIPELINE_NODES_SPEC[next].defaultMs + (Math.random() * 2 - 1)).toFixed(1)));
-        return next;
-      });
-    }, 1400);
-    return () => clearInterval(interval);
-  }, [liveAutoCycle]);
 
   /* Switch specialty handler */
   const handleSpecialtyChange = (newSpecialty: ClinicalSpecialty) => {
@@ -512,7 +470,6 @@ export default function DiagnosticDashboard() {
 
   const runQuantum = useCallback(async () => {
     setRunning(true);
-    setLiveAutoCycle(false);
 
     // Sequential real-time execution stepping across nodes 0 through 6
     for (let i = 0; i <= 6; i++) {
@@ -943,11 +900,11 @@ export default function DiagnosticDashboard() {
       <div
         className="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-10 lg:p-12 shadow-sm space-y-6 transition-all duration-500"
         style={{
-          boxShadow: running || liveAutoCycle ? `0 4px 25px -4px ${config.theme.ambientGlow}` : undefined,
+          boxShadow: running ? `0 4px 25px -4px ${config.theme.ambientGlow}` : undefined,
         }}
       >
-        {/* Card Header & Real-Time Action Bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+        {/* Card Header & Wallclock */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600">
               <Activity className="w-4 h-4 text-blue-600" />
@@ -959,14 +916,6 @@ export default function DiagnosticDashboard() {
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
                   REAL-TIME PIPELINE EXECUTING
-                </span>
-              ) : liveAutoCycle ? (
-                <span
-                  className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold text-white shadow-2xs"
-                  style={{ backgroundColor: config.theme.primaryHex }}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
-                  LIVE CYCLE ACTIVE
                 </span>
               ) : (
                 <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -991,76 +940,12 @@ export default function DiagnosticDashboard() {
             </div>
           </div>
 
-          {/* Interactive Controls & Wallclock */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 self-start lg:self-auto">
-            <button
-              type="button"
-              onClick={runQuantum}
-              disabled={running}
-              className="px-3 py-1.5 rounded-xl text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95 disabled:opacity-50"
-              style={{ backgroundColor: config.theme.primaryHex }}
-              title="Execute full quantum pipeline sequence from Node 0 to 6"
-            >
-              {running ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Play className="w-3.5 h-3.5 fill-current" />
-              )}
-              Run Pipeline
-            </button>
-
-            <button
-              type="button"
-              onClick={stepNextNode}
-              disabled={running}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-mono font-bold flex items-center gap-1.5 transition-all border border-slate-200 shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50"
-              title="Advance single state machine transition"
-            >
-              <FastForward className="w-3.5 h-3.5 text-slate-600" />
-              Step Node
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setLiveAutoCycle(prev => !prev)}
-              disabled={running}
-              className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all border shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 ${
-                liveAutoCycle
-                  ? 'bg-blue-50 text-blue-700 border-blue-200'
-                  : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 border-slate-200'
-              }`}
-              style={liveAutoCycle ? { color: config.theme.primaryHex, borderColor: `${config.theme.primaryHex}40` } : {}}
-              title="Toggle automatic real-time node cycle"
-            >
-              {liveAutoCycle ? (
-                <>
-                  <Pause className="w-3.5 h-3.5" />
-                  Pause Cycle
-                </>
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5" />
-                  Auto Cycle
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={resetPipeline}
-              disabled={running}
-              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 transition-all border border-slate-200 shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50"
-              title="Reset state machine to Node 0"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-
-            <div className="flex items-center gap-1.5 text-xs font-mono bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-              <span className="text-slate-400">Wallclock:</span>
-              <span className="font-bold" style={{ color: config.theme.primaryHex }}>
-                {wallclock}
-              </span>
-            </div>
+          {/* Wallclock */}
+          <div className="flex items-center gap-2 text-xs font-mono bg-slate-50 px-3.5 py-1.5 rounded-xl border border-slate-200 self-start sm:self-auto">
+            <span className="text-slate-400">Wallclock:</span>
+            <span className="font-bold" style={{ color: config.theme.primaryHex }}>
+              {wallclock}
+            </span>
           </div>
         </div>
 
@@ -1139,40 +1024,7 @@ export default function DiagnosticDashboard() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {selectedInspectNode !== activeNodeIdx && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedInspectNode(activeNodeIdx)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shadow-2xs transition-all active:scale-95 cursor-pointer"
-                >
-                  Focus Active (Node {activeNodeIdx})
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(PIPELINE_NODES_SPEC[selectedInspectNode].details.targetTensor);
-                  setCopiedTensor(true);
-                  setTimeout(() => setCopiedTensor(false), 2000);
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 shadow-2xs flex items-center gap-1 transition-all active:scale-95 cursor-pointer"
-                title="Copy state tensor description"
-              >
-                {copiedTensor ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-slate-500" />
-                    Copy Tensor
-                  </>
-                )}
-              </button>
-
+            <div className="flex items-center gap-2">
               <span
                 className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase flex items-center gap-1.5 ${
                   selectedInspectNode === activeNodeIdx
