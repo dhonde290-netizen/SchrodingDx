@@ -198,12 +198,12 @@ async def _checkpoint(state: QuantumDiseaseState) -> None:
 def _knn_impute(features: Dict[str, Any], k: int = 5) -> Dict[str, float]:
     """
     KNN imputation for missing values.
-    Strategy: replace None/NaN with the median of the k nearest synthetic
-    cohort neighbours (approximated here as the mean of known values for the
-    same feature group, since we have no real training cohort loaded at startup).
+    Currently uses global-mean imputation as a safe in-process fallback.
 
-    In production this would call the preprocessor microservice; this fallback
-    ensures the pipeline never crashes on a missing value.
+    NOTE: the ``k`` parameter is reserved for future use — when this node is
+    wired to the preprocessor microservice it will perform true K-nearest
+    neighbour imputation using a pre-loaded patient cohort matrix.
+    # TODO: replace global-mean fallback with a real KNN call to preprocessor.
     """
     numeric: Dict[str, float] = {}
     known_vals: List[float] = []
@@ -234,8 +234,7 @@ def _winsorize(features: Dict[str, float], sigma: float = 4.0) -> Dict[str, floa
     vals = list(features.values())
     mu   = sum(vals) / len(vals)
     if _NUMPY_AVAILABLE:
-        import numpy as np
-        std = float(np.std(vals)) or 1.0
+        std = float(np.std(vals)) or 1.0  # np imported at module level
     else:
         variance = sum((v - mu) ** 2 for v in vals) / len(vals)
         std = math.sqrt(variance) or 1.0
@@ -245,17 +244,18 @@ def _winsorize(features: Dict[str, float], sigma: float = 4.0) -> Dict[str, floa
 
 
 def _z_score_to_angles(features: Dict[str, float]) -> List[float]:
-    """Z-score normalise then map to [-π, π] for qubit angle encoding."""
+    """Z-score normalise then map to the full (-π, π) range for qubit angle encoding."""
     vals = list(features.values())
     if not vals:
         return []
     mu = sum(vals) / len(vals)
     if _NUMPY_AVAILABLE:
-        import numpy as np
-        std = float(np.std(vals)) or 1.0
+        std = float(np.std(vals)) or 1.0  # np imported at module level
     else:
         std = math.sqrt(sum((v - mu) ** 2 for v in vals) / len(vals)) or 1.0
-    return [math.atan((v - mu) / std) for v in vals]  # arctan keeps in (-π/2, π/2)
+    # Multiply by 2 to scale from arctan's (-π/2, π/2) to the full (-π, π) range,
+    # utilising the complete Ry rotation arc for maximum qubit dynamic range.
+    return [2.0 * math.atan((v - mu) / std) for v in vals]
 
 
 async def step_ingestion_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
@@ -271,6 +271,17 @@ async def step_ingestion_agent(state: QuantumDiseaseState) -> QuantumDiseaseStat
 
     raw = state.get("raw_features", {})
     warnings: List[str] = []
+
+    # ── Guard: empty feature dict ────────────────────────────────────────────
+    if not raw:
+        warnings.append("Node1: raw_features is empty — pipeline will produce zero-angle encoding.")
+        state["feature_warnings"] = warnings
+        state["cleaned_features"] = {}
+        state["angular_features"] = []
+        state["current_status"]   = "ingested"
+        await _checkpoint(state)
+        logger.warning(f"[{state['task_id']}] Node1: empty raw_features — skipping normalisation.")
+        return state
 
     # ① Schema quarantine — flag non-numeric and out-of-range but don't crash
     quarantined: Dict[str, Any] = {}
@@ -446,7 +457,7 @@ def _build_angle_embedding_circuit(angles: List[float], n_qubits: int) -> str:
         "OPENQASM 3.0;",
         'include "stdgates.inc";',
         f"qubit[{n_qubits}] q;",
-        f"// Angle Embedding — {n_qubits} qubits, depth 1",
+        f"// Angle Embedding — {n_qubits} qubits, Ry layer + 3 CNOT entangling rings (total depth 1 + 3×{n_qubits})",
     ]
     padded = (angles + [0.0] * n_qubits)[:n_qubits]
     for i, theta in enumerate(padded):
@@ -488,6 +499,13 @@ def _build_zz_feature_map_circuit(angles: List[float], n_qubits: int) -> str:
     return "\n".join(lines)
 
 
+def _write_qasm_file(path: str, content: str) -> None:
+    """Blocking QASM file writer — always called via asyncio.to_thread, never directly."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(content)
+
+
 async def step_quantum_encoding_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
     """
     Node 3 — QuantumEncodingAgent (~5ms)
@@ -518,21 +536,20 @@ async def step_quantum_encoding_agent(state: QuantumDiseaseState) -> QuantumDise
 
     state["qasm_string"] = qasm
 
-    # Write to shared volume if available
-    qasm_dir = f"/data/qasm/{state['task_id']}"
+    # Write to shared volume if available — non-blocking via asyncio.to_thread
+    qasm_path = f"/data/qasm/{state['task_id']}/circuit.qasm"
     try:
-        os.makedirs(qasm_dir, exist_ok=True)
-        qasm_path = os.path.join(qasm_dir, "circuit.qasm")
-        with open(qasm_path, "w") as f:
-            f.write(qasm)
-        state["circuit_svg_path"] = qasm_path.replace(".qasm", ".svg")
+        await asyncio.to_thread(_write_qasm_file, qasm_path, qasm)
     except OSError:
         pass  # Volume not mounted locally — no crash
+    # SVG rendering is not yet implemented; setting a dangling path is misleading.
+    # TODO: generate circuit SVG via a PennyLane / Qiskit circuit visualiser.
+    state["circuit_svg_path"] = None
 
     state["current_status"] = "encoded"
     await _checkpoint(state)
     logger.info(f"[{state['task_id']}] Node3 done in {(time.perf_counter()-t0)*1000:.1f}ms "
-                f"strategy={strategy} qasm_lines={qasm.count(chr(10))}")
+                f"strategy={strategy} qasm_lines={len(qasm.splitlines())}")
     return state
 
 
@@ -567,20 +584,35 @@ def _telemetry_check_faulty_qubits(n_qubits: int) -> bool:
     return True
 
 
-def _run_local_simulator(qasm: str, n_qubits: int) -> Dict[str, Any]:
+def _run_local_simulator(
+    qasm: str,
+    n_qubits: int,
+    angles: Optional[List[float]] = None,
+    task_id: str = "",
+) -> Dict[str, Any]:
     """
     Execute circuit on local pennylane-lightning (C++ AVX-512).
     Falls back to pure Python default.qubit if lightning is unavailable.
     Returns Pauli-Z expectations and state purity estimate.
     Latency: 35–50ms on 8-core machine with AVX-512.
+
+    Args:
+        qasm:     QASM 3.0 string (used for metadata / future transpilation).
+        n_qubits: Number of qubits in the circuit.
+        angles:   Angular features from Node 1 applied as Ry gates before
+                  measurement. If None the zero state is measured (unit test mode).
+        task_id:  Used to seed the no-PennyLane fallback RNG so each patient
+                  receives distinct synthetic results.
     """
+    padded_angles = ((angles or []) + [0.0] * n_qubits)[:n_qubits]
+
     if not _PENNYLANE_AVAILABLE:
-        # Pure-Python fallback: return synthetic expectations
+        # Per-task deterministic fallback — distinct result per patient
         import random as _random
-        _random.seed(42)
+        _rng = _random.Random(task_id or "fallback")
         return {
-            "pauli_z": [round(_random.uniform(-1, 1), 4) for _ in range(n_qubits)],
-            "purity":  round(_random.uniform(0.7, 1.0), 4),
+            "pauli_z": [round(_rng.uniform(-1, 1), 4) for _ in range(n_qubits)],
+            "purity":  round(_rng.uniform(0.7, 1.0), 4),
             "backend": "python_fallback",
         }
 
@@ -591,8 +623,16 @@ def _run_local_simulator(qasm: str, n_qubits: int) -> Dict[str, Any]:
 
     @qml.qnode(dev)
     def circuit():
-        # Re-encode using PennyLane ops from QASM angles if available
-        # Simplified: use angle embedding on angular_features
+        # Apply angle embedding from Node 1 angular features.
+        # Fix: previously this qnode was empty (measured the |0⟩^n ground state),
+        # causing all ⟨Z_j⟩ = +1.0 regardless of patient data. Now the encoding
+        # from Node 3 is correctly reproduced in the simulator.
+        for i, theta in enumerate(padded_angles):
+            qml.RY(theta, wires=i)
+        # Strongly entangling layers — 3 CNOT rings (mirrors the QASM circuit)
+        for layer in range(3):
+            for i in range(n_qubits):
+                qml.CNOT(wires=[i, (i + 1 + layer) % n_qubits])
         return [qml.expval(qml.PauliZ(i)) for i in range(n_qubits)]
 
     try:
@@ -627,24 +667,24 @@ async def step_hybrid_execution_agent(state: QuantumDiseaseState) -> QuantumDise
     state["current_status"] = "executing"
     t0 = time.perf_counter()
 
-    n_qubits = state["n_qubits"]
+    n_qubits = state["n_qubits"]  # already capped to QB_MAX by Node 2
     qasm     = state["qasm_string"]
 
-    # ── Memory wall protection ───────────────────────────────────────────────
-    n_qubits = min(n_qubits, QB_MAX)  # hard cap: 2^12 = 4096 complex numbers ~ 65 KB max
-    state["n_qubits"] = n_qubits
-
-    # ── 4 deterministic telemetry checks (~10ms) ─────────────────────────────
-    checks: Dict[str, bool] = {}
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        fut_tcp   = pool.submit(_telemetry_check_tcp)
-        fut_queue = pool.submit(_telemetry_check_queue_depth)
-        fut_gate  = pool.submit(_telemetry_check_gate_error)
-        fut_qubit = pool.submit(_telemetry_check_faulty_qubits, n_qubits)
-        checks["tcp_reachable"]     = fut_tcp.result(timeout=1.0)
-        checks["queue_depth_ok"]    = fut_queue.result(timeout=1.0)
-        checks["gate_error_ok"]     = fut_gate.result(timeout=1.0)
-        checks["faulty_qubit_free"] = fut_qubit.result(timeout=1.0)
+    # ── 4 deterministic telemetry checks (concurrent, non-blocking) ──────────
+    # asyncio.to_thread offloads each blocking I/O check without stalling the
+    # event loop (replaces ThreadPoolExecutor.result() which blocked for ≤1s).
+    _tcp, _queue, _gate, _qubits = await asyncio.gather(
+        asyncio.to_thread(_telemetry_check_tcp),
+        asyncio.to_thread(_telemetry_check_queue_depth),
+        asyncio.to_thread(_telemetry_check_gate_error),
+        asyncio.to_thread(_telemetry_check_faulty_qubits, n_qubits),
+    )
+    checks: Dict[str, bool] = {
+        "tcp_reachable":     _tcp,
+        "queue_depth_ok":    _queue,
+        "gate_error_ok":     _gate,
+        "faulty_qubit_free": _qubits,
+    }
 
     state["telemetry_checks"] = checks
     all_pass = all(checks.values())
@@ -653,13 +693,13 @@ async def step_hybrid_execution_agent(state: QuantumDiseaseState) -> QuantumDise
         # Cloud QPU dispatch (async, non-blocking — would await result via webhook in production)
         logger.info(f"[{state['task_id']}] All 4 telemetry checks PASS — dispatching to cloud QPU")
         # For now, still run locally (cloud QPU integration requires Qiskit Runtime SDK)
-        result = _run_local_simulator(qasm, n_qubits)
+        result = _run_local_simulator(qasm, n_qubits, state.get("angular_features"), state["task_id"])
         result["backend"] = "ibm_quantum_runtime"
         state["execution_backend"] = "ibm_quantum"
     else:
         reason = [k for k, v in checks.items() if not v]
         logger.info(f"[{state['task_id']}] Telemetry FAIL ({reason}) → pennylane-lightning fallback")
-        result = _run_local_simulator(qasm, n_qubits)
+        result = _run_local_simulator(qasm, n_qubits, state.get("angular_features"), state["task_id"])
         state["execution_backend"] = "lightning.qubit"
 
     state["pauli_z_expectations"] = result["pauli_z"]
