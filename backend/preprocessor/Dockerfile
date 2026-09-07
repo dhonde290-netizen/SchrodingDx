@@ -30,16 +30,23 @@ COPY --from=builder /install /usr/local
 COPY main.py .
 COPY src/ ./src/
 
+# Non-root user — created BEFORE setting ownership
+RUN adduser --disabled-password --gecos "" appuser \
+ && chown -R appuser:appuser /app
+
+# Standard Python container flags
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app
+
 # Internal-only service — no host exposure
 EXPOSE 8003
+
+USER appuser
 
 # Health check — Docker Compose waits for this before starting dependents
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')" \
     || exit 1
-
-# Non-root user for security
-RUN adduser --disabled-password --gecos "" appuser
-USER appuser
 
 ENTRYPOINT ["python", "main.py"]
