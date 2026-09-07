@@ -1675,8 +1675,11 @@ class QuantumDiagnosticPipeline:
     @classmethod
     async def run_full(cls, state: QuantumDiseaseState) -> QuantumDiseaseState:
         """
-        Execute the complete 7-node pipeline.
-        Node routing respects the Case A shortcut (skips Nodes 3-5).
+        Execute the complete 9-node pipeline.
+        Oncology: 0→1→2→3→4→5→6→7
+        Cardiology: 0→1→2→3*→4*→5*→5A→6→7 (* skipped for Case A)
+        Neurology:  0→1→2→3*→4*→5*→5B→6→7 (* skipped for Case A)
+        Nodes 5A/5B always run for their disease_category regardless of case_type.
         Each node updates STATE_CHECKPOINT_DB via _checkpoint() for SSE streaming.
         """
         t0 = time.perf_counter()
@@ -1694,11 +1697,15 @@ class QuantumDiagnosticPipeline:
                 state = await step_hybrid_execution_agent(state)   # Node 4
                 state = await step_qxai_agent(state)               # Node 5
 
-                # Multi-modal specific execution
-                if state.get("disease_category") == "CARDIOLOGY":
-                    state = await step_cardiology_qlstm_agent(state)
-                elif state.get("disease_category") == "NEUROLOGY":
-                    state = await step_neurology_qcnn_agent(state)
+            # Nodes 5A/5B run for ALL case types for their disease category.
+            # They carry their own VQC circuits (with classical surrogates) and
+            # do NOT depend on Nodes 3-4 outputs. Even Case A patients get
+            # full domain-specific cardiology/neurology quantum evaluation.
+            disease_cat = state.get("disease_category", "ONCOLOGY")
+            if disease_cat == "CARDIOLOGY":
+                state = await step_cardiology_qlstm_agent(state)    # Node 5A
+            elif disease_cat == "NEUROLOGY":
+                state = await step_neurology_qcnn_agent(state)      # Node 5B
 
             state = await step_benchmark_orchestrator(state)    # Node 6
             state = await step_therapeutic_handoff(state)       # Node 7
