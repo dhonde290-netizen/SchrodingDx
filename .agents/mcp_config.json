@@ -6,6 +6,12 @@
         "./.agents/mcp/bioinformatics_mcp_server.py"
       ],
       "description": "Section A (CRISPR/Gene-Editing): find_pam_sites, fetch_gene_sequence, encode_dna_sequence, calculate_gc_content, check_poly_t, generate_grna_candidates. Section B (Hybrid QML — SIH PS 26139): load_biomedical_dataset, compute_qus, encode_quantum_state, generate_circuit_diagram, compute_quantum_kernel, compute_quantum_confidence, run_classical_baseline, calc_qfi_eigenvalues."
+    },
+    "stitch": {
+      "serverUrl": "https://stitch.googleapis.com/mcp",
+      "headers": {
+        "X-Goog-Api-Key": "${STITCH_API_KEY}"
+      }
     }
   }
 }
