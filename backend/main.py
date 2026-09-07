@@ -105,7 +105,19 @@ class HumanReviewRequest(BaseModel):
     notes: Optional[str] = "Human scientist approval override."
 
 
-# ── Health Check (improvement ⑦) ────────────────────────────────────────────
+# ── Health Check — required by docker-compose langgraph-engine healthcheck ──
+@app.get("/health")
+def health_check():
+    """Lightweight liveness probe for Docker healthcheck and monitoring."""
+    return {
+        "status": "ok",
+        "service": "langgraph-engine",
+        "version": "3.0.0",
+        "uptime_seconds": round(time.time() - _START_TIME, 1),
+    }
+
+
+# ── Root Info Endpoint ───────────────────────────────────────────────────────
 @app.get("/")
 def read_root():
     v3_models, _ = _load_v3_ensemble()
@@ -338,9 +350,6 @@ async def parse_bioinformatics_file(file: UploadFile = File(...)):
     }
 
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -352,6 +361,7 @@ class QuantumPredictRequest(BaseModel):
     patient_id:      str                   = Field(..., description="Patient / case identifier")
     features:        Dict[str, Any]        = Field(..., description="Clinical feature map (key → value)")
     task_id:         Optional[str]         = Field(None, description="Idempotent re-submission ID")
+    country_code:    str                   = Field("US", description="ISO country code for compliance (EU/UK→GDPR, US→HIPAA)")
 
 
 class QuantumExplainRequest(BaseModel):
@@ -370,6 +380,7 @@ async def quantum_predict(req: QuantumPredictRequest, background_tasks: Backgrou
         patient_id=req.patient_id,
         raw_features=req.features,
         task_id=req.task_id,
+        country_code=req.country_code,
     )
     task_id = state["task_id"]
     logger.info(f"POST /api/quantum/predict — task_id={task_id} patient={req.patient_id}")
@@ -477,9 +488,10 @@ async def quantum_explain(req: QuantumExplainRequest):
     if not state:
         raise HTTPException(status_code=404, detail=f"Task {req.task_id} not found.")
     return {
-        "task_id":              state["task_id"],
+        "task_id":               state["task_id"],
         "biomarker_attribution": state.get("biomarker_attribution"),
-        "xai_gradients":        state.get("xai_gradients"),
+        "xai_gradients":         state.get("xai_gradients"),
+        "xai_report":            state.get("xai_report"),   # full SHAP + QFI breakdown
     }
 
 
