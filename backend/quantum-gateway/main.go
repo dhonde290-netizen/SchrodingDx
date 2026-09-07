@@ -11,6 +11,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -31,6 +32,23 @@ import (
 )
 
 func main() {
+	// ── 0. Health-check probe mode (invoked by Docker HEALTHCHECK CMD) ──────────
+	// When Docker runs the healthcheck it starts a NEW process of this binary
+	// with the --health-check flag. That process makes a GET /health to the
+	// already-running server and exits 0 (healthy) or 1 (unhealthy).
+	if len(os.Args) > 1 && os.Args[1] == "--health-check" {
+		port := os.Getenv("PORT")
+		if port == "" {
+			port = "8001"
+		}
+		client := &http.Client{Timeout: 3 * time.Second}
+		resp, err := client.Get("http://localhost:" + port + "/health")
+		if err != nil || resp.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+
 	// ── 1. Config ───────────────────────────────────────────────────────────
 	cfg := config.Load()
 
