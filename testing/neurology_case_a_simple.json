@@ -1,0 +1,11 @@
+{
+    "patient_id": "NEU-A-301",
+    "disease_category": "NEUROLOGY",
+    "country_code": "DE",
+    "features": {
+        "age": 55,
+        "apoe": "e3/e3",
+        "mmse_score": 28.0,
+        "mri_hippocampal_vol": 4200.0
+    }
+}
