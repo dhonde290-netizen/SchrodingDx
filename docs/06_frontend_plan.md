@@ -1,5 +1,5 @@
 # 06 — Frontend Design Brief: SchrodingDx Quantum Diagnostic Platform
-## Next.js 14 (App Router) + Tailwind CSS + Tauri v2 — Google Stitch Design Spec
+## Vite 5 + React 18 + Tailwind CSS v3 + Tauri v2 — Google Stitch Design Spec
 
 > **Purpose**: Complete UI/UX design specification for the SchrodingDx hybrid quantum-classical early disease detection platform. This document is the **primary design brief for Google Stitch**. Every screen, component, state, and interaction is fully specified here with live API contracts.
 >
@@ -22,6 +22,85 @@
 11. [File Structure](#11-file-structure)
 12. [Build Commands](#12-build-commands)
 13. [Sprint Checklist](#13-sprint-checklist)
+
+---
+
+## ⚡ Tech Stack — Audited & Optimised
+
+> [!IMPORTANT]
+> The original scaffold used **Next.js 14 + framer-motion + Three.js**. This stack is **not appropriate** for a Tauri desktop app targeting `<25MB` RAM. The table below documents every technology decision with rationale.
+
+### Chosen Stack
+
+| Layer | Technology | Why |
+|---|---|---|
+| **Bundler / Dev server** | **Vite 5** | ~200ms cold start vs Next.js ~4s; instant HMR (~50ms); native ESM; no server runtime overhead |
+| **UI Framework** | **React 18** | Concurrent features, `useTransition`, `useDeferredValue` for non-blocking SSE updates |
+| **Routing** | **React Router v6** (`react-router-dom`) | ~15KB; hash-based routing works with Tauri static file protocol; no server-side routing needed |
+| **Styling** | **Tailwind CSS v3** | Utility-first; zero runtime; purged at build — final CSS ~8–15KB |
+| **State** | **Zustand v4** | ~3KB; no boilerplate; fine-grained subscriptions avoid full re-renders |
+| **Animations** | **CSS custom properties + `@keyframes`** | Zero JS cost. Use `framer-motion` only for page transitions (one import: `AnimatePresence + motion.div`). Do **not** use `motion` for per-frame data updates (SSE driven) |
+| **Charts** | **Inline SVG** (hand-rolled) | Zero dependency. Radar chart = 30 lines of SVG math. Donut chart = `strokeDasharray` on `<circle>` |
+| **Icons** | **Lucide React** (already installed) | Tree-shaken; each icon ~1KB |
+| **Desktop shell** | **Tauri v2** | ~600KB Rust binary vs Electron's ~50MB. Webview-native — no Node.js in production |
+| **Type safety** | **TypeScript 5** | Strict mode enabled |
+
+### Removed / Replaced
+
+| Package | Problem | Action |
+|---|---|---|
+| `next` (~200KB runtime) | `output: 'export'` disables all Next.js features (RSC, middleware, streaming). Paying 200KB for a static SPA. | **Remove** → replaced by Vite |
+| `three` (~600KB gzipped) | Three.js is a full 3D engine. Nothing in this app requires WebGL/3D rendering. | **Remove** — quantum circuit is plain SVG |
+| `framer-motion` v12 + `motion` | Installed **twice** (both packages = ~260KB combined). Heavy for card transitions. | **Keep only `framer-motion`** — use it solely for `AnimatePresence` page transitions. Remove `motion` duplicate. |
+| `@radix-ui/react-accordion` | Unnecessary for current UI — no accordion pattern in any screen spec | **Remove** unless specifically needed |
+
+### Final `package.json` (target)
+
+```json
+{
+  "name": "schrodingdx-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev":         "vite",
+    "build":       "tsc && vite build",
+    "preview":     "vite preview",
+    "tauri":       "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api":           "^2.0.0",
+    "@tauri-apps/plugin-shell": "^2.0.0",
+    "framer-motion":             "^11.0.0",
+    "lucide-react":              "^0.344.0",
+    "react":                    "^18.3.1",
+    "react-dom":                "^18.3.1",
+    "react-router-dom":         "^6.22.0",
+    "zustand":                  "^4.5.0",
+    "clsx":                     "^2.1.1",
+    "tailwind-merge":           "^3.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli":   "^2.0.0",
+    "@types/react":      "^18.2.61",
+    "@types/react-dom": "^18.2.19",
+    "@types/node":       "^20.0.0",
+    "@vitejs/plugin-react": "^4.2.0",
+    "autoprefixer":      "^10.4.0",
+    "postcss":           "^8.4.0",
+    "tailwindcss":       "^3.4.0",
+    "typescript":        "^5.3.0",
+    "vite":              "^5.1.0"
+  }
+}
+```
+
+### Bundle Size Comparison
+
+| Stack | Estimated gzipped JS | Dev HMR | Cold Start |
+|---|---|---|---|
+| **Old**: Next.js + Three.js + framer-motion×2 | ~1.1MB+ | ~800ms | ~4s |
+| **New**: Vite + React + React Router + Zustand | ~85KB | ~50ms | ~200ms |
 
 ---
 
@@ -781,25 +860,59 @@ src/
 ## 12. Build Commands
 
 ```bash
-# Dev server (Next.js web)
-npm run dev
+# Dev server (Vite)
+npm run dev          # http://localhost:5173
 
-# Native Tauri desktop dev
+# Native Tauri desktop dev (Vite + Tauri hot-reload)
 npm run tauri dev
 
-# Production static export
-npm run build
+# Production build (TypeScript check + Vite bundle)
+npm run build        # outputs to dist/
 
 # Native desktop build (.exe / .app / .AppImage)
 npm run tauri build
 ```
 
+**Vite config** (`vite.config.ts`):
+```typescript
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  clearScreen: false,
+  server: {
+    port: 5173,
+    strictPort: true,     // fail fast if port taken
+    host: true,           // required for Tauri dev
+  },
+  envPrefix: ['VITE_', 'TAURI_'],
+  build: {
+    target: 'chrome105',  // Tauri webview baseline
+    minify: 'esbuild',
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        // Code-split at route boundaries
+        manualChunks: {
+          react:    ['react', 'react-dom'],
+          router:   ['react-router-dom'],
+          zustand:  ['zustand'],
+          motion:   ['framer-motion'],
+        },
+      },
+    },
+  },
+});
+```
+
 **Tauri window config** (`src-tauri/tauri.conf.json`):
 - `productName`: `"SchrodingDx"`
 - `width`: `1440`, `height`: `900`, `resizable`: true
-- `frontendDist`: `"../out"` (Next.js static export)
+- `frontendDist`: `"../dist"` (Vite output directory — **not** `../out`)
+- `devUrl`: `"http://localhost:5173"` (Vite dev server port)
 
-**CORS**: Backend allows `tauri://localhost` and `http://localhost:3000` — already configured.
+**CORS**: Backend allows `tauri://localhost` and `http://localhost:5173` — update the `ALLOWED_ORIGINS` list in `backend/main.py` to replace port `3000` with `5173`.
 
 ---
 
@@ -832,7 +945,7 @@ npm run tauri build
 - [ ] Wire `POST /api/quantum/circuit/inspect`
 
 ### Page 3 — Benchmarks
-- [ ] `BenchmarkRadarChart.tsx` — 5-axis Recharts radar
+- [ ] `BenchmarkRadarChart.tsx` — 5-axis **inline SVG** radar (no chart library dependency)
 - [ ] Metrics table with model toggle checkboxes
 
 ### Page 4 — History
