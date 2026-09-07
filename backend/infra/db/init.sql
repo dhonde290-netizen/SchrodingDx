@@ -56,7 +56,6 @@ CREATE TABLE IF NOT EXISTS grna_candidates (
     created_at          TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Indexes for common query patterns
 CREATE INDEX IF NOT EXISTS idx_workflow_runs_status
     ON workflow_runs (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_qml_predictions_task
@@ -65,3 +64,49 @@ CREATE INDEX IF NOT EXISTS idx_grna_candidates_task
     ON grna_candidates (task_id, efficiency_score DESC);
 CREATE INDEX IF NOT EXISTS idx_grna_candidates_gene
     ON grna_candidates (gene_symbol, pam_type);
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Tx pipeline tables — populated by crispr-engine (Node 7A→7F)
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- One row per POST /api/therapeutic/design call (one per diagnostic workflow_run)
+CREATE TABLE IF NOT EXISTS therapeutic_sessions (
+    id                  BIGSERIAL PRIMARY KEY,
+    task_id             UUID REFERENCES workflow_runs(task_id) ON DELETE CASCADE,
+    oncogene            TEXT NOT NULL,
+    pam_used            TEXT NOT NULL,          -- resolved PAM type
+    delivery_mode       TEXT NOT NULL DEFAULT 'LNP',
+    nuclease_mode       TEXT NOT NULL DEFAULT 'single',
+    pipeline_status     TEXT NOT NULL DEFAULT 'pending',
+    -- status ∈ {'pending','running','success','partial','no_candidates','error'}
+    sites_scanned       INT,
+    candidates_screened INT,
+    guides_returned     INT,
+    efficiency_warning  TEXT,
+    wall_ms             FLOAT,
+    created_at          TIMESTAMPTZ DEFAULT NOW(),
+    completed_at        TIMESTAMPTZ
+);
+
+-- Per-guide delivery annotation from Node 7E RepairOutcomeAgent
+CREATE TABLE IF NOT EXISTS delivery_recommendations (
+    id                  BIGSERIAL PRIMARY KEY,
+    grna_candidate_id   BIGINT REFERENCES grna_candidates(id) ON DELETE CASCADE,
+    task_id             UUID REFERENCES workflow_runs(task_id) ON DELETE CASCADE,
+    delivery_mode       TEXT NOT NULL,
+    preferred_pathway   TEXT NOT NULL,    -- HDR | NHEJ | MMEJ
+    nhej_prob           FLOAT,
+    hdr_prob            FLOAT,
+    mmej_prob           FLOAT,
+    frameshift_prob     FLOAT,
+    deletion_size_est   FLOAT,
+    composite_score     FLOAT,
+    rank                INT,
+    created_at          TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_therapeutic_sessions_task
+    ON therapeutic_sessions (task_id, pipeline_status);
+CREATE INDEX IF NOT EXISTS idx_delivery_recs_task
+    ON delivery_recommendations (task_id, rank);
+

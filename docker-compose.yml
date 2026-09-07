@@ -312,7 +312,61 @@ services:
         limits:
           memory: 2G
 
+  # ── 7. CRISPR Therapeutic Engine (Tx pipeline — Nodes 7A→7F) ────────────────
+  # SchrodingTx crispr-engine — housed here during development.
+  # Exposes POST /api/therapeutic/design, GET /api/therapeutic/health, etc.
+  # Called by langgraph-engine Node 7 (CRISPRTherapeuticHandoff).
+  crispr-engine:
+    build:
+      context: ./backend/crispr-engine
+      dockerfile: Dockerfile
+    container_name: schrodingdx-crispr-engine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT:                "8002"
+      DATA_DIR:            "/data"
+      LOG_LEVEL:           "info"
+      REDIS_URL:           "redis://:${REDIS_PASSWORD}@redis-cache:6379/1"
+      MCP_SERVER_URL:      "http://bioinformatics-mcp:8004"
+      NCBI_API_KEY:        "${NCBI_API_KEY:-}"
+      NCBI_EMAIL:          "${NCBI_EMAIL:-crispr@schrodingdx.ai}"
+      # Pipeline gates
+      TX_EFFICIENCY_GATE:       "0.60"
+      TX_OFF_TARGET_THRESHOLD:  "0.35"
+      TX_MAX_GUIDES:            "5"
+      TX_MAX_CANDIDATES:        "20"
+      PAM_MAX_SITES:            "200"
+      PAM_GC_MIN:               "0.40"
+      PAM_GC_MAX:               "0.70"
+      # Model checkpoint paths (volume-mounted at /data)
+      ACTIVITY_CKPT_PATH:   "/data/checkpoints/crispr_activity.ckpt"
+      REPAIR_CKPT_PATH:     "/data/checkpoints/repair_outcome_best.ckpt"
+      OT_ENSEMBLE_DIR:      "/data/v3_ensemble"
+    networks:
+      - crispr-net
+    expose:
+      - "8002"
+    depends_on:
+      redis-cache:
+        condition: service_healthy
+      bioinformatics-mcp:
+        condition: service_healthy
+    volumes:
+      - crispr-data-vol:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/api/therapeutic/health"]
+      interval: 15s
+      timeout: 8s
+      retries: 4
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
   # ── 8. Quantum Gateway (Go/Fiber — rate limiter + circuit breaker + proxy) ───
+
   quantum-gateway:
     build:
       context: ./backend/quantum-gateway

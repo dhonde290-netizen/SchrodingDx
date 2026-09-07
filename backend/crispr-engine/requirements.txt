@@ -1,0 +1,26 @@
+# ── Core framework ────────────────────────────────────────────────────────────
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+pydantic==2.7.1
+
+# ── HTTP client (MCP + NCBI Entrez fallback) ──────────────────────────────────
+httpx==0.27.0
+
+# ── ML / inference ────────────────────────────────────────────────────────────
+# CPU-only torch — keeps image small; no GPU required for inference
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.3.0+cpu
+pytorch-lightning==2.2.5
+
+# ── Bioinformatics (NCBI Entrez fallback) ─────────────────────────────────────
+biopython==1.83
+
+# ── Numerics ──────────────────────────────────────────────────────────────────
+numpy>=1.26,<3.0
+scipy==1.13.0
+
+# ── Redis ─────────────────────────────────────────────────────────────────────
+redis==5.0.4
+
+# ── Utilities ─────────────────────────────────────────────────────────────────
+python-dotenv==1.0.1
