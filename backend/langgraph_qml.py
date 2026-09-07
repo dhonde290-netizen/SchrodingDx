@@ -1496,28 +1496,37 @@ async def step_therapeutic_handoff(state: QuantumDiseaseState) -> QuantumDisease
                     f"Node7(Tx): {result['efficiency_warning']}"
                 ]
     else:
-        # Egreen Quanta Stem Cell Discovery for non-oncology
-        if prob < 0.85:
+        # ── Egreen Quanta Stem Cell Discovery for non-oncology ────────────────────────
+        # Stem cell regenerative guidance fires at P ≥ 0.40 — much lower than
+        # the CRISPR 0.85 gate, because iPSC differentiation plans are informational
+        # and can be offered to moderate-risk patients as a therapeutic roadmap.
+        STEM_CELL_TRIGGER = 0.40
+        if prob < STEM_CELL_TRIGGER:
             state["therapeutic_status"] = "not_triggered"
             state["therapeutic_guides"] = None
             state["current_status"]     = "completed"
             await _checkpoint(state)
-            logger.info(f"[{state['task_id']}] Node7 not triggered for {disease_category} "
-                        f"(P(Disease)={prob:.4f})")
+            logger.info(f"[{state['task_id']}] Node7 stem-cell not triggered for "
+                        f"{disease_category} (P={prob:.4f} < {STEM_CELL_TRIGGER})")
             return state
 
         logger.info(f"[{state['task_id']}] Node7 TRIGGERED Stem Cell Regen — "
                     f"category={disease_category} P(Disease)={prob:.4f}")
-        
-        # Mock stem cell therapeutic guide
-        state["therapeutic_status"] = "success"
-        state["therapeutic_guides"] = [{
-            "type": "Stem Cell Induction",
-            "target": "Cardiomyocyte" if disease_category == "CARDIOLOGY" else "Neural Stem Cell",
-            "efficiency": 0.92
-        }]
-        # Stream C: Build full differentiation guidance
+
+        # Always build the iPSC differentiation plan (Stream C)
         state["stem_cell_guidance"] = _build_stem_cell_guidance(state)
+
+        # Lightweight therapeutic_guides summary (for frontend card)
+        state["therapeutic_status"] = "success"
+        sc_guide = state["stem_cell_guidance"]
+        state["therapeutic_guides"] = [{
+            "type":       "Stem Cell Induction",
+            "target":     sc_guide.get("cell_target", "iPSC"),
+            "protocol":   sc_guide.get("ipsc_protocol"),
+            "efficiency": sc_guide.get("estimated_efficiency"),
+            "factors":    sc_guide.get("differentiation_factors", []),
+            "delivery":   sc_guide.get("delivery_route"),
+        }]
 
     state["current_status"] = "completed"
     elapsed_ms = (time.perf_counter() - t0) * 1000
