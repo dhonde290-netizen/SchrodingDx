@@ -1,86 +1,86 @@
-import React from 'react';
+import {
+  User,
+  ShieldCheck,
+  Building2,
+  Settings,
+  Activity,
+} from 'lucide-react';
 
 export default function ClinicianProfile() {
   return (
-    <div className="flex flex-col w-full px-gutter-desktop py-space-lg gap-space-lg max-w-[1560px] mx-auto">
+    <div className="w-full max-w-[1560px] mx-auto px-6 sm:px-8 lg:px-10 space-y-8">
       {/* Header & ID Card */}
-      <div className="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col md:flex-row gap-space-lg relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-bl-full pointer-events-none"></div>
-        
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs flex flex-col md:flex-row items-center md:items-start gap-8 relative overflow-hidden">
         {/* Avatar/Badge */}
-        <div className="flex flex-col items-center gap-space-sm shrink-0 z-10">
-          <div className="w-32 h-32 rounded-full bg-surface-container border-4 border-surface flex items-center justify-center text-primary shadow-sm overflow-hidden relative">
-            <span className="material-symbols-outlined text-[64px] opacity-20">person</span>
-            {/* Real avatar would go here */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-primary/20 to-transparent"></div>
+        <div className="flex flex-col items-center gap-3 shrink-0">
+          <div className="w-28 h-28 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+            <User className="w-14 h-14" />
           </div>
-          <span className="px-space-sm py-space-2xs rounded-full bg-tertiary/10 text-tertiary font-code-sm text-code-sm font-semibold uppercase tracking-wider flex items-center gap-space-2xs">
-            <span className="material-symbols-outlined text-[14px]">verified_user</span> Tier 1 Auth
+          <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 font-mono text-xs font-semibold border border-emerald-200 flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Tier 1 Auth
           </span>
         </div>
 
         {/* Details */}
-        <div className="flex flex-col justify-center gap-space-xs z-10">
-          <div className="flex items-center gap-space-xs">
-            <h1 className="font-headline-lg text-headline-lg text-on-surface">Dr. Sarah Chen, MD, PhD</h1>
+        <div className="flex flex-col justify-center gap-2 text-center md:text-left flex-1">
+          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dr. Sarah Chen, MD, PhD</h1>
+          <div className="text-sm text-blue-700 font-semibold">Chief Oncologist &amp; Bioinformatics Lead</div>
+          <div className="text-xs text-slate-500 flex items-center justify-center md:justify-start gap-1.5 pt-1">
+            <Building2 className="w-4 h-4 text-slate-400" /> Massachusetts General Hospital • Department of Molecular Oncology
           </div>
-          <div className="font-title-md text-title-md text-primary font-medium">Chief Oncologist &amp; Bioinformatics Lead</div>
-          <div className="font-body-md text-body-md text-on-surface-variant flex items-center gap-space-xs mt-space-2xs">
-            <span className="material-symbols-outlined text-[18px]">local_hospital</span> Massachusetts General Hospital
-          </div>
-          
-          <div className="flex flex-wrap gap-space-md mt-space-md pt-space-md border-t border-outline-variant/30">
-            <div className="flex flex-col gap-space-2xs">
-              <span className="font-label-md text-label-md text-secondary uppercase">NPI Number</span>
-              <span className="font-code-base text-code-base text-on-surface">1932405812</span>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-slate-100">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+              <span className="text-xs font-mono font-medium text-slate-400 uppercase tracking-wider block">NPI Number</span>
+              <span className="text-sm font-mono font-bold text-slate-900">1932405812</span>
             </div>
-            <div className="h-10 w-px bg-outline-variant/30 mx-space-sm"></div>
-            <div className="flex flex-col gap-space-2xs">
-              <span className="font-label-md text-label-md text-secondary uppercase">Access Level</span>
-              <span className="font-code-base text-code-base text-on-surface">Global PII &amp; Quantum Diagnostics</span>
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+              <span className="text-xs font-mono font-medium text-slate-400 uppercase tracking-wider block">Access Clearance</span>
+              <span className="text-sm font-mono font-bold text-blue-700">Global PII &amp; QPU</span>
             </div>
-            <div className="h-10 w-px bg-outline-variant/30 mx-space-sm"></div>
-            <div className="flex flex-col gap-space-2xs">
-              <span className="font-label-md text-label-md text-secondary uppercase">Last Login</span>
-              <span className="font-code-base text-code-base text-on-surface">2025-05-12 14:02 UTC</span>
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+              <span className="text-xs font-mono font-medium text-slate-400 uppercase tracking-wider block">Last Active Session</span>
+              <span className="text-sm font-mono font-bold text-slate-900">2025-05-12 14:02 UTC</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Settings */}
-        <div className="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
-          <div className="flex items-center gap-space-sm border-b border-outline-variant/30 pb-space-sm">
-            <span className="material-symbols-outlined text-on-surface-variant text-[24px]">manage_accounts</span>
-            <h2 className="font-title-md text-title-md text-on-surface">Account Settings</h2>
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+            <Settings className="w-5 h-5 text-blue-600" />
+            <h2 className="text-lg font-bold text-slate-900">Account Security &amp; Compliance</h2>
           </div>
-          
-          <div className="flex flex-col gap-space-md">
-            <div className="flex items-center justify-between">
-              <div className="flex flex-col">
-                <span className="font-body-md text-body-md text-on-surface font-medium">Two-Factor Authentication (2FA)</span>
-                <span className="font-body-sm text-body-sm text-on-surface-variant">Required for zero-trust enclave access</span>
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200/60">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">Two-Factor Authentication (2FA)</div>
+                <div className="text-xs text-slate-500">Required for zero-trust enclave access</div>
               </div>
-              <span className="px-space-sm py-space-xs rounded bg-tertiary/10 text-tertiary font-code-sm text-code-sm font-semibold">Enabled (YubiKey)</span>
+              <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 font-mono text-xs font-semibold border border-emerald-200">Enabled (YubiKey)</span>
             </div>
-            <div className="flex items-center justify-between pt-space-sm border-t border-outline-variant/20">
-              <div className="flex flex-col">
-                <span className="font-body-md text-body-md text-on-surface font-medium">Data Locality Preference</span>
-                <span className="font-body-sm text-body-sm text-on-surface-variant">Default region for homomorphic encryption</span>
+
+            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200/60">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">Data Locality Enclave</div>
+                <div className="text-xs text-slate-500">Target cloud region for homomorphic ops</div>
               </div>
-              <select className="bg-surface-container p-space-xs rounded font-code-sm text-code-sm text-on-surface border-none outline-none">
+              <select className="bg-white px-3 py-1.5 rounded-lg border border-slate-200 font-mono text-xs text-slate-800 outline-none">
                 <option>US East (N. Virginia)</option>
                 <option>EU (Frankfurt)</option>
                 <option>UK (London)</option>
               </select>
             </div>
-            <div className="flex items-center justify-between pt-space-sm border-t border-outline-variant/20">
-              <div className="flex flex-col">
-                <span className="font-body-md text-body-md text-on-surface font-medium">Session Timeout</span>
-                <span className="font-body-sm text-body-sm text-on-surface-variant">Auto-logout after inactivity</span>
+
+            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200/60">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">Session Inactivity Timeout</div>
+                <div className="text-xs text-slate-500">Auto-lock after clinician inactivity</div>
               </div>
-              <select className="bg-surface-container p-space-xs rounded font-code-sm text-code-sm text-on-surface border-none outline-none">
+              <select className="bg-white px-3 py-1.5 rounded-lg border border-slate-200 font-mono text-xs text-slate-800 outline-none">
                 <option>15 Minutes (HIPAA Strict)</option>
                 <option>30 Minutes</option>
                 <option>1 Hour</option>
@@ -90,31 +90,32 @@ export default function ClinicianProfile() {
         </div>
 
         {/* Activity Summary */}
-        <div className="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
-          <div className="flex items-center gap-space-sm border-b border-outline-variant/30 pb-space-sm">
-            <span className="material-symbols-outlined text-primary text-[24px]">monitoring</span>
-            <h2 className="font-title-md text-title-md text-on-surface">30-Day Activity Summary</h2>
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+            <Activity className="w-5 h-5 text-blue-600" />
+            <h2 className="text-lg font-bold text-slate-900">30-Day Clinical Diagnostics Summary</h2>
           </div>
-          
-          <div className="grid grid-cols-2 gap-space-sm">
-            <div className="bg-surface-container-low p-space-md rounded-lg flex flex-col gap-space-2xs">
-              <span className="font-code-sm text-code-sm text-secondary uppercase">Quantum Diagnostics Run</span>
-              <span className="font-data-metric text-[32px] text-primary">142</span>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 font-bold block">Quantum VQC Runs</span>
+              <span className="font-mono text-3xl font-bold text-blue-700">142</span>
             </div>
-            <div className="bg-surface-container-low p-space-md rounded-lg flex flex-col gap-space-2xs">
-              <span className="font-code-sm text-code-sm text-secondary uppercase">CRISPR gRNA Synthesized</span>
-              <span className="font-data-metric text-[32px] text-tertiary">38</span>
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 font-bold block">CRISPR Syntheses</span>
+              <span className="font-mono text-3xl font-bold text-emerald-700">38</span>
             </div>
-            <div className="bg-surface-container-low p-space-md rounded-lg flex flex-col gap-space-2xs">
-              <span className="font-code-sm text-code-sm text-secondary uppercase">High-Risk Cases Identified</span>
-              <span className="font-data-metric text-[32px] text-error">12</span>
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 font-bold block">High-Risk Cases</span>
+              <span className="font-mono text-3xl font-bold text-rose-600">12</span>
             </div>
-            <div className="bg-surface-container-low p-space-md rounded-lg flex flex-col gap-space-2xs">
-              <span className="font-code-sm text-code-sm text-secondary uppercase">Avg. Diagnostic Latency</span>
-              <span className="font-data-metric text-[32px] text-on-surface">84ms</span>
+            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 font-bold block">Avg QPU Latency</span>
+              <span className="font-mono text-3xl font-bold text-slate-900">84ms</span>
             </div>
           </div>
-          <button className="mt-space-sm w-full py-space-sm rounded-lg bg-surface-container hover:bg-surface-container-highest text-on-surface transition-colors font-label-md text-label-md font-semibold">
+
+          <button className="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-mono font-semibold transition-all border border-slate-200">
             View Full Personal Audit Log
           </button>
         </div>

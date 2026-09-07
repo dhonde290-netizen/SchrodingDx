@@ -1,101 +1,209 @@
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { preprocessPatientData } from '../lib/quantumPreprocess';
+import {
+  Activity,
+  Cpu,
+  ShieldCheck,
+  Lock,
+  UploadCloud,
+  Play,
+  RefreshCw,
+  CheckCircle2,
+  AlertTriangle,
+  Info,
+  Copy,
+  Check,
+  Dna,
+  HeartPulse,
+  Brain,
+  Sparkles,
+} from 'lucide-react';
 
 const DX_BASE = '';
 
-/* ── Slider row ─────────────────────────────────────────────────── */
-interface SliderProps {
-  label: string; id: string; min: number; max: number; step: number;
-  value: number; onChange: (v: number) => void;
-  hint?: string; hintLabel?: string;
+/* ── Slider Card Component with Generous Breathing Room ─────────── */
+interface SliderCardProps {
+  label: string;
+  subtitle: string;
+  id: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  unit: string;
+  onChange: (v: number) => void;
+  hint?: string;
+  hintLabel?: string;
 }
-function Slider({ label, id, min, max, step, value, onChange, hint, hintLabel }: SliderProps) {
+
+function SliderCard({
+  label,
+  subtitle,
+  id,
+  min,
+  max,
+  step,
+  value,
+  unit,
+  onChange,
+  hint,
+  hintLabel,
+}: SliderCardProps) {
   return (
-    <div className="flex flex-col gap-space-2xs">
-      <div className="flex items-center justify-between font-code-sm text-code-sm">
-        <span className="text-on-surface">{label}</span>
-        <span className="text-primary font-bold">{value}</span>
+    <div className="p-7 sm:p-8 rounded-3xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/90 hover:border-blue-300 transition-all space-y-5 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">{label}</div>
+          <div className="text-xs sm:text-sm text-slate-500 font-normal">{subtitle}</div>
+        </div>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <span className="px-4 py-2 rounded-2xl bg-white border border-slate-200/90 text-blue-700 font-mono font-extrabold text-base shadow-xs">
+            {value} <span className="text-xs text-slate-400 font-normal">{unit}</span>
+          </span>
+        </div>
       </div>
-      <input
-        className="w-full h-1.5 bg-surface-container rounded-lg appearance-none cursor-pointer accent-primary"
-        id={id} type="range" min={min} max={max} step={step}
-        value={value} onChange={e => onChange(Number(e.target.value))}
-      />
-      <div className="flex justify-between font-code-sm text-[10px] text-secondary">
-        <span>{min}</span>
-        {hintLabel && <span>{hintLabel}: {hint}</span>}
-        <span>{max}</span>
+
+      <div className="space-y-3 pt-1">
+        <input
+          className="w-full h-3 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none"
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={e => onChange(Number(e.target.value))}
+        />
+        <div className="flex items-center justify-between text-xs font-mono text-slate-500 pt-1">
+          <span>{min} {unit}</span>
+          {hintLabel && (
+            <span className="px-3 py-1 rounded-xl bg-white border border-slate-200 text-slate-600 font-sans text-xs font-medium shadow-2xs">
+              {hintLabel}: <strong className="font-mono text-slate-800">{hint}</strong>
+            </span>
+          )}
+          <span>{max} {unit}</span>
+        </div>
       </div>
     </div>
   );
 }
 
-/* ── Pipeline node ──────────────────────────────────────────────── */
+/* ── Pipeline Node Component ────────────────────────────────────── */
 interface NodeProps {
-  idx: number; label: string; icon: string;
-  status: 'pass' | 'active' | 'ready'; ms: number;
+  idx: number;
+  label: string;
+  subtitle: string;
+  status: 'pass' | 'active' | 'ready';
+  ms: number;
 }
-function PipelineNode({ idx, label, icon, status, ms }: NodeProps) {
+
+function PipelineNode({ idx, label, subtitle, status, ms }: NodeProps) {
   const isActive = status === 'active';
-  const isReady  = status === 'ready';
+  const isReady = status === 'ready';
+
   return (
-    <div className={`flex flex-col p-space-xs rounded-lg items-center text-center relative ${
-      isActive ? 'bg-primary/10 ring-1 ring-primary/20' : 'bg-surface-container-low'
-    }`}>
-      <span className={`font-code-sm text-[10px] font-bold ${
-        isActive ? 'text-primary' : isReady ? 'text-secondary' : 'text-tertiary'
-      }`}>{isActive ? `ACTIVE ${ms}ms` : isReady ? `READY ${ms}ms` : `PASS ${ms}ms`}</span>
-      <div className={`w-6 h-6 rounded-full flex items-center justify-center my-space-2xs ${
-        isActive ? 'bg-primary text-on-primary animate-pulse' : isReady ? 'bg-surface-container text-secondary' : 'bg-tertiary/10 text-tertiary'
-      }`}>
-        <span className="material-symbols-outlined text-[14px]">{icon}</span>
+    <div
+      className={`flex flex-col p-5 rounded-2xl transition-all relative border ${
+        isActive
+          ? 'bg-blue-50/90 border-blue-300 shadow-sm ring-2 ring-blue-500/20'
+          : isReady
+          ? 'bg-slate-50/60 border-slate-200 text-slate-500'
+          : 'bg-white border-slate-200/80 shadow-xs'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <span
+          className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold tracking-wide uppercase ${
+            isActive
+              ? 'bg-blue-600 text-white'
+              : isReady
+              ? 'bg-slate-200 text-slate-600'
+              : 'bg-emerald-100 text-emerald-800'
+          }`}
+        >
+          {isActive ? 'ACTIVE' : isReady ? 'READY' : 'PASS'}
+        </span>
+        <span className="text-xs font-mono text-slate-500">{ms}ms</span>
       </div>
-      <span className={`font-label-md text-[11px] font-medium ${isActive ? 'text-primary font-semibold' : 'text-on-surface'}`}>
-        {idx}: {label}
-      </span>
+
+      <div className="flex items-center gap-3 my-1">
+        <div
+          className={`w-9 h-9 rounded-xl flex items-center justify-center font-mono font-bold text-sm ${
+            isActive
+              ? 'bg-blue-600 text-white shadow-sm animate-pulse'
+              : isReady
+              ? 'bg-slate-200 text-slate-500'
+              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+          }`}
+        >
+          {idx}
+        </div>
+        <div className="flex flex-col">
+          <span className={`text-sm font-semibold ${isActive ? 'text-blue-900' : 'text-slate-800'}`}>
+            {label}
+          </span>
+          <span className="text-xs text-slate-500">{subtitle}</span>
+        </div>
+      </div>
     </div>
   );
 }
 
 const NODES: NodeProps[] = [
-  { idx: 0, label: 'Ingest',    icon: 'input',       status: 'pass',   ms: 12 },
-  { idx: 1, label: 'Routing',   icon: 'alt_route',   status: 'pass',   ms: 4  },
-  { idx: 2, label: 'Encoding',  icon: 'tune',        status: 'pass',   ms: 8  },
-  { idx: 3, label: 'Hybrid VQC',icon: 'memory',      status: 'active', ms: 28 },
-  { idx: 4, label: 'Lazy XAI',  icon: 'lightbulb',   status: 'pass',   ms: 11 },
-  { idx: 5, label: 'Arbitrate', icon: 'gavel',       status: 'pass',   ms: 9  },
-  { idx: 6, label: 'Handoff',   icon: 'strikethrough_s', status: 'ready', ms: 6 },
+  { idx: 0, label: 'Ingest', subtitle: 'Client ZK Redact', status: 'pass', ms: 12 },
+  { idx: 1, label: 'Routing', subtitle: 'Epistatic Classifier', status: 'pass', ms: 4 },
+  { idx: 2, label: 'Encoding', subtitle: 'Bloch Sphere Ry', status: 'pass', ms: 8 },
+  { idx: 3, label: 'Hybrid VQC', subtitle: 'CZ-Ring 3-Layer', status: 'active', ms: 28 },
+  { idx: 4, label: 'Lazy XAI', subtitle: 'Param-Shift Saliency', status: 'pass', ms: 11 },
+  { idx: 5, label: 'Arbitrate', subtitle: 'Bayesian Fusion', status: 'pass', ms: 9 },
+  { idx: 6, label: 'Handoff', subtitle: 'EDI-CRISPR Synthesizer', status: 'ready', ms: 6 },
 ];
 
 export default function DiagnosticDashboard() {
   /* Feature sliders */
-  const [radius,     setRadius]     = useState(17.99);
-  const [concave,    setConcave]    = useState(0.1471);
-  const [area,       setArea]       = useState(1001.0);
-  const [texture,    setTexture]    = useState(20.38);
+  const [radius, setRadius] = useState(17.99);
+  const [concave, setConcave] = useState(0.1471);
+  const [area, setArea] = useState(1001.0);
+  const [texture, setTexture] = useState(20.38);
   const [smoothness, setSmoothness] = useState(0.1184);
 
-  /* Arena pill */
+  /* Arena tab */
   const [arena, setArena] = useState<'oncology' | 'cardio' | 'neuro'>('oncology');
 
   /* Run state */
-  const [running, setRunning]   = useState(false);
+  const [running, setRunning] = useState(false);
   const [wallclock, setWallclock] = useState('78.4 ms');
-  const [prob, setProb]         = useState('93.8%');
+  const [prob, setProb] = useState('93.8%');
   const [patientUuid, setPatientUuid] = useState('9c8f2a17-48f8-4e89');
   const [pipelineWidth, setPipelineWidth] = useState(100);
+  const [copiedFasta, setCopiedFasta] = useState(false);
 
   const loadBenchmark = () => {
-    setRadius(17.99); setConcave(0.1471); setArea(1001);
-    setTexture(20.38); setSmoothness(0.1184);
+    setRadius(17.99);
+    setConcave(0.1471);
+    setArea(1001);
+    setTexture(20.38);
+    setSmoothness(0.1184);
     setPatientUuid('9042-MAL-BREAST');
+  };
+
+  const copyFasta = () => {
+    navigator.clipboard?.writeText('ATCGTAGCATGCTAGCATGC');
+    setCopiedFasta(true);
+    setTimeout(() => setCopiedFasta(false), 2000);
   };
 
   const runQuantum = useCallback(async () => {
     setRunning(true);
-    setPipelineWidth(10);
+    setPipelineWidth(15);
 
-    const raw = { radius_mean: radius, concave_points_worst: concave, area_mean: area, texture_mean: texture, smoothness_mean: smoothness };
+    const raw = {
+      radius_mean: radius,
+      concave_points_worst: concave,
+      area_mean: area,
+      texture_mean: texture,
+      smoothness_mean: smoothness,
+    };
     const { angular_features, cleaned_features } = preprocessPatientData(raw, 'US');
     const patient_id = crypto.randomUUID();
 
@@ -127,358 +235,666 @@ export default function DiagnosticDashboard() {
   }, [radius, concave, area, texture, smoothness]);
 
   return (
-    <div className="flex flex-col w-full">
-      {/* Micro Telemetry Ticker Strip */}
-      <div className="w-full bg-surface-container-low/70 backdrop-blur-md px-gutter-desktop py-space-xs flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-space-md text-on-surface-variant">
-          <div className="flex items-center gap-space-xs">
-            <span className="font-code-sm text-code-sm text-primary font-semibold">Q-KERNEL ENGINE</span>
-            <span className="text-outline-variant">/</span>
-            <span className="font-code-sm text-code-sm text-secondary">Pennylane-Lightning.C++ (v0.36)</span>
+    <div className="w-full max-w-[1560px] mx-auto px-6 sm:px-8 lg:px-12 space-y-12 sm:space-y-14">
+      {/* ── Top Micro-Telemetry Ticker Ribbon ────────────────────────── */}
+      <div className="w-full bg-white/90 backdrop-blur-md px-6 py-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-6 text-slate-600 text-xs font-mono">
+          <div className="flex items-center gap-2">
+            <span className="text-blue-700 font-bold tracking-wide">Q-KERNEL ENGINE</span>
+            <span className="text-slate-300">/</span>
+            <span className="text-slate-700 font-medium">Pennylane-Lightning.C++ (v0.36)</span>
           </div>
-          <div className="hidden md:flex items-center gap-space-xs">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-tertiary"></span>
-            <span className="font-code-sm text-code-sm text-on-surface">Coherence T2*: 98.4 μs</span>
+          <div className="flex items-center gap-2">
+            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="text-slate-700 font-medium">Coherence T2*: 98.4 μs</span>
           </div>
-          <div className="hidden lg:flex items-center gap-space-xs">
-            <span className="font-code-sm text-code-sm text-secondary">State fidelity:</span>
-            <span className="font-code-sm text-code-sm text-on-surface font-semibold">99.82%</span>
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500">State Fidelity:</span>
+            <span className="text-blue-700 font-bold">99.82%</span>
           </div>
         </div>
-        <div className="flex items-center gap-space-sm font-code-sm text-code-sm">
-          <span className="text-secondary">ENCRYPT_ZERO_TRUST:</span>
-          <span className="text-tertiary font-semibold flex items-center gap-space-2xs">
-            <span className="material-symbols-outlined text-[14px]">lock</span>
+
+        <div className="flex items-center gap-3 text-xs font-mono">
+          <span className="text-slate-500">ENCRYPT_ZERO_TRUST:</span>
+          <span className="text-emerald-700 font-semibold flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
             HOMOMORPHIC_ACTIVE
           </span>
         </div>
       </div>
 
-      {/* Main Container */}
-      <div className="w-full px-gutter-desktop py-space-lg flex flex-col gap-space-lg max-w-[1560px] mx-auto">
-        {/* Arena Selector Deck */}
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-space-base bg-surface-container-lowest p-space-base rounded-xl shadow-sm">
-          <div className="flex items-center gap-space-base">
-            <div className="flex flex-col">
-              <span className="font-label-md text-label-md uppercase text-secondary">Diagnostic Arena</span>
-              <div className="flex items-center gap-space-xs mt-space-2xs bg-surface-container-low p-space-2xs rounded-full">
-                {(['oncology', 'cardio', 'neuro'] as const).map(a => (
-                  <button key={a} onClick={() => setArena(a)}
-                    className={`px-space-md py-space-2xs rounded-full font-label-md text-label-md transition-all flex items-center gap-space-2xs ${
-                      arena === a ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                    }`}>
-                    <span className="material-symbols-outlined text-[15px]">
-                      {a === 'oncology' ? 'biotech' : a === 'cardio' ? 'cardiology' : 'psychology'}
-                    </span>
-                    {a === 'oncology' ? 'Oncology (Breast / Lung)' : a === 'cardio' ? 'Cardiovascular' : 'Neurology'}
-                  </button>
-                ))}
-              </div>
-            </div>
+      {/* ── Diagnostic Arena Header & Actions ───────────────────────── */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Diagnostic Arena & Clinical Sub-Specialty
           </div>
-          <div className="flex flex-wrap items-center gap-space-sm w-full lg:w-auto justify-end">
-            <button onClick={loadBenchmark}
-              className="px-space-md py-space-xs bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md rounded-lg flex items-center gap-space-xs transition-all shadow-sm">
-              <span className="material-symbols-outlined text-primary text-[18px]">cloud_sync</span>
-              Load Benchmark (WDBC Malignant PT-9042)
-            </button>
-            <div className="flex items-center gap-space-2xs bg-tertiary-container/10 text-tertiary px-space-sm py-space-2xs rounded-full font-code-sm text-code-sm">
-              <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse"></span>
-              Zero-Trust Portal Sealed
-            </div>
-          </div>
-        </div>
-
-        {/* Two-Column Workspace */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
-          {/* LEFT: Data Ingestion */}
-          <div className="xl:col-span-5 flex flex-col gap-space-lg">
-            {/* Zero-Trust Intake Card */}
-            <div className="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md relative overflow-hidden">
-              <div className="absolute -top-16 -right-16 w-36 h-36 bg-primary/5 rounded-full blur-2xl pointer-events-none"></div>
-              <div className="flex items-start justify-between">
-                <div className="flex flex-col">
-                  <span className="font-label-md text-label-md uppercase text-secondary">Zero-Trust Intake</span>
-                  <h2 className="font-title-md text-title-md text-on-surface">Client-Side Preprocessing Portal</h2>
-                </div>
-                <span className="px-space-xs py-space-2xs rounded bg-surface-container-low text-secondary font-code-sm text-code-sm uppercase">SHA-256 Validated</span>
-              </div>
-              <div className="flex items-center gap-space-xs p-space-sm rounded-lg bg-surface-container-low text-on-surface-variant">
-                <span className="material-symbols-outlined text-tertiary text-[18px]">verified_user</span>
-                <span className="font-code-sm text-code-sm">PII Redacted Client-Side · GDPR &amp; HIPAA Homomorphic Enclave</span>
-              </div>
-              {/* Patient IDs */}
-              <div className="grid grid-cols-2 gap-space-sm bg-surface-container/40 p-space-sm rounded-lg">
-                <div>
-                  <span className="font-code-sm text-code-sm text-secondary block">SYNTHETIC_SUBJECT_UUID</span>
-                  <span className="font-code-base text-code-base text-on-surface font-semibold">{patientUuid}</span>
-                </div>
-                <div>
-                  <span className="font-code-sm text-code-sm text-secondary block">COHORT_REGISTRY</span>
-                  <span className="font-code-base text-code-base text-primary font-semibold">WDBC-NCI-METS-v4</span>
-                </div>
-              </div>
-              {/* Sliders */}
-              <div className="flex flex-col gap-space-md mt-space-xs">
-                <span className="font-label-md text-label-md uppercase text-secondary">Normalized Morphometric &amp; Cytological Array</span>
-                <Slider label="Radius Mean (μm)" id="slider-radius" min={6} max={30} step={0.01} value={radius} onChange={setRadius} hintLabel="Baseline median" hint="13.37" />
-                <Slider label="Concave Points (Worst)" id="slider-concave" min={0} max={0.30} step={0.001} value={concave} onChange={setConcave} hintLabel="Cutoff" hint="0.052" />
-                <Slider label="Area Mean (sq μm)" id="slider-area" min={140} max={2500} step={1} value={area} onChange={setArea} hintLabel="Reference" hint="654" />
-                <Slider label="Texture Mean (Gray-scale)" id="slider-texture" min={9} max={40} step={0.05} value={texture} onChange={setTexture} />
-                <Slider label="Smoothness (Local Variation)" id="slider-smoothness" min={0.05} max={0.17} step={0.001} value={smoothness} onChange={setSmoothness} />
-              </div>
-              {/* Upload zone */}
-              <div className="mt-space-xs p-space-md bg-surface-container-low/70 rounded-xl flex flex-col items-center justify-center text-center gap-space-2xs cursor-pointer hover:bg-surface-container transition-all group">
-                <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
-                  <span className="material-symbols-outlined text-[20px]">upload_file</span>
-                </div>
-                <span className="font-body-md font-medium text-on-surface">Drop clinical array (.CSV or RNA-seq)</span>
-                <span className="font-code-sm text-code-sm text-secondary">Pre-encrypted via WebAssembly ZK-Proof client</span>
-              </div>
-              {/* CTA */}
-              <button onClick={runQuantum} disabled={running}
-                className="w-full py-space-md bg-primary hover:bg-primary-container text-on-primary font-title-md text-title-md rounded-lg flex items-center justify-center gap-space-sm transition-all shadow-md active:scale-[0.99] mt-space-2xs disabled:opacity-70">
-                {running
-                  ? <span className="material-symbols-outlined text-[20px] animate-spin">autorenew</span>
-                  : <span className="material-symbols-outlined text-[20px]">psychology</span>
-                }
-                <span>Run Quantum Analysis</span>
-                <span className="font-code-sm text-code-sm bg-on-primary/10 px-space-xs py-space-2xs rounded">Q-VQC v2.4</span>
+          <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-slate-100/80 border border-slate-200/60">
+            {[
+              { id: 'oncology', label: 'Oncology (Breast / Lung)', icon: Dna },
+              { id: 'cardio', label: 'Cardiovascular', icon: HeartPulse },
+              { id: 'neuro', label: 'Neurology', icon: Brain },
+            ].map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setArena(id as any)}
+                className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                  arena === id
+                    ? 'bg-white text-blue-700 shadow-sm border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {label}
               </button>
-            </div>
-
-            {/* QPU Allocation Card */}
-            <div className="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
-              <div className="flex items-center justify-between">
-                <span className="font-label-md text-label-md uppercase text-secondary">QPU Backend Allocation</span>
-                <span className="font-code-sm text-code-sm text-tertiary">Rigetti Aspen-M3 · ONLINE</span>
-              </div>
-              <div className="grid grid-cols-3 gap-space-sm text-center">
-                {[
-                  { label: 'Shot Count',    value: '8,192' },
-                  { label: 'Circuit Depth', value: '48'    },
-                  { label: 'Entangler',     value: 'CZ-Ring', color: 'text-primary' },
-                ].map(m => (
-                  <div key={m.label} className="p-space-sm bg-surface-container-low rounded-lg">
-                    <span className="font-code-sm text-code-sm text-secondary block">{m.label}</span>
-                    <span className={`font-headline-sm text-headline-sm font-semibold ${m.color ?? 'text-on-surface'}`}>{m.value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT: Results */}
-          <div className="xl:col-span-7 flex flex-col gap-space-lg">
-            {/* Pipeline card */}
-            <div className="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md">
-              <div className="flex items-center justify-between flex-wrap gap-space-sm">
-                <div className="flex items-center gap-space-sm">
-                  <div className="w-3 h-3 rounded-full bg-primary animate-ping"></div>
-                  <h2 className="font-title-md text-title-md text-on-surface">Live LangGraph 7-Node State Machine Pipeline</h2>
-                </div>
-                <div className="flex items-center gap-space-xs font-code-sm text-code-sm bg-surface-container px-space-sm py-space-2xs rounded-full">
-                  <span className="text-secondary">Wall Clock:</span>
-                  <span className="text-on-surface font-semibold">{wallclock}</span>
-                  <span className="text-outline-variant">•</span>
-                  <span className="text-tertiary font-medium">SSE Stream Synchronized</span>
-                </div>
-              </div>
-              <div className="w-full bg-surface-container-low h-1.5 rounded-full overflow-hidden">
-                <div className="bg-primary h-full transition-all duration-700" style={{ width: `${pipelineWidth}%` }}></div>
-              </div>
-              <div className="grid grid-cols-4 sm:grid-cols-7 gap-space-xs pt-space-2xs">
-                {NODES.map(n => <PipelineNode key={n.idx} {...n} />)}
-              </div>
-            </div>
-
-            {/* Risk Stratification Card */}
-            <div className="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col gap-space-md border border-outline-variant/30 relative overflow-hidden">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-space-sm pb-space-xs border-b border-outline-variant/20">
-                <div className="flex items-center gap-space-sm">
-                  <span className="p-space-xs rounded-lg bg-error/10 text-error flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[24px]">warning</span>
-                  </span>
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-space-xs">
-                      <span className="font-label-md text-label-md uppercase text-error font-bold tracking-wider">Consensus Decision Matrix</span>
-                      <span className="px-space-xs py-space-2xs rounded-full bg-error/10 text-error font-code-sm text-[10px] font-semibold uppercase">Tier 4 High Risk</span>
-                    </div>
-                    <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Malignant Suspected (Invasive Ductal Carcinoma)</h3>
-                  </div>
-                </div>
-                <div className="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-space-2xs rounded-lg font-code-sm text-code-sm">
-                  <span className="material-symbols-outlined text-tertiary text-[16px]">lock_clock</span>
-                  <span className="text-secondary">Entropy Hash:</span>
-                  <span className="text-on-surface font-semibold">#qdx-e902</span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-space-xs">
-                <div className="px-space-sm py-space-2xs rounded-full bg-tertiary/10 text-tertiary font-code-sm text-code-sm flex items-center gap-space-2xs font-semibold">
-                  <span className="material-symbols-outlined text-[14px]">verified</span> VERIFIED QUANTUM CONSENSUS
-                </div>
-                <div className="px-space-sm py-space-2xs rounded-full bg-primary/10 text-primary font-code-sm text-code-sm flex items-center gap-space-2xs font-medium">
-                  <span className="material-symbols-outlined text-[14px]">hub</span> Case B: High-Epistasis → Quantum VQC
-                </div>
-                <div className="px-space-sm py-space-2xs rounded-full bg-surface-container text-on-surface font-code-sm text-code-sm flex items-center gap-space-2xs">
-                  <span className="material-symbols-outlined text-[14px] text-primary">biotech</span>
-                  Driver Oncogene: <strong className="text-error font-semibold ml-1">BRCA1 (c.68_69delAG)</strong>
-                </div>
-              </div>
-
-              {/* Metric Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-space-sm mt-space-2xs">
-                {/* Risk */}
-                <div className="bg-surface-container-low p-space-md rounded-xl border border-outline-variant/20 flex flex-col gap-space-xs relative overflow-hidden">
-                  <div className="flex items-center justify-between">
-                    <span className="font-label-md text-label-md uppercase text-secondary font-semibold">Risk Score</span>
-                    <span className="px-space-xs py-space-2xs rounded bg-error/10 text-error font-code-sm text-[10px] font-bold">HIGH RISK</span>
-                  </div>
-                  <div className="flex items-baseline justify-between mt-space-2xs">
-                    <span className="font-data-metric text-[32px] leading-none text-error font-bold">{prob}</span>
-                    <span className="font-code-sm text-code-sm text-secondary font-medium">99th Percentile</span>
-                  </div>
-                  <span className="font-body-sm text-[11px] text-on-surface-variant">Posterior malignant risk exceeding clinical biopsy cutoff (40.0%).</span>
-                  <div className="w-full bg-surface-container h-1.5 rounded-full overflow-hidden mt-space-2xs">
-                    <div className="bg-error h-full rounded-full" style={{ width: prob }}></div>
-                  </div>
-                </div>
-                {/* Quantum Confidence */}
-                <div className="bg-primary/5 p-space-md rounded-xl border border-primary/20 flex flex-col gap-space-xs relative overflow-hidden">
-                  <div className="flex items-center justify-between">
-                    <span className="font-label-md text-label-md uppercase text-primary font-semibold">Quantum Confidence (Cq)</span>
-                    <span className="px-space-xs py-space-2xs rounded bg-primary/10 text-primary font-code-sm text-[10px] font-bold">PASS ≥ 0.85</span>
-                  </div>
-                  <div className="flex items-baseline justify-between mt-space-2xs">
-                    <div className="flex items-baseline gap-space-2xs">
-                      <span className="font-data-metric text-[32px] leading-none text-primary font-bold">0.942</span>
-                      <span className="font-code-sm text-code-sm text-secondary">/ 1.000</span>
-                    </div>
-                    <span className="font-code-sm text-code-sm text-tertiary font-bold flex items-center gap-space-2xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span> High Certainty
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between font-code-sm text-[11px] text-on-surface-variant pt-space-2xs">
-                    <span>Purity Tr(ρ²): <strong className="text-on-surface font-semibold">0.984</strong></span>
-                    <span>|⟨Z⟩|: <strong className="text-on-surface font-semibold">0.957</strong></span>
-                  </div>
-                  <div className="w-full bg-surface-container h-1.5 rounded-full overflow-hidden mt-space-2xs">
-                    <div className="bg-primary h-full rounded-full" style={{ width: '94.2%' }}></div>
-                  </div>
-                </div>
-                {/* Confidence Score */}
-                <div className="bg-surface-container-low p-space-md rounded-xl border border-outline-variant/20 flex flex-col gap-space-xs relative overflow-hidden">
-                  <div className="flex items-center justify-between">
-                    <span className="font-label-md text-label-md uppercase text-secondary font-semibold">Confidence Score</span>
-                    <span className="px-space-xs py-space-2xs rounded bg-tertiary/10 text-tertiary font-code-sm text-[10px] font-bold">CALIBRATED</span>
-                  </div>
-                  <div className="flex items-baseline justify-between mt-space-2xs">
-                    <span className="font-data-metric text-[32px] leading-none text-on-surface font-bold">96.4%</span>
-                    <span className="font-code-sm text-code-sm text-tertiary font-semibold">Verified Consensus</span>
-                  </div>
-                  <span className="font-body-sm text-[11px] text-on-surface-variant">98.6% selective accuracy at operating threshold with bounded epistemic noise.</span>
-                  <div className="w-full bg-surface-container h-1.5 rounded-full overflow-hidden mt-space-2xs">
-                    <div className="bg-tertiary h-full rounded-full" style={{ width: '96.4%' }}></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Dual Gauge */}
-              <div className="p-space-md bg-surface-container-low/70 rounded-xl flex flex-col gap-space-sm">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-space-xs">
-                    <span className="material-symbols-outlined text-primary text-[18px]">compare_arrows</span>
-                    <span className="font-label-md text-label-md text-on-surface font-semibold">Dual-Track Consensus Comparative Gauge</span>
-                  </div>
-                  <span className="font-code-sm text-code-sm text-primary font-semibold">Quantum Advantage: +16.1% Δ-ROC</span>
-                </div>
-                <div className="flex flex-col gap-space-2xs">
-                  <div className="flex justify-between font-code-sm text-[11px]">
-                    <span className="text-primary font-semibold flex items-center gap-space-2xs">
-                      <span className="w-2 h-2 rounded-full bg-primary"></span>
-                      Quantum Circuit (Pennylane Lightning VQC)
-                    </span>
-                    <span className="text-on-surface font-bold">94.2% (High Epistatic Separation)</span>
-                  </div>
-                  <div className="w-full bg-surface-container h-2.5 rounded-full overflow-hidden">
-                    <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: '94.2%' }}></div>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-space-2xs">
-                  <div className="flex justify-between font-code-sm text-[11px]">
-                    <span className="text-secondary font-semibold flex items-center gap-space-2xs">
-                      <span className="w-2 h-2 rounded-full bg-secondary"></span>
-                      Classical Baseline Ensemble (GBM + RF)
-                    </span>
-                    <span className="text-on-surface font-semibold">78.1%</span>
-                  </div>
-                  <div className="w-full bg-surface-container h-2 rounded-full overflow-hidden">
-                    <div className="bg-secondary h-full rounded-full transition-all duration-500" style={{ width: '78.1%' }}></div>
-                  </div>
-                </div>
-                <div className="flex items-start gap-space-xs text-body-sm text-on-surface-variant pt-space-2xs border-t border-outline-variant/20 mt-space-2xs">
-                  <span className="material-symbols-outlined text-secondary text-[16px] mt-0.5">info</span>
-                  <span>Clinical Advisory: Hilbert-space state mapping resolves non-linear topological feature entanglements missed by classical gradient-boosted trees. Confirmatory stereotactic core needle biopsy recommended.</span>
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
 
-        {/* CRISPR Handoff */}
-        <div className="w-full bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col lg:flex-row items-center justify-between gap-space-lg relative overflow-hidden">
-          <div className="flex flex-col max-w-sm">
-            <div className="flex items-center gap-space-xs mb-space-2xs">
-              <span className="material-symbols-outlined text-primary text-[20px]">vaccines</span>
-              <span className="font-label-md text-label-md uppercase text-secondary">Therapeutic Synthesis Engine</span>
+        <div className="flex flex-wrap items-center gap-3 self-stretch sm:self-auto justify-end">
+          <button
+            onClick={loadBenchmark}
+            className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-sm font-semibold rounded-xl flex items-center gap-2 transition-all border border-slate-200"
+          >
+            <Sparkles className="w-4 h-4 text-blue-600" />
+            Load Benchmark (WDBC Malignant PT-9042)
+          </button>
+          <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-xl text-xs font-semibold font-mono">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Zero-Trust Portal Sealed
+          </div>
+        </div>
+      </div>
+
+      {/* ── VERTICAL CARD 1: Zero-Trust Clinical Data Ingestion & Array Matrix ── */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 lg:p-12 shadow-xs space-y-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
+              <ShieldCheck className="w-4 h-4 text-blue-600" />
+              Zero-Trust Intake • Client-Side Preprocessing Portal
             </div>
-            <h4 className="font-headline-sm text-headline-sm text-on-surface">EDI-CRISPR Diagnostic Handoff</h4>
-            <p className="font-body-sm text-body-sm text-on-surface-variant mt-space-2xs">
-              Automatic downstream synthesis triggered by VQC malignant attribution on locus 17q21.31.
+            <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Patient Cytological Feature Normalization
+            </h2>
+            <p className="text-sm text-slate-500 max-w-3xl">
+              Raw patient identifiable metrics are preprocessed and converted to quantum Bloch-sphere angular encodings within your browser's local WebAssembly enclave. Raw PII is never transmitted over the wire.
             </p>
           </div>
-          {/* gRNA Display */}
-          <div className="flex-1 w-full bg-surface-container-low p-space-md rounded-xl flex flex-col gap-space-xs">
-            <div className="flex items-center justify-between font-code-sm text-code-sm">
-              <span className="text-secondary">SELECTED gRNA CANDIDATE #1 (+ Strand)</span>
-              <span className="text-tertiary font-semibold">Off-Target Risk: &lt;0.01%</span>
-            </div>
-            <div className="bg-surface-container-lowest p-space-sm rounded-lg flex items-center justify-between overflow-x-auto">
-              <div className="font-code-base text-code-base tracking-widest select-all font-bold">
-                {['A','T','C','G','T','A','G','C','A','T','G','C','T','A','G','C','A','T','G','C'].map((nt, i) => {
-                  const cls = nt === 'A' ? 'text-primary' : nt === 'T' ? 'text-error' : nt === 'C' ? 'text-tertiary' : 'text-on-surface';
-                  return <span key={i} className={cls}>{nt}</span>;
-                })}
-                <span className="text-outline font-normal ml-space-xs text-xs">PAM: NGG</span>
-              </div>
-              <button onClick={() => navigator.clipboard?.writeText('ATCGTAGCATGCTAGCATGC')}
-                className="text-primary hover:text-primary-container font-code-sm text-code-sm flex items-center gap-space-2xs ml-space-sm">
-                <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                Copy FASTA
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-space-md font-code-sm text-code-sm pt-space-2xs text-on-surface">
-              <div>Quantum Kernel Score: <span className="text-primary font-bold">0.941</span></div>
-              <div>Neural Surrogate ΔG: <span className="text-tertiary font-bold">-14.3 kcal/mol</span></div>
-              <div>Target Cut-Site: <span className="text-secondary">Exon 11 / Codon 743</span></div>
+
+          <div className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 font-mono text-xs font-medium self-start md:self-auto">
+            SHA-256 VALIDATED
+          </div>
+        </div>
+
+        {/* Patient Registry Tokens */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+            <span className="text-xs font-mono font-medium text-slate-500 uppercase tracking-wider block">
+              Synthetic Subject UUID
+            </span>
+            <div className="text-base font-mono font-bold text-slate-900 tracking-tight">
+              {patientUuid}
             </div>
           </div>
-          {/* Donut */}
-          <div className="flex items-center gap-space-md bg-surface-container-low px-space-md py-space-sm rounded-xl">
-            <div className="relative w-20 h-20 flex-shrink-0">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                <path className="text-surface-container" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="4.5"/>
-                <path className="text-primary" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeDasharray="72, 100" strokeLinecap="round" strokeWidth="4.5"/>
-                <path className="text-tertiary" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeDasharray="18, 100" strokeDashoffset="-72" strokeLinecap="round" strokeWidth="4.5"/>
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center font-code-sm text-code-sm font-bold text-on-surface">72%</div>
+          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+            <span className="text-xs font-mono font-medium text-slate-500 uppercase tracking-wider block">
+              Cohort Diagnostic Registry
+            </span>
+            <div className="text-base font-mono font-bold text-blue-700 tracking-tight">
+              WDBC-NCI-METS-v4 (Invasive Breast Carcinoma)
             </div>
-            <div className="flex flex-col gap-space-2xs font-code-sm text-code-sm">
-              <span className="font-label-md text-label-md font-medium text-on-surface">Repair Forecast</span>
-              <div className="flex items-center gap-space-xs text-primary font-semibold"><span className="w-2 h-2 rounded-full bg-primary"></span>NHEJ (72%)</div>
-              <div className="flex items-center gap-space-xs text-tertiary font-semibold"><span className="w-2 h-2 rounded-full bg-tertiary"></span>HDR (18%)</div>
-              <div className="flex items-center gap-space-xs text-secondary"><span className="w-2 h-2 rounded-full bg-secondary"></span>MMEJ (10%)</div>
+          </div>
+        </div>
+
+        {/* Morphometric Sliders Stack */}
+        <div className="space-y-6">
+          <div className="flex items-center justify-between pb-2">
+            <h3 className="text-base font-bold text-slate-800 uppercase tracking-wider text-xs">
+              Normalized Morphometric &amp; Cytological Parameter Array
+            </h3>
+            <span className="text-xs font-mono text-slate-500">5 Active Quantum Features</span>
+          </div>
+
+          <div className="flex flex-col gap-5 sm:gap-6">
+            <SliderCard
+              label="Radius Mean"
+              subtitle="Mean of distances from center to perimeter points"
+              id="slider-radius"
+              min={6}
+              max={30}
+              step={0.01}
+              value={radius}
+              unit="μm"
+              onChange={setRadius}
+              hintLabel="Baseline Median"
+              hint="13.37"
+            />
+            <SliderCard
+              label="Concave Points (Worst)"
+              subtitle="Severity of concave portions of the contour"
+              id="slider-concave"
+              min={0}
+              max={0.3}
+              step={0.001}
+              value={concave}
+              unit=""
+              onChange={setConcave}
+              hintLabel="Biopsy Cutoff"
+              hint="0.052"
+            />
+            <SliderCard
+              label="Area Mean"
+              subtitle="Overall cellular surface area computation"
+              id="slider-area"
+              min={140}
+              max={2500}
+              step={1}
+              value={area}
+              unit="sq μm"
+              onChange={setArea}
+              hintLabel="Reference Median"
+              hint="654"
+            />
+            <SliderCard
+              label="Texture Mean"
+              subtitle="Standard deviation of gray-scale values"
+              id="slider-texture"
+              min={9}
+              max={40}
+              step={0.05}
+              value={texture}
+              unit="gray-scale"
+              onChange={setTexture}
+            />
+            <SliderCard
+              label="Smoothness (Local Variation)"
+              subtitle="Local variation in radius lengths across cell perimeter"
+              id="slider-smoothness"
+              min={0.05}
+              max={0.17}
+              step={0.001}
+              value={smoothness}
+              unit="rel"
+              onChange={setSmoothness}
+            />
+          </div>
+        </div>
+
+        {/* Upload Dropzone */}
+        <div className="p-8 sm:p-10 rounded-2xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/50 hover:bg-blue-50/20 transition-all flex flex-col items-center justify-center text-center gap-3 cursor-pointer group">
+          <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-blue-600 flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
+            <UploadCloud className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <div className="text-base font-semibold text-slate-800">
+              Drop clinical array (.CSV or RNA-seq expression matrix)
+            </div>
+            <div className="text-xs text-slate-500 font-mono">
+              Pre-encrypted via WebAssembly ZK-Proof client · RFC-9162 Compliant
+            </div>
+          </div>
+        </div>
+
+        {/* Primary CTA Run Button */}
+        <button
+          onClick={runQuantum}
+          disabled={running}
+          className="w-full py-4 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-base flex items-center justify-center gap-3 shadow-lg shadow-blue-500/20 active:scale-[0.99] transition-all disabled:opacity-75"
+        >
+          {running ? (
+            <RefreshCw className="w-5 h-5 animate-spin" />
+          ) : (
+            <Play className="w-5 h-5 fill-current" />
+          )}
+          <span>{running ? 'Executing Variational Quantum Circuit...' : 'Run Quantum Analysis'}</span>
+          <span className="px-2.5 py-1 rounded-lg bg-blue-700/60 font-mono text-xs font-medium">
+            Q-VQC v2.4
+          </span>
+        </button>
+      </div>
+
+      {/* ── VERTICAL CARD 2: Live LangGraph 7-Node State Machine Pipeline ── */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="relative flex h-3 w-3">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-600"></span>
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                Live LangGraph 7-Node State Machine Pipeline
+              </h2>
+              <p className="text-xs text-slate-500">
+                Autonomous diagnostic graph traversing zero-trust ingestion to quantum arbitration
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs font-mono bg-slate-100/90 px-4 py-2 rounded-xl border border-slate-200/80">
+            <span className="text-slate-500">Wall Clock:</span>
+            <span className="text-slate-900 font-bold">{wallclock}</span>
+            <span className="text-slate-300">•</span>
+            <span className="text-emerald-700 font-semibold">SSE Stream Synchronized</span>
+          </div>
+        </div>
+
+        {/* Pipeline Progress Bar */}
+        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+          <div
+            className="bg-blue-600 h-full transition-all duration-700 rounded-full"
+            style={{ width: `${pipelineWidth}%` }}
+          ></div>
+        </div>
+
+        {/* 7 Pipeline Nodes with Generous Negative Space */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4 pt-2">
+          {NODES.map(node => (
+            <PipelineNode key={node.idx} {...node} />
+          ))}
+        </div>
+      </div>
+
+      {/* ── VERTICAL CARD 3: Consensus Decision Matrix & Quantum Risk Stratification ── */}
+      <div className="bg-white rounded-3xl border-2 border-rose-200/80 p-8 sm:p-10 lg:p-12 shadow-[0_4px_30px_rgba(244,63,94,0.03)] space-y-8">
+        {/* Consensus Header Alert */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-rose-100">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold font-mono uppercase tracking-wider text-rose-600">
+                  Consensus Decision Matrix
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-mono text-[10px] font-bold uppercase">
+                  Tier 4 High Risk
+                </span>
+              </div>
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+                Malignant Suspected (Invasive Ductal Carcinoma)
+              </h3>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start md:self-auto bg-slate-100 px-4 py-2 rounded-xl border border-slate-200 font-mono text-xs">
+            <Lock className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="text-slate-500">Entropy Hash:</span>
+            <span className="text-slate-900 font-bold">#qdx-e902</span>
+          </div>
+        </div>
+
+        {/* Verified Consensus Tags */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            VERIFIED QUANTUM CONSENSUS
+          </div>
+          <div className="px-4 py-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-blue-600" />
+            Case B: High-Epistasis → Quantum VQC
+          </div>
+          <div className="px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2">
+            <Dna className="w-4 h-4 text-rose-600" />
+            Driver Oncogene: <span className="text-rose-700 font-bold">BRCA1 (c.68_69delAG)</span>
+          </div>
+        </div>
+
+        {/* ── THREE KEY METRIC CARDS: REDESIGNED VERTICALLY WITH AMPLE BREATHING ROOM ── */}
+        <div className="space-y-6">
+          {/* Card A: Posterior Risk Score */}
+          <div className="p-7 sm:p-8 rounded-2xl bg-rose-50/40 border border-rose-200/80 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="text-xs font-bold font-mono uppercase tracking-wider text-rose-700">
+                  Risk Metric 01
+                </span>
+                <h4 className="text-lg font-bold text-slate-900">Posterior Malignancy Risk</h4>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-mono text-xs font-bold self-start sm:self-auto">
+                HIGH RISK • 99th PERCENTILE
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+              <div className="text-4xl sm:text-5xl font-mono font-bold text-rose-600 tracking-tight">
+                {prob}
+              </div>
+              <span className="text-sm font-medium text-slate-600">
+                Operating Threshold: 40.0% Biopsy Cutoff
+              </span>
+            </div>
+
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Posterior malignant risk exceeding institutional clinical biopsy cutoff. Non-linear topological feature entanglements isolated with Hilbert-space quantum projection.
+            </p>
+
+            <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+              <div
+                className="bg-rose-600 h-full rounded-full transition-all duration-500"
+                style={{ width: prob }}
+              ></div>
+            </div>
+          </div>
+
+          {/* Card B: Quantum Confidence (Cq) */}
+          <div className="p-7 sm:p-8 rounded-2xl bg-blue-50/40 border border-blue-200/80 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="text-xs font-bold font-mono uppercase tracking-wider text-blue-700">
+                  Risk Metric 02
+                </span>
+                <h4 className="text-lg font-bold text-slate-900">Quantum Confidence Metric (Cq)</h4>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800 font-mono text-xs font-bold self-start sm:self-auto">
+                PASS ≥ 0.85 THRESHOLD
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl sm:text-5xl font-mono font-bold text-blue-700 tracking-tight">
+                  0.942
+                </span>
+                <span className="text-base text-slate-400 font-mono">/ 1.000</span>
+              </div>
+              <span className="text-sm font-semibold text-emerald-700 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span> High Certainty
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-2">
+              <div className="p-3.5 rounded-xl bg-white border border-blue-100">
+                <div className="text-xs text-slate-500 font-mono">State Purity Tr(ρ²)</div>
+                <div className="text-base font-bold font-mono text-slate-900">0.984</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-white border border-blue-100">
+                <div className="text-xs text-slate-500 font-mono">Pauli Expectation |⟨Z⟩|</div>
+                <div className="text-base font-bold font-mono text-slate-900">0.957</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-white border border-blue-100 col-span-2 sm:col-span-1">
+                <div className="text-xs text-slate-500 font-mono">Variational Ansatz</div>
+                <div className="text-base font-bold font-mono text-blue-700">CZ-Ring 3-L</div>
+              </div>
+            </div>
+
+            <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+              <div
+                className="bg-blue-600 h-full rounded-full transition-all duration-500"
+                style={{ width: '94.2%' }}
+              ></div>
+            </div>
+          </div>
+
+          {/* Card C: Clinical Confidence & Epistemic Noise */}
+          <div className="p-7 sm:p-8 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="text-xs font-bold font-mono uppercase tracking-wider text-emerald-700">
+                  Risk Metric 03
+                </span>
+                <h4 className="text-lg font-bold text-slate-900">Ensemble Statistical Confidence</h4>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-mono text-xs font-bold self-start sm:self-auto">
+                CALIBRATED CONSENSUS
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+              <div className="text-4xl sm:text-5xl font-mono font-bold text-emerald-700 tracking-tight">
+                96.4%
+              </div>
+              <span className="text-sm font-semibold text-emerald-800">
+                Verified Multi-Model Consensus
+              </span>
+            </div>
+
+            <p className="text-sm text-slate-600 leading-relaxed">
+              98.6% selective accuracy at operating threshold with bounded epistemic noise across 5-fold stratified cross-validation on WDBC cohort.
+            </p>
+
+            <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+              <div
+                className="bg-emerald-600 h-full rounded-full transition-all duration-500"
+                style={{ width: '96.4%' }}
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Dual-Track Consensus Comparative Gauge */}
+        <div className="p-7 sm:p-8 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="w-5 h-5 text-blue-600" />
+              <h4 className="text-base font-bold text-slate-900">
+                Dual-Track Consensus Comparative Gauge
+              </h4>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800 font-mono text-xs font-bold self-start sm:self-auto">
+              Quantum Advantage: +16.1% Δ-ROC
+            </span>
+          </div>
+
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs font-mono">
+                <span className="text-blue-700 font-semibold flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-blue-600"></span>
+                  Quantum Circuit (Pennylane Lightning VQC)
+                </span>
+                <span className="text-slate-900 font-bold">94.2% (High Epistatic Separation)</span>
+              </div>
+              <div className="w-full bg-slate-200 h-3 rounded-full overflow-hidden">
+                <div
+                  className="bg-blue-600 h-full rounded-full transition-all duration-500"
+                  style={{ width: '94.2%' }}
+                ></div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs font-mono">
+                <span className="text-slate-600 font-semibold flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+                  Classical Baseline Ensemble (GBM + RF)
+                </span>
+                <span className="text-slate-700 font-semibold">78.1%</span>
+              </div>
+              <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                <div
+                  className="bg-slate-400 h-full rounded-full transition-all duration-500"
+                  style={{ width: '78.1%' }}
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 p-4 rounded-xl bg-white border border-slate-200 text-sm text-slate-700">
+            <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+            <p className="leading-relaxed text-xs sm:text-sm">
+              <strong className="font-semibold text-slate-900">Clinical Advisory:</strong> Hilbert-space state mapping resolves non-linear topological feature entanglements missed by classical gradient-boosted trees. Confirmatory stereotactic core needle biopsy recommended.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── VERTICAL CARD 4: QPU Backend Allocation & Infrastructure ── */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">
+              Quantum Infrastructure
+            </span>
+            <h3 className="text-xl font-bold text-slate-900">QPU Backend Allocation</h3>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-xs font-semibold self-start sm:self-auto">
+            Rigetti Aspen-M3 · ONLINE (Active QPU)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1 text-center">
+            <span className="text-xs font-mono text-slate-500 uppercase tracking-wider block">
+              Shot Count
+            </span>
+            <span className="text-3xl font-mono font-bold text-slate-900">8,192</span>
+            <span className="text-xs text-slate-400 block pt-1">Error-Mitigated Distribution</span>
+          </div>
+          <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1 text-center">
+            <span className="text-xs font-mono text-slate-500 uppercase tracking-wider block">
+              Circuit Depth
+            </span>
+            <span className="text-3xl font-mono font-bold text-slate-900">48</span>
+            <span className="text-xs text-slate-400 block pt-1">Transpiled Native Gates</span>
+          </div>
+          <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1 text-center">
+            <span className="text-xs font-mono text-slate-500 uppercase tracking-wider block">
+              Entangler Topology
+            </span>
+            <span className="text-3xl font-mono font-bold text-blue-600">CZ-Ring</span>
+            <span className="text-xs text-slate-400 block pt-1">All-to-All Param Cascade</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ── VERTICAL CARD 5: Therapeutic Synthesis Engine (EDI-CRISPR Handoff) ── */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 lg:p-12 shadow-xs space-y-8">
+        <div className="space-y-1 pb-4 border-b border-slate-100">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
+            <Dna className="w-4 h-4 text-blue-600" />
+            Therapeutic Synthesis Engine
+          </div>
+          <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+            EDI-CRISPR Diagnostic Handoff
+          </h3>
+          <p className="text-sm text-slate-500">
+            Downstream molecular synthesis automatically generated from VQC malignant attribution on locus 17q21.31 (BRCA1 Exon 11).
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-6">
+          {/* Sequence viewer */}
+          <div className="p-8 sm:p-10 bg-slate-50/70 rounded-3xl border border-slate-200/90 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-700">
+                SELECTED gRNA CANDIDATE #1 (+ Strand)
+              </span>
+              <span className="px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-mono text-xs font-bold self-start sm:self-auto">
+                Off-Target Risk: &lt;0.01%
+              </span>
+            </div>
+
+            <div className="p-6 bg-white rounded-2xl border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-5 overflow-x-auto shadow-2xs">
+              <div className="font-mono text-lg font-bold tracking-widest select-all">
+                {['A', 'T', 'C', 'G', 'T', 'A', 'G', 'C', 'A', 'T', 'G', 'C', 'T', 'A', 'G', 'C', 'A', 'T', 'G', 'C'].map((nt, i) => {
+                  const cls =
+                    nt === 'A'
+                      ? 'text-blue-600'
+                      : nt === 'T'
+                      ? 'text-rose-600'
+                      : nt === 'C'
+                      ? 'text-emerald-600'
+                      : 'text-slate-800';
+                  return (
+                    <span key={i} className={cls}>
+                      {nt}
+                    </span>
+                  );
+                })}
+                <span className="ml-4 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-normal">
+                  PAM: NGG
+                </span>
+              </div>
+
+              <button
+                onClick={copyFasta}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 font-mono text-xs font-bold flex items-center gap-2 transition-all self-start sm:self-auto border border-slate-200/80 shadow-2xs"
+              >
+                {copiedFasta ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-600" />
+                    Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    Copy FASTA
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono text-slate-700 pt-2">
+              <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
+                <span className="text-slate-500 block text-xs">Quantum Kernel Score</span>
+                <span className="text-blue-700 font-bold block text-base font-mono">0.941</span>
+              </div>
+              <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
+                <span className="text-slate-500 block text-xs">Neural Surrogate ΔG</span>
+                <span className="text-emerald-700 font-bold block text-base font-mono">-14.3 kcal/mol</span>
+              </div>
+              <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
+                <span className="text-slate-500 block text-xs">Target Cut-Site</span>
+                <span className="text-slate-900 font-bold block text-base font-mono">Exon 11 / Codon 743</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Repair Forecast Donut */}
+          <div className="p-8 sm:p-10 bg-slate-50/70 rounded-3xl border border-slate-200/90 flex flex-col sm:flex-row items-center justify-around gap-8">
+            <div className="relative w-28 h-28 shrink-0">
+              <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                <path
+                  className="text-slate-200"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                />
+                <path
+                  className="text-blue-600"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeDasharray="72, 100"
+                  strokeLinecap="round"
+                  strokeWidth="4"
+                />
+                <path
+                  className="text-emerald-500"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeDasharray="18, 100"
+                  strokeDashoffset="-72"
+                  strokeLinecap="round"
+                  strokeWidth="4"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center font-mono text-xl font-bold text-slate-900">
+                72%
+              </div>
+            </div>
+
+            <div className="space-y-3 text-sm font-mono">
+              <span className="text-sm font-bold text-slate-800 uppercase tracking-wider block font-sans">
+                DNA Repair Forecast Breakdown
+              </span>
+              <div className="flex items-center gap-3 text-blue-700 font-semibold">
+                <span className="w-3 h-3 rounded-full bg-blue-600"></span>
+                NHEJ: Non-Homologous End Joining (72%)
+              </div>
+              <div className="flex items-center gap-3 text-emerald-700 font-semibold">
+                <span className="w-3 h-3 rounded-full bg-emerald-500"></span>
+                HDR: Homology-Directed Repair (18%)
+              </div>
+              <div className="flex items-center gap-3 text-slate-600">
+                <span className="w-3 h-3 rounded-full bg-slate-400"></span>
+                MMEJ: Microhomology-Mediated (10%)
+              </div>
             </div>
           </div>
         </div>
@@ -486,3 +902,4 @@ export default function DiagnosticDashboard() {
     </div>
   );
 }
+

@@ -6,7 +6,7 @@
  */
 
 // Basic limits for Winsorization based on typical clinical distributions
-const CLINICAL_BOUNDS: Record<string, { min: number; max: number }> = {
+export const CLINICAL_BOUNDS: Record<string, { min: number; max: number }> = {
     // Example boundaries, would be populated with real clinical data bounds
     "age": { min: 18, max: 100 },
     "bmi": { min: 10, max: 50 },

@@ -1,102 +1,121 @@
-import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
+import {
+  Activity,
+  Cpu,
+  FolderGit2,
+  User,
+  LayoutDashboard,
+  Binary,
+  Trophy,
+  History,
+} from 'lucide-react';
 
 const NAV = [
-  { path: '/',              label: 'Diagnostic Dashboard', data: 'diagnostic-dashboard' },
-  { path: '/circuit',       label: 'Circuit Inspector',    data: 'circuit-inspector' },
-  { path: '/benchmark',     label: 'Benchmark Battleground', data: 'benchmark-battleground' },
-  { path: '/audit',         label: 'Audit History',        data: 'audit-history' },
+  { path: '/', label: 'Diagnostic Dashboard', icon: LayoutDashboard },
+  { path: '/circuit', label: 'Circuit Inspector', icon: Binary },
+  { path: '/benchmark', label: 'Benchmark Battleground', icon: Trophy },
+  { path: '/audit', label: 'Audit History', icon: History },
 ];
 
 export default function TopBar() {
-  const location = useLocation();
-
   return (
-    <header className="fixed top-0 w-full z-50 bg-surface-container-lowest/95 backdrop-blur-xl border-b border-outline-variant/30 shadow-[0_1px_8px_rgba(10,37,64,0.04)]">
-      <div className="h-16 w-full px-gutter-desktop flex items-center justify-between gap-space-lg">
-        {/* Logo + Nav */}
-        <div className="flex items-center gap-space-xl">
-          <div className="flex items-center gap-space-sm">
-            <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center text-on-primary shadow-sm">
-              <span className="material-symbols-outlined text-[20px]">memory</span>
+    <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-lg border-b border-slate-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+      <div className="max-w-[1640px] mx-auto h-24 px-6 sm:px-8 lg:px-12 flex items-center justify-between gap-6">
+        {/* Left: Brand & Logo */}
+        <div className="flex items-center gap-10 xl:gap-12">
+          <NavLink to="/" className="flex items-center gap-4 group">
+            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
+              <Cpu className="w-7 h-7 text-white" />
             </div>
             <div className="flex flex-col">
-              <div className="flex items-center gap-space-xs">
-                <span className="font-title-md text-title-md tracking-tight text-on-surface">
-                  Schroding<span className="text-primary">Dx</span>
+              <div className="flex items-center gap-2.5">
+                <span className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-slate-950">
+                  Schroding<span className="text-blue-600">Dx</span>
                 </span>
-                <span className="font-code-sm text-code-sm uppercase px-space-xs py-space-2xs rounded bg-surface-container-high text-on-surface-variant font-semibold tracking-wider">
-                  HQML
+                <span className="text-xs font-mono uppercase px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold border border-blue-200/80 shadow-2xs">
+                  HQML v4.2
                 </span>
               </div>
-              <span className="font-code-sm text-code-sm text-on-surface-variant leading-none">
-                Quantum Diagnostics v4.2
+              <span className="text-xs text-slate-500 font-medium tracking-wide">
+                Quantum Clinical Intelligence &amp; Epistatic Biomarker Diagnostics
               </span>
             </div>
-          </div>
+          </NavLink>
 
           {/* Desktop Navigation */}
-          <nav className="hidden xl:flex items-center gap-space-xs">
-            {NAV.map(({ path, label }) => (
+          <nav className="hidden xl:flex items-center gap-2">
+            {NAV.map(({ path, label, icon: Icon }) => (
               <NavLink
                 key={path}
                 to={path}
                 end={path === '/'}
                 className={({ isActive }) =>
-                  `px-space-md py-space-sm rounded-lg font-body-md text-body-md transition-all ${
+                  `flex items-center gap-2.5 px-5 py-3 rounded-2xl text-sm font-semibold transition-all ${
                     isActive
-                      ? 'bg-surface-container text-primary font-semibold'
-                      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                      ? 'bg-blue-50 text-blue-700 shadow-xs border border-blue-200/80 font-bold'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`
                 }
               >
+                <Icon className="w-4 h-4" />
                 {label}
               </NavLink>
             ))}
           </nav>
         </div>
 
-        {/* Right badges */}
-        <div className="flex items-center gap-space-md">
-          <div className="hidden md:flex items-center gap-space-sm px-space-md py-space-xs rounded-full bg-surface-container-low border border-outline-variant/30 text-tertiary">
-            <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse"></span>
-            <span className="font-code-sm text-code-sm font-semibold tracking-wide uppercase">System Live</span>
+        {/* Right Status & Badges */}
+        <div className="flex items-center gap-3 sm:gap-4">
+          {/* Live indicator */}
+          <div className="hidden md:flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold font-mono tracking-wide shadow-2xs">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
+            </span>
+            <span>SYSTEM LIVE</span>
           </div>
-          <div className="hidden lg:flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-surface-container-low border border-outline-variant/30">
-            <span className="material-symbols-outlined text-[15px] text-secondary">memory</span>
-            <span className="font-code-sm text-code-sm text-on-surface font-medium">
-              IBM Eagle r3 <span className="text-on-surface-variant">(127Q)</span>
+
+          {/* QPU Allocation Chip */}
+          <div className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold font-mono">
+            <Activity className="w-4 h-4 text-blue-600" />
+            <span>
+              IBM Eagle r3 <span className="text-slate-400">(127Q)</span>
             </span>
           </div>
-          <div className="hidden sm:flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-surface-container border border-outline-variant/40">
-            <span className="material-symbols-outlined text-[15px] text-primary">folder_shared</span>
-            <span className="font-code-sm text-code-sm text-on-surface font-semibold">#QDX-8842</span>
+
+          {/* Case Session Chip */}
+          <div className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-2xl bg-blue-50 border border-blue-200/80 text-blue-800 text-xs font-bold font-mono shadow-2xs">
+            <FolderGit2 className="w-4 h-4 text-blue-600" />
+            <span>#QDX-8842</span>
           </div>
+
+          {/* Clinician Profile */}
           <NavLink
             to="/profile"
-            className="w-8 h-8 rounded-full bg-primary flex items-center justify-center hover:opacity-90 transition-opacity"
+            className="w-12 h-12 rounded-2xl bg-slate-100 hover:bg-blue-50 border border-slate-200/90 hover:border-blue-300 flex items-center justify-center text-slate-700 hover:text-blue-700 transition-all shadow-xs"
             aria-label="Clinician Profile"
           >
-            <span className="material-symbols-outlined text-on-primary text-[18px]">person</span>
+            <User className="w-6 h-6" />
           </NavLink>
         </div>
       </div>
 
-      {/* Mobile nav drawer (simple bottom strip) */}
-      <div className="xl:hidden flex items-center gap-space-xs overflow-x-auto px-space-md pb-space-xs">
-        {NAV.map(({ path, label }) => (
+      {/* Mobile Nav Bar */}
+      <div className="xl:hidden flex items-center gap-2 overflow-x-auto px-4 py-2 border-t border-slate-100 bg-slate-50/70">
+        {NAV.map(({ path, label, icon: Icon }) => (
           <NavLink
             key={path}
             to={path}
             end={path === '/'}
             className={({ isActive }) =>
-              `shrink-0 px-space-sm py-space-2xs rounded-full font-code-sm text-code-sm transition-all ${
+              `shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                 isActive
-                  ? 'bg-primary text-on-primary font-semibold'
-                  : 'bg-surface-container text-on-surface-variant'
+                  ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-600'
               }`
             }
           >
+            <Icon className="w-3.5 h-3.5" />
             {label}
           </NavLink>
         ))}

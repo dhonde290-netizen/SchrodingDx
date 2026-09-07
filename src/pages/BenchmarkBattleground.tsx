@@ -1,4 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import {
+  Trophy,
+  Award,
+  BarChart3,
+} from 'lucide-react';
 
 /* ── Data ───────────────────────────────────────────────────────── */
 interface Model {
@@ -57,141 +62,139 @@ export default function BenchmarkBattleground() {
   const metricLabel = { auc: 'ROC-AUC Score', f1: 'F1 Score', sens: 'Sensitivity (Recall)' }[metricKey];
   const metricFn = (m: Model) => ({ auc: m.auc, f1: m.f1, sens: m.sens })[metricKey];
 
-  const best = MODELS.reduce((a, b) => (metricFn(a) > metricFn(b) ? a : b));
-
   return (
-    <div className="flex flex-col w-full px-gutter-desktop py-space-lg gap-space-lg max-w-[1560px] mx-auto">
+    <div className="w-full max-w-[1560px] mx-auto px-6 sm:px-8 lg:px-10 space-y-8">
       {/* Header */}
-      <div className="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-sm relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-space-md">
-          <div className="flex flex-col gap-space-2xs">
-            <div className="flex items-center gap-space-xs">
-              <span className="material-symbols-outlined text-primary text-[20px]">leaderboard</span>
-              <span className="font-label-md text-label-md text-secondary uppercase font-semibold">Quantum vs Classical Multi-Trial Benchmarks</span>
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-blue-700">
+              <BarChart3 className="w-4 h-4 text-blue-600" />
+              Quantum vs Classical Multi-Trial Benchmarks
             </div>
-            <h1 className="font-headline-lg text-headline-lg text-on-surface">Benchmark Battleground</h1>
-            <p className="font-body-md text-body-md text-on-surface-variant max-w-2xl">
+            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Benchmark Battleground</h1>
+            <p className="text-sm text-slate-500 max-w-2xl">
               Head-to-head performance comparison of hybrid quantum-classical and classical ML classifiers on the WDBC Breast Cancer Dataset (n=569, 30 features). 5-fold stratified cross-validation.
             </p>
           </div>
-          <div className="flex flex-col items-start lg:items-end gap-space-sm">
-            <div className="flex items-center gap-space-sm bg-tertiary-fixed text-on-tertiary-fixed px-space-md py-space-xs rounded-full font-code-sm text-code-sm font-semibold shadow-sm">
-              <span className="material-symbols-outlined text-[18px]">emoji_events</span>
+          <div className="flex flex-col items-start lg:items-end gap-3 self-stretch lg:self-auto">
+            <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2.5 rounded-xl text-xs font-semibold font-mono shadow-xs">
+              <Trophy className="w-4 h-4 text-emerald-600" />
               Champion: Hybrid VQC · AUC 0.987 (+7.1% Δ-AUC)
             </div>
-            <div className="flex flex-wrap gap-space-sm font-code-sm text-code-sm">
-              <span className="flex items-center gap-space-xs text-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-primary"></span> Quantum-powered
+            <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-blue-600"></span> Quantum-powered
               </span>
-              <span className="flex items-center gap-space-xs text-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-secondary"></span> Classical baseline
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-slate-400"></span> Classical baseline
               </span>
-              <span className="text-secondary">Dataset: WDBC UCI MLR • Cohort: 569 Cases</span>
+              <span className="text-slate-400">Dataset: WDBC UCI MLR (n=569)</span>
             </div>
           </div>
         </div>
 
         {/* Filter / metric switch */}
-        <div className="flex flex-wrap items-center gap-space-md pt-space-xs">
-          <div className="flex items-center bg-surface-container-low rounded-lg p-space-2xs">
+        <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100">
+          <div className="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200/80">
             {(['all','Quantum','Classical'] as const).map(t => (
               <button key={t} onClick={() => setFilterTech(t)}
-                className={`px-space-md py-space-xs rounded-lg font-code-sm text-code-sm transition-all ${
-                  filterTech === t ? 'bg-primary text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:text-on-surface'
+                className={`px-4 py-2 rounded-lg text-xs font-mono font-semibold transition-all ${
+                  filterTech === t ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}>
                 {t === 'all' ? 'All Models' : t}
               </button>
             ))}
           </div>
-          <div className="flex items-center bg-surface-container-low rounded-lg p-space-2xs">
+          <div className="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200/80">
             {(['auc','f1','sens'] as const).map(k => (
               <button key={k} onClick={() => setMetricKey(k)}
-                className={`px-space-md py-space-xs rounded-lg font-code-sm text-code-sm transition-all ${
-                  metricKey === k ? 'bg-surface-container-highest text-on-surface font-semibold' : 'text-on-surface-variant'
+                className={`px-4 py-2 rounded-lg text-xs font-mono font-semibold transition-all ${
+                  metricKey === k ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}>
                 {k === 'auc' ? 'ROC-AUC' : k === 'f1' ? 'F1 Score' : 'Sensitivity'}
               </button>
             ))}
           </div>
-          <span className="font-code-sm text-code-sm text-secondary ml-auto">Click cards to add to radar (max 3)</span>
+          <span className="text-xs font-mono text-slate-400 ml-auto">Click cards to add to radar (max 3)</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
         {/* Model Cards */}
-        <div className="xl:col-span-5 flex flex-col gap-space-md">
-          {visibleModels.map((m, i) => {
+        <div className="xl:col-span-5 flex flex-col gap-4">
+          {visibleModels.map((m) => {
             const rank = MODELS.slice().sort((a,b) => metricFn(b) - metricFn(a)).findIndex(x => x.id === m.id) + 1;
             const isSelected = selected.includes(m.id);
             return (
               <button key={m.id} onClick={() => toggleModel(m.id)}
-                className={`w-full text-left bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between gap-space-md transition-all group ${
-                  isSelected ? 'ring-2 ring-primary shadow-md' : 'hover:shadow-md hover:bg-surface-container-low/50'
+                className={`w-full text-left bg-white rounded-2xl p-5 sm:p-6 shadow-xs border transition-all flex items-center justify-between gap-4 group ${
+                  isSelected ? 'border-blue-600 ring-2 ring-blue-500/20 shadow-md' : 'border-slate-200/80 hover:border-blue-300 hover:shadow-md'
                 }`}>
-                <div className="flex items-center gap-space-md">
-                  <div className="flex flex-col items-center justify-center w-10 h-10 rounded-xl font-data-metric text-[18px] leading-none"
+                <div className="flex items-center gap-4">
+                  <div className="flex flex-col items-center justify-center w-12 h-12 rounded-xl font-mono text-lg font-bold shadow-xs shrink-0"
                     style={{ background: m.color, color: m.stroke }}>
                     #{rank}
                   </div>
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-space-xs">
-                      <span className="font-title-md text-title-md text-on-surface">{m.name}</span>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-base font-bold text-slate-900">{m.name}</span>
                       {m.winner && (
-                        <span className="px-space-xs py-space-2xs rounded-full bg-primary/10 text-primary font-code-sm text-[10px] font-bold uppercase flex items-center gap-space-2xs">
-                          <span className="material-symbols-outlined text-[12px]">military_tech</span> Q-Best
+                        <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-mono text-[10px] font-bold uppercase flex items-center gap-1">
+                          <Award className="w-3 h-3" /> Q-Best
                         </span>
                       )}
-                      <span className={`px-space-xs py-space-2xs rounded font-code-sm text-[10px] font-semibold ${
-                        m.tech === 'Quantum' ? 'bg-primary/10 text-primary' : 'bg-surface-container text-on-surface-variant'
+                      <span className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold ${
+                        m.tech === 'Quantum' ? 'bg-blue-50 text-blue-700 border border-blue-200/60' : 'bg-slate-100 text-slate-600 border border-slate-200'
                       }`}>{m.tech}</span>
                     </div>
-                    <span className="font-code-sm text-code-sm text-secondary">{m.params}</span>
+                    <span className="text-xs font-mono text-slate-500 block">{m.params}</span>
                   </div>
                 </div>
-                <div className="flex flex-col items-end gap-space-2xs">
-                  <span className="font-data-metric text-[22px] leading-none" style={{ color: m.stroke }}>
+                <div className="flex flex-col items-end gap-0.5 shrink-0">
+                  <span className="font-mono text-2xl font-bold" style={{ color: m.stroke }}>
                     {(metricFn(m) * 100).toFixed(1)}%
                   </span>
-                  <span className="font-code-sm text-code-sm text-secondary">{metricLabel}</span>
-                  <span className="font-code-sm text-[10px] text-on-surface-variant">{m.latency}ms latency</span>
+                  <span className="text-xs font-mono text-slate-500">{metricLabel}</span>
+                  <span className="text-[11px] font-mono text-slate-400">{m.latency}ms latency</span>
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* Radar Chart */}
-        <div className="xl:col-span-7 flex flex-col gap-space-md">
-          <div className="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-space-sm">
-                <span className="material-symbols-outlined text-primary text-[22px]">radar</span>
-                <span className="font-title-md text-title-md text-on-surface">Multi-Axis Performance Spider (Selected Models)</span>
+        {/* Radar Chart & Summary */}
+        <div className="xl:col-span-7 flex flex-col gap-8">
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <BarChart3 className="w-5 h-5 text-blue-600" />
+                <h3 className="text-lg font-bold text-slate-900">Multi-Axis Performance Spider</h3>
               </div>
-              <div className="flex flex-wrap gap-space-sm">
+              <div className="flex flex-wrap gap-2">
                 {selectedModels.map(m => (
-                  <span key={m.id} className="flex items-center gap-space-xs px-space-sm py-space-2xs rounded-full font-code-sm text-code-sm font-semibold"
-                    style={{ background: m.color, color: m.stroke, border: `1.5px solid ${m.stroke}` }}>
+                  <span key={m.id} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold"
+                    style={{ background: m.color, color: m.stroke, border: `1px solid ${m.stroke}` }}>
                     <span className="w-2 h-2 rounded-full" style={{ background: m.stroke }}></span>
                     {m.name}
                   </span>
                 ))}
               </div>
             </div>
-            <svg className="w-full aspect-square max-h-[420px] mx-auto" viewBox="0 0 400 400">
+            <svg className="w-full aspect-square max-h-[400px] mx-auto" viewBox="0 0 400 400">
               {/* Background rings */}
               {[0.2, 0.4, 0.6, 0.8, 1.0].map((r, i) => (
                 <polygon key={i} points={ringPoints(r * maxR)}
-                  fill="none" stroke="#c3c6d8" strokeWidth={i === 4 ? 1.5 : 0.8} opacity={0.6}/>
+                  fill="none" stroke="#e2e8f0" strokeWidth={i === 4 ? 1.5 : 0.8} />
               ))}
               {/* Ring labels */}
               {[0.25, 0.5, 0.75, 1.0].map((r, i) => (
-                <text key={i} x={cx + 4} y={cy - r * maxR + 4} fontSize="9" fill="#737687">{(r * 100).toFixed(0)}%</text>
+                <text key={i} x={cx + 4} y={cy - r * maxR + 4} fontSize="9" fill="#94a3b8">{(r * 100).toFixed(0)}%</text>
               ))}
               {/* Axis lines */}
               {RADAR_METRICS.map((_, i) => {
                 const [px, py] = radarPoint(1, maxR, i);
-                return <line key={i} x1={cx} y1={cy} x2={px} y2={py} stroke="#c3c6d8" strokeWidth="1" opacity={0.7}/>;
+                return <line key={i} x1={cx} y1={cy} x2={px} y2={py} stroke="#e2e8f0" strokeWidth="1" />;
               })}
               {/* Axis labels */}
               {RADAR_METRICS.map((label, i) => {
@@ -199,7 +202,7 @@ export default function BenchmarkBattleground() {
                 const anchor = px < cx - 5 ? 'end' : px > cx + 5 ? 'start' : 'middle';
                 return (
                   <text key={i} x={px} y={py} textAnchor={anchor} dominantBaseline="middle"
-                    fontSize="11" fontWeight="600" fill="#0b1c30">{label}</text>
+                    fontSize="11" fontWeight="600" fill="#1e293b">{label}</text>
                 );
               })}
               {/* Model polygons */}
@@ -207,53 +210,53 @@ export default function BenchmarkBattleground() {
                 const pts = modelToRadar(m);
                 return (
                   <g key={m.id}>
-                    <polygon points={pointsStr(pts)} fill={m.color} fillOpacity="0.25"
-                      stroke={m.stroke} strokeWidth="2" strokeLinejoin="round"/>
-                    {pts.map(([px, py], i) => (
-                      <circle key={i} cx={px} cy={py} r="4.5" fill={m.stroke} stroke="#fff" strokeWidth="2"/>
+                    <polygon points={pointsStr(pts)} fill={m.color} fillOpacity="0.3"
+                      stroke={m.stroke} strokeWidth="2.5" strokeLinejoin="round"/>
+                    {pts.map(([px, py], idx) => (
+                      <circle key={idx} cx={px} cy={py} r="4.5" fill={m.stroke} stroke="#fff" strokeWidth="2"/>
                     ))}
                   </g>
                 );
               })}
             </svg>
-            <p className="font-code-sm text-code-sm text-on-surface-variant text-center">
+            <p className="text-xs font-mono text-slate-500 text-center">
               * Speed axis normalized: lower latency = higher score. Spider chart renders 5-fold stratified CV mean values.
             </p>
           </div>
 
-          {/* Leaderboard Summary */}
-          <div className="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-sm">
-            <span className="font-title-md text-title-md text-on-surface">Performance Summary Table</span>
+          {/* Leaderboard Summary Table */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Performance Summary Table</h3>
             <div className="overflow-x-auto">
-              <table className="w-full font-code-sm text-code-sm text-left">
+              <table className="w-full text-left font-mono text-xs">
                 <thead>
-                  <tr className="border-b border-outline-variant/40">
-                    <th className="py-space-xs pr-space-md font-semibold text-on-surface-variant">#</th>
-                    <th className="py-space-xs pr-space-md font-semibold text-on-surface-variant">Model</th>
-                    <th className="py-space-xs pr-space-md font-semibold text-on-surface-variant">Tech</th>
-                    <th className="py-space-xs pr-space-md font-semibold text-on-surface-variant">AUC</th>
-                    <th className="py-space-xs pr-space-md font-semibold text-on-surface-variant">Sensitivity</th>
-                    <th className="py-space-xs pr-space-md font-semibold text-on-surface-variant">F1</th>
-                    <th className="py-space-xs font-semibold text-on-surface-variant">Latency</th>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-3 pr-4 font-semibold">#</th>
+                    <th className="py-3 pr-4 font-semibold">Model</th>
+                    <th className="py-3 pr-4 font-semibold">Tech</th>
+                    <th className="py-3 pr-4 font-semibold">AUC</th>
+                    <th className="py-3 pr-4 font-semibold">Sensitivity</th>
+                    <th className="py-3 pr-4 font-semibold">F1</th>
+                    <th className="py-3 font-semibold">Latency</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-outline-variant/20">
+                <tbody className="divide-y divide-slate-100">
                   {MODELS.slice().sort((a,b) => b.auc - a.auc).map((m, i) => (
-                    <tr key={m.id} className={`transition-colors hover:bg-surface-container-low ${m.winner ? 'font-semibold' : ''}`}>
-                      <td className="py-space-xs pr-space-md text-on-surface-variant">{i + 1}</td>
-                      <td className="py-space-xs pr-space-md text-on-surface flex items-center gap-space-xs">
-                        {m.winner && <span className="material-symbols-outlined text-[14px] text-primary">military_tech</span>}
+                    <tr key={m.id} className={`hover:bg-slate-50/70 transition-colors ${m.winner ? 'font-semibold text-blue-950' : 'text-slate-700'}`}>
+                      <td className="py-3.5 pr-4 text-slate-400">{i + 1}</td>
+                      <td className="py-3.5 pr-4 flex items-center gap-2">
+                        {m.winner && <Award className="w-4 h-4 text-blue-600" />}
                         {m.name}
                       </td>
-                      <td className="py-space-xs pr-space-md">
-                        <span className={`px-space-xs py-space-2xs rounded text-[10px] font-semibold ${
-                          m.tech === 'Quantum' ? 'bg-primary/10 text-primary' : 'bg-surface-container text-on-surface-variant'
+                      <td className="py-3.5 pr-4">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                          m.tech === 'Quantum' ? 'bg-blue-50 text-blue-700 border border-blue-200/60' : 'bg-slate-100 text-slate-600'
                         }`}>{m.tech}</span>
                       </td>
-                      <td className={`py-space-xs pr-space-md ${m.winner ? 'text-primary' : 'text-on-surface'}`}>{(m.auc * 100).toFixed(1)}%</td>
-                      <td className="py-space-xs pr-space-md text-on-surface">{(m.sens * 100).toFixed(1)}%</td>
-                      <td className="py-space-xs pr-space-md text-on-surface">{(m.f1 * 100).toFixed(1)}%</td>
-                      <td className={`py-space-xs ${m.latency > 100 ? 'text-secondary' : 'text-tertiary'}`}>{m.latency}ms</td>
+                      <td className={`py-3.5 pr-4 ${m.winner ? 'text-blue-700 font-bold' : ''}`}>{(m.auc * 100).toFixed(1)}%</td>
+                      <td className="py-3.5 pr-4">{(m.sens * 100).toFixed(1)}%</td>
+                      <td className="py-3.5 pr-4">{(m.f1 * 100).toFixed(1)}%</td>
+                      <td className={`py-3.5 ${m.latency > 100 ? 'text-slate-500' : 'text-emerald-700 font-semibold'}`}>{m.latency}ms</td>
                     </tr>
                   ))}
                 </tbody>

@@ -4,7 +4,7 @@ import viteCompression from "vite-plugin-compression"; // Brotli + Gzip for prod
 import { resolve } from "path";
 
 // https://vitejs.dev/config/
-export default defineConfig(async () => ({
+export default defineConfig({
   plugins: [
     // SWC-based React transform — HMR ~50ms vs Babel's ~800ms
     react(),
@@ -71,7 +71,7 @@ export default defineConfig(async () => ({
     rollupOptions: {
       output: {
         // Granular manual chunks — each page only loads what it needs
-        manualChunks(id) {
+        manualChunks(id: string) {
           // React core — always loaded, first paint
           if (id.includes("react-dom") || id.includes("react/")) {
             return "vendor-react";
@@ -92,6 +92,7 @@ export default defineConfig(async () => ({
           if (id.includes("@tauri-apps")) {
             return "vendor-tauri";
           }
+          return undefined;
         },
 
         // Content-hash filenames — aggressive browser caching
@@ -100,14 +101,14 @@ export default defineConfig(async () => ({
         assetFileNames:  "assets/[name]-[hash].[ext]",
       },
     },
+  },
 
-    // esbuild transform options
-    esbuildOptions: {
-      // Remove all console.* calls in production
-      pure: ["console.log", "console.debug", "console.info"],
-      // Drop debugger statements
-      drop: ["debugger"],
-    },
+  // esbuild transform options
+  esbuild: {
+    // Remove all console.* calls in production
+    pure: ["console.log", "console.debug", "console.info"],
+    // Drop debugger statements
+    drop: ["debugger"],
   },
 
   // CSS optimization
@@ -115,4 +116,4 @@ export default defineConfig(async () => ({
     devSourcemap: true,
     postcss: "./postcss.config.js",
   },
-}));
+});

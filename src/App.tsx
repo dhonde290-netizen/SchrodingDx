@@ -1,4 +1,3 @@
-import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import TopBar from './components/layout/TopBar';
 import DiagnosticDashboard from './pages/DiagnosticDashboard';
@@ -9,16 +8,16 @@ import ClinicianProfile from './pages/ClinicianProfile';
 
 function Footer() {
   return (
-    <footer className="w-full bg-surface-container-lowest border-t border-outline-variant/20 py-space-lg">
-      <div className="w-full px-gutter-desktop mx-auto flex flex-col md:flex-row items-center justify-between gap-space-md text-on-surface-variant font-code-sm text-code-sm">
+    <footer className="w-full bg-white border-t border-slate-200/80 py-8 mt-auto">
+      <div className="max-w-[1640px] mx-auto px-6 sm:px-8 lg:px-10 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-500 text-xs font-mono">
         <div>© 2025 SchrodingDx Clinical Quantum Intelligence • ISO-13485 &amp; HIPAA Compliant</div>
-        <div className="flex items-center gap-space-lg">
-          <span className="flex items-center gap-space-xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+        <div className="flex flex-wrap items-center gap-6">
+          <span className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             QASM 3.0 Transpiler Active
           </span>
-          <span>Fidelity Rate: 99.82%</span>
-          <span>Quantum Advantage Co-Processor L2</span>
+          <span>Fidelity: 99.82%</span>
+          <span className="text-blue-600 font-semibold">Quantum Advantage Co-Processor L2</span>
         </div>
       </div>
     </footer>
@@ -28,9 +27,9 @@ function Footer() {
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen flex flex-col bg-surface">
+      <div className="min-h-screen flex flex-col bg-[#f8f9ff]">
         <TopBar />
-        <main className="flex-1 w-full pt-16 bg-surface">
+        <main className="flex-1 w-full pt-28 sm:pt-32 pb-24">
           <Routes>
             <Route path="/"          element={<DiagnosticDashboard />} />
             <Route path="/circuit"   element={<CircuitInspector />} />
