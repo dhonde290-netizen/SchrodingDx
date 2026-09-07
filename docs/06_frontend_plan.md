@@ -79,20 +79,46 @@
 - **Scale**: `text-xs` (10px) → `text-base` (16px) → `text-4xl` (36px)
 
 ### Motion & Animation
-- **Transition default**: `transition-all duration-200 ease-in-out`
-- **Card hover**: `translateY(-2px)` + box-shadow glow intensify
-- **Progress bars**: `transition-width duration-500`
-- **Skeleton loaders**: CSS pulse animation, `bg-slate-800` → `bg-slate-700`
-- **SSE node progress**: each node activates with a left-to-right fill animation (~300ms)
+- **Transition default**: `transition-[transform,opacity,border-color] duration-200 ease-in-out` — **never** `transition-all` (triggers full style recalc every frame)
+- **Card hover**: `translateY(-2px)` — use CSS `transform` only; glow added via `::after` pseudo-element to avoid layout thrashing
+- **Progress bars**: `transition-[width] duration-500` — target width only, not shorthand
+- **Skeleton loaders**: CSS `@keyframes pulse` via `animate-pulse`, `bg-slate-800/70`
+- **SSE node progress**: each node activates with a left-to-right fill animation (~300ms) using `transform: scaleX()` not `width` (avoids reflow)
+- **Glow effects**: rendered on a `::after` pseudo-element with `opacity` transition — never animate `box-shadow` directly (GPU layer cost)
 
-### Glassmorphism Card Pattern
+### Glassmorphism — Scoped Use Only
+
+> [!WARNING]
+> `backdrop-filter: blur()` is GPU-composited. Apply it **only** to the sidebar overlay and modal panels — NOT to every data card. Regular cards use a flat `background: var(--bg-card)` with `border` only.
+
 ```css
+/* ONLY on sidebar + modals — not on every card */
+.overlay-glass {
+  background: rgba(13, 21, 39, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+}
+
+/* All regular data cards — no backdrop-filter */
 .card-glass {
   background: var(--bg-card);
   border: 1px solid var(--border-glass);
-  backdrop-filter: blur(12px);
   border-radius: 12px;
   padding: 24px;
+}
+
+/* Glow via pseudo-element — does NOT trigger layout */
+.card-glass:hover::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 12px;
+  box-shadow: var(--glow-cyan);
+  opacity: 1;
+  transition: opacity 200ms ease;
+  pointer-events: none;
 }
 ```
 
@@ -126,7 +152,14 @@
 ### Backend Health Indicator (top bar)
 - Calls `GET /health` on mount → green dot `● Live` or red dot `● Offline`
 - Also calls `GET /api/therapeutic/status` → shows a secondary `🧬 Tx Engine ● Live` indicator
-- Polls every **30 seconds** passively
+- Polls every **30 seconds** via `setInterval` — **must be cleared in `useEffect` cleanup** to prevent memory leaks in the Tauri desktop shell:
+  ```typescript
+  useEffect(() => {
+    checkHealth();
+    const id = setInterval(checkHealth, 30_000);
+    return () => clearInterval(id);
+  }, []);
+  ```
 
 ---
 
@@ -335,8 +368,9 @@ Small `60px × 60px` SVG donut with tooltip on hover showing exact probabilities
 - **File Upload Zone** (Option B):
   - Accepts: `.csv`, `.xlsx`, `.json`
   - Drag-and-drop with dashed border, cyan glow on hover
-  - After upload: validation badge `"142 records validated · 0 corrupted rows"`
+  - After upload: call `POST /api/quantum/parse-bioinformatics-file` and show **dynamic** validation badge from response: e.g. `"{records} records validated · {corrupted} corrupted rows"`
   - Supported datasets: WDBC, TCGA-BRCA, Cleveland Heart, custom
+  - File parsing is **non-blocking** — show inline skeleton while parse runs
 - **Run Button**: `[ ⚛ Run Quantum Analysis ]` — large, full-width, cyan gradient
   - Disabled state during analysis (shows spinner)
   - Triggers `POST /api/quantum/predict`
@@ -349,12 +383,28 @@ Small `60px × 60px` SVG donut with tooltip on hover showing exact probabilities
 [0: Compliance] → [1: Ingest] → [2: Route] → [3: Encode] → [4: Execute] → [5: XAI] → [6: Benchmark] → [7: Tx Handoff]
 ```
 - Each node: circle icon → fills with accent color as node completes
-- Active node: pulsing ring animation
+- Active node: pulsing ring animation (`animate-pulse` CSS class only — no JS timer)
 - Completed node: checkmark ✓ icon
 - Failed node: ✕ icon (red)
 - Below bar: current status text e.g. `"Node 4: Executing on pennylane-lightning (~45ms)..."`
+- Node fill uses `transform: scaleX()` (not `width`) to avoid reflow
 
 **API**: Connects to `GET /api/quantum/stream/{task_id}` via `EventSource`.
+
+> [!IMPORTANT]
+> **Memory leak prevention**: The `EventSource` connection MUST be closed in a `useEffect` cleanup function. The component must also gracefully handle the `completed` / `error` terminal events by calling `es.close()`.
+>
+> ```typescript
+> useEffect(() => {
+>   const es = new EventSource(`/api/quantum/stream/${taskId}`);
+>   es.onmessage = (e) => {
+>     const data = JSON.parse(e.data);
+>     updateNode(data.status);
+>     if (data.status === 'completed' || data.status === 'error') es.close();
+>   };
+>   return () => es.close(); // cleanup on unmount
+> }, [taskId]);
+> ```
 
 SSE event shape:
 ```json
@@ -370,15 +420,15 @@ SSE event shape:
 Node name → status string mapping:
 ```typescript
 const NODE_STATUS_MAP: Record<string, number> = {
-  "compliance_check":  0,
-  "ingesting":         1,
-  "routing":           2,
-  "encoding":          3,
-  "executing":         4,
-  "xai_scoring":       5,
-  "benchmarking":      6,
+  "compliance_check":    0,
+  "ingesting":           1,
+  "routing":             2,
+  "encoding":            3,
+  "executing":           4,
+  "xai_scoring":         5,
+  "benchmarking":        6,
   "therapeutic_handoff": 7,
-  "completed":         8,
+  "completed":           8,
 };
 ```
 
@@ -452,14 +502,19 @@ Smoothness Mean     ████████████                   0.198
 #### `BenchmarkRadarChart.tsx`
 **Purpose**: QML vs Classical performance comparison.
 
-5-axis radar chart (Recharts `RadarChart`):
+> [!WARNING]
+> Do **not** use `recharts` for this component. Recharts is ~340KB gzipped and would double the bundle size. Use one of these lightweight alternatives instead:
+> - **Option A (recommended)**: Hand-rolled SVG radar chart — ~30 lines of pure SVG math, zero deps, renders inline
+> - **Option B**: `react-chartjs-2` with tree-shaking (import only `Radar` + `RadarController`) — ~85KB total
+
+5-axis SVG radar chart (pure SVG, no external chart library):
 - Axes: Sensitivity, Specificity, Precision, ROC-AUC, Sample Efficiency
-- Datasets:
-  - Hybrid VQC: cyan `#00F0FF`
-  - XGBoost: orange `#F97316`
-  - Random Forest: purple `#A855F7`
+- Datasets (SVG `<polygon>` paths):
+  - Hybrid VQC: fill `rgba(0,240,255,0.15)` stroke `#00F0FF`
+  - XGBoost: fill `rgba(249,115,22,0.15)` stroke `#F97316`
+  - Random Forest: fill `rgba(168,85,247,0.15)` stroke `#A855F7`
 - Legend at bottom
-- Toggle checkboxes to show/hide each model
+- Toggle checkboxes to show/hide each model (controlled via `useState` boolean array)
 
 #### `CrisprTherapyPanel.tsx`
 **Purpose**: CRISPR gRNA therapeutic design results — full panel.
