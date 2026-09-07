@@ -265,53 +265,6 @@ services:
           memory: 4G
           # PyTorch + PennyLane weight matrices need headroom
 
-  # ── 7. CRISPR Engine (built from SchrodingTx repo) ───────────────────────────
-  #
-  # NOTE: This service is built from a SEPARATE repository (SchrodingTx).
-  # In development, the SchrodingTx repo must be cloned into the parent
-  # directory (sibling of this repo) at ../SchrodingTx.
-  # See project_repositories.md for the repo URL.
-  #
-  # In CI/CD, the image is pulled from the SchrodingTx container registry.
-  crispr-engine:
-    build:
-      context: ../SchrodingTx/backend
-      dockerfile: Dockerfile
-    container_name: schrodingdx-crispr
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      NCBI_API_KEY:       ${NCBI_API_KEY}
-      REDIS_URL:          "redis://:${REDIS_PASSWORD}@redis-cache:6379/1"
-      # PAM Gene Cache TTL (seconds) — 24h
-      PAM_CACHE_TTL:      "86400"
-      # Reference kernel DB (pre-loaded at startup)
-      GRNA_REFERENCE_DB:  "/data/grna/validated_grna_db.pkl"
-      PORT:               "8002"
-      LOG_LEVEL:          "info"
-      DATA_DIR:           "/data"
-    networks:
-      - crispr-net
-    expose:
-      - "8002"
-    volumes:
-      - crispr-data-vol:/data
-    depends_on:
-      redis-cache:
-        condition: service_healthy
-      bioinformatics-mcp:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8002/api/therapeutic/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
-    deploy:
-      resources:
-        limits:
-          memory: 2G
-
   # ── 7. CRISPR Therapeutic Engine (Tx pipeline — Nodes 7A→7F) ────────────────
   # SchrodingTx crispr-engine — housed here during development.
   # Exposes POST /api/therapeutic/design, GET /api/therapeutic/health, etc.
