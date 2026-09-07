@@ -10,7 +10,7 @@
     "stitch": {
       "serverUrl": "https://stitch.googleapis.com/mcp",
       "headers": {
-        "X-Goog-Api-Key": "${STITCH_API_KEY}"
+        "X-Goog-Api-Key": "AQ.Ab8RN6KX9hZSb0t_X6Ck0FQgY-ImXtAzWTCVg8UEOC-r7_PSxg"
       }
     }
   }
