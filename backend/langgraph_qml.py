@@ -243,12 +243,12 @@ async def step_compliance_guard_agent(state: QuantumDiseaseState) -> QuantumDise
 def _knn_impute(features: Dict[str, Any], k: int = 5) -> Dict[str, float]:
     """
     KNN imputation for missing values.
-    Currently uses global-mean imputation as a safe in-process fallback.
+    Currently uses global-median imputation as a safe in-process fallback.
 
     NOTE: the ``k`` parameter is reserved for future use — when this node is
     wired to the preprocessor microservice it will perform true K-nearest
     neighbour imputation using a pre-loaded patient cohort matrix.
-    # TODO: replace global-mean fallback with a real KNN call to preprocessor.
+    # TODO: replace global-median fallback with a real KNN call to preprocessor.
     """
     numeric: Dict[str, float] = {}
     known_vals: List[float] = []
@@ -721,16 +721,31 @@ def _run_local_simulator(
 
     @qml.qnode(dev)
     def circuit():
-        # Apply angle embedding from Node 1 angular features.
-        # Fix: previously this qnode was empty (measured the |0⟩^n ground state),
-        # causing all ⟨Z_j⟩ = +1.0 regardless of patient data. Now the encoding
-        # from Node 3 is correctly reproduced in the simulator.
-        for i, theta in enumerate(padded_angles):
-            qml.RY(theta, wires=i)
-        # Strongly entangling layers — 3 CNOT rings (mirrors the QASM circuit)
-        for layer in range(3):
-            for i in range(n_qubits):
-                qml.CNOT(wires=[i, (i + 1 + layer) % n_qubits])
+        if "// ZZ-Feature Map" in qasm:
+            import math
+            padded = (padded_angles + [0.0] * n_qubits)[:n_qubits]
+            for rep in range(2):
+                for i in range(n_qubits):
+                    qml.Hadamard(wires=i)
+                for i, phi in enumerate(padded):
+                    qml.PhaseShift(2 * phi, wires=i)
+                for i in range(n_qubits - 1):
+                    phi_zz = 2 * (math.pi - padded[i]) * (math.pi - padded[i + 1])
+                    qml.CNOT(wires=[i, i+1])
+                    qml.PhaseShift(phi_zz, wires=i+1)
+                    qml.CNOT(wires=[i, i+1])
+                phi_zz_ring = 2 * (math.pi - padded[n_qubits - 1]) * (math.pi - padded[0])
+                qml.CNOT(wires=[n_qubits - 1, 0])
+                qml.PhaseShift(phi_zz_ring, wires=0)
+                qml.CNOT(wires=[n_qubits - 1, 0])
+        else:
+            # Apply angle embedding from Node 1 angular features.
+            for i, theta in enumerate(padded_angles):
+                qml.RY(theta, wires=i)
+            # Strongly entangling layers — 3 CNOT rings (mirrors the QASM circuit)
+            for layer in range(3):
+                for i in range(n_qubits):
+                    qml.CNOT(wires=[i, (i + 1 + layer) % n_qubits])
         return [qml.expval(qml.PauliZ(i)) for i in range(n_qubits)]
 
     try:
@@ -804,14 +819,14 @@ async def step_hybrid_execution_agent(state: QuantumDiseaseState) -> QuantumDise
         # Cloud QPU dispatch (async, non-blocking — would await result via webhook in production)
         logger.info(f"[{state['task_id']}] All 4 telemetry checks PASS — dispatching to cloud QPU")
         # For now, still run locally (cloud QPU integration requires Qiskit Runtime SDK)
-        result = _run_local_simulator(qasm, n_qubits, state.get("angular_features"), state["task_id"])
-        result["backend"] = "ibm_quantum_runtime"
-        state["execution_backend"] = "ibm_quantum"
+        result = await asyncio.to_thread(_run_local_simulator, qasm, n_qubits, state.get("angular_features"), state["task_id"])
+        # Report the actual backend used if fallback triggered, otherwise simulate ibm
+        state["execution_backend"] = "ibm_quantum" if result["backend"] != "python_fallback" else result["backend"]
     else:
         reason = [k for k, v in checks.items() if not v]
         logger.info(f"[{state['task_id']}] Telemetry FAIL ({reason}) → pennylane-lightning fallback")
-        result = _run_local_simulator(qasm, n_qubits, state.get("angular_features"), state["task_id"])
-        state["execution_backend"] = "lightning.qubit"
+        result = await asyncio.to_thread(_run_local_simulator, qasm, n_qubits, state.get("angular_features"), state["task_id"])
+        state["execution_backend"] = result["backend"]
 
     state["pauli_z_expectations"] = result["pauli_z"]
     state["state_purity"]         = result["purity"]

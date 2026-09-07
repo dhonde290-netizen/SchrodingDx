@@ -43,7 +43,11 @@ func main() {
 		}
 		client := &http.Client{Timeout: 3 * time.Second}
 		resp, err := client.Get("http://localhost:" + port + "/health")
-		if err != nil || resp.StatusCode != http.StatusOK {
+		if err != nil {
+			os.Exit(1)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
 			os.Exit(1)
 		}
 		os.Exit(0)
