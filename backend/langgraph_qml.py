@@ -264,10 +264,18 @@ def _knn_impute(features: Dict[str, Any], k: int = 5) -> Dict[str, float]:
         except (TypeError, ValueError):
             numeric[k_feat] = None  # non-numeric → impute
 
-    cohort_mean = sum(known_vals) / len(known_vals) if known_vals else 0.0
+    # Median is more robust than mean for skewed clinical/genomic distributions
+    # (gene expression is log-normal, mutation load is Poisson).
+    if known_vals:
+        _sv = sorted(known_vals)
+        _n  = len(_sv)
+        cohort_median = (_sv[_n // 2] if _n % 2 == 1
+                         else (_sv[_n // 2 - 1] + _sv[_n // 2]) / 2.0)
+    else:
+        cohort_median = 0.0
     for k_feat in numeric:
         if numeric[k_feat] is None:
-            numeric[k_feat] = cohort_mean
+            numeric[k_feat] = cohort_median
 
     return numeric
 
@@ -348,6 +356,21 @@ async def step_ingestion_agent(state: QuantumDiseaseState) -> QuantumDiseaseStat
 
     # ③ Winsorization
     winsorized = _winsorize(imputed)
+
+    # ── N1-A: Sort features alphabetically ───────────────────────────────────
+    # Dict insertion order varies by JSON serialiser — two identical patients
+    # with features in different key order would map to different qubits,
+    # corrupting the QML classifier’s learned feature→qubit mapping.
+    winsorized = dict(sorted(winsorized.items()))
+
+    # ── N1-C: Imputation quality gate ────────────────────────────────────
+    n_imputed = sum(1 for f in imputed if quarantined.get(f) is None)
+    if imputed and n_imputed / len(imputed) > 0.5:
+        warnings.append(
+            f"HIGH_IMPUTATION: {n_imputed}/{len(imputed)} features were missing and imputed "
+            f"({n_imputed / len(imputed):.0%}). Diagnostic confidence is reduced — "
+            f"consider re-running with complete patient data."
+        )
 
     # ④ Angular normalisation
     angles = _z_score_to_angles(winsorized)
@@ -514,6 +537,9 @@ def _build_angle_embedding_circuit(angles: List[float], n_qubits: int) -> str:
         for i in range(n_qubits):
             j = (i + 1 + layer) % n_qubits
             lines.append(f"cx q[{i}], q[{j}];")
+    # Measurement registers — required for valid QASM 3.0 execution on a QPU
+    lines.append(f"bit[{n_qubits}] c;")
+    lines.append("c = measure q;")
     return "\n".join(lines)
 
 
@@ -521,13 +547,17 @@ def _build_zz_feature_map_circuit(angles: List[float], n_qubits: int) -> str:
     """
     Generate QASM 3.0 string for ZZ-Feature Map.
     Entangled Pauli expansion — optimal for RNA-seq / genomic features.
-    Depth 2 repetitions, pairwise ZZ interactions.
+    Depth 2 repetitions, pairwise ZZ interactions + ring closure.
     """
+    # Guard: ZZ requires ≥2 qubits; fall back to angle embedding for single-qubit edge case
+    if n_qubits < 2:
+        return _build_angle_embedding_circuit(angles, n_qubits)
+
     lines = [
         "OPENQASM 3.0;",
         'include "stdgates.inc";',
         f"qubit[{n_qubits}] q;",
-        f"// ZZ-Feature Map — {n_qubits} qubits, reps 2",
+        f"// ZZ-Feature Map — {n_qubits} qubits, reps 2, ring topology",
     ]
     padded = (angles + [0.0] * n_qubits)[:n_qubits]
     for rep in range(2):
@@ -537,12 +567,22 @@ def _build_zz_feature_map_circuit(angles: List[float], n_qubits: int) -> str:
         # Phase encoding
         for i, phi in enumerate(padded):
             lines.append(f"p({2 * phi:.6f}) q[{i}];")
-        # ZZ interactions
+        # ZZ interactions — linear chain (0,1), (1,2), ..., (n-2, n-1)
         for i in range(n_qubits - 1):
             phi_zz = 2 * (math.pi - padded[i]) * (math.pi - padded[i + 1])
             lines.append(f"cx q[{i}], q[{i+1}];")
             lines.append(f"p({phi_zz:.6f}) q[{i+1}];")
             lines.append(f"cx q[{i}], q[{i+1}];")
+        # Ring closure: (n-1, 0) ZZ — captures circular biological pathway feedback
+        # e.g. DNA-repair → Cell-cycle → Growth signalling → Apoptosis → DNA-repair
+        # This is the BRCA1↔TP53 interaction that a linear chain cannot encode.
+        phi_zz_ring = 2 * (math.pi - padded[n_qubits - 1]) * (math.pi - padded[0])
+        lines.append(f"cx q[{n_qubits - 1}], q[0];")
+        lines.append(f"p({phi_zz_ring:.6f}) q[0];")
+        lines.append(f"cx q[{n_qubits - 1}], q[0];")
+    # Measurement registers — required for valid QASM 3.0 execution on a QPU
+    lines.append(f"bit[{n_qubits}] c;")
+    lines.append("c = measure q;")
     return "\n".join(lines)
 
 
@@ -631,6 +671,21 @@ def _telemetry_check_faulty_qubits(n_qubits: int) -> bool:
     return True
 
 
+@lru_cache(maxsize=9)  # 9 slots: one per qubit count from QB_MIN=4 to QB_MAX=12
+def _get_device(n_qubits: int):
+    """
+    Return a cached PennyLane device for the given qubit count.
+    Creating a lightning.qubit device triggers a 20–50ms C++ JIT compilation per
+    unique wire count. Caching amortises this cost across all patients with the
+    same number of provisioned qubits (set by Node 2).
+    Only call when _PENNYLANE_AVAILABLE is True.
+    """
+    try:
+        return qml.device("lightning.qubit", wires=n_qubits)
+    except Exception:
+        return qml.device("default.qubit", wires=n_qubits)
+
+
 def _run_local_simulator(
     qasm: str,
     n_qubits: int,
@@ -663,10 +718,7 @@ def _run_local_simulator(
             "backend": "python_fallback",
         }
 
-    try:
-        dev = qml.device("lightning.qubit", wires=n_qubits)
-    except Exception:
-        dev = qml.device("default.qubit", wires=n_qubits)
+    dev = _get_device(n_qubits)  # cached — avoids 20–50ms C++ JIT on every patient call
 
     @qml.qnode(dev)
     def circuit():
@@ -685,7 +737,9 @@ def _run_local_simulator(
     try:
         z_vals = circuit()
         z_list = [round(float(z), 4) for z in z_vals]
-        # State purity Tr(ρ²): estimated from expectation values
+        # Purity proxy: mean squared single-qubit polarization Σ⟨Z_j⟩²/n.
+        # NOT the true Tr(ρ²) which requires the full 2ⁿ density matrix (exponential cost).
+        # Underestimates purity on entangled states; used as a fast Cq proxy only.
         purity = round(sum(z ** 2 for z in z_list) / n_qubits, 4)
         return {"pauli_z": z_list, "purity": purity, "backend": dev.name}
     except Exception as e:
@@ -717,15 +771,26 @@ async def step_hybrid_execution_agent(state: QuantumDiseaseState) -> QuantumDise
     n_qubits = state["n_qubits"]  # already capped to QB_MAX by Node 2
     qasm     = state["qasm_string"]
 
-    # ── 4 deterministic telemetry checks (concurrent, non-blocking) ──────────
-    # asyncio.to_thread offloads each blocking I/O check without stalling the
-    # event loop (replaces ThreadPoolExecutor.result() which blocked for ≤1s).
-    _tcp, _queue, _gate, _qubits = await asyncio.gather(
-        asyncio.to_thread(_telemetry_check_tcp),
-        asyncio.to_thread(_telemetry_check_queue_depth),
-        asyncio.to_thread(_telemetry_check_gate_error),
-        asyncio.to_thread(_telemetry_check_faulty_qubits, n_qubits),
-    )
+    # ── 4 deterministic telemetry checks (concurrent, non-blocking, time-bounded) ────
+    # asyncio.wait_for caps the entire gather at 2s — a hung TCP handshake
+    # (e.g. corporate firewall doing deep-packet inspection on port 443) can
+    # block indefinitely without this guard, freezing Node 4 permanently.
+    try:
+        _tcp, _queue, _gate, _qubits = await asyncio.wait_for(
+            asyncio.gather(
+                asyncio.to_thread(_telemetry_check_tcp),
+                asyncio.to_thread(_telemetry_check_queue_depth),
+                asyncio.to_thread(_telemetry_check_gate_error),
+                asyncio.to_thread(_telemetry_check_faulty_qubits, n_qubits),
+            ),
+            timeout=2.0,
+        )
+    except asyncio.TimeoutError:
+        logger.warning(
+            f"[{state['task_id']}] Telemetry checks timed out after 2s — "
+            f"forcing local simulator (all checks treated as failed)"
+        )
+        _tcp, _queue, _gate, _qubits = False, False, False, False
     checks: Dict[str, bool] = {
         "tcp_reachable":     _tcp,
         "queue_depth_ok":    _queue,
