@@ -988,11 +988,10 @@ async def step_benchmark_orchestrator(state: QuantumDiseaseState) -> QuantumDise
     z_vals   = state.get("pauli_z_expectations", [])
 
     # ── ① Classical baselines in parallel ────────────────────────────────────
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        fut_xgb = pool.submit(_classical_xgboost_predict, features)
-        fut_rf  = pool.submit(_classical_rf_predict, features)
-        p_xgb   = fut_xgb.result()
-        p_rf    = fut_rf.result()
+    p_xgb, p_rf = await asyncio.gather(
+        asyncio.to_thread(_classical_xgboost_predict, features),
+        asyncio.to_thread(_classical_rf_predict, features)
+    )
 
     p_qml = _compute_qml_prediction(z_vals, cq)
     state["qml_prediction"]       = p_qml
