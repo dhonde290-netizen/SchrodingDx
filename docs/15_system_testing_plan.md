@@ -37,9 +37,8 @@ The SchrodingDx platform deals with critical medical diagnoses. The testing phil
 - **Graceful Degradation**: Test API behavior when the database or Redis cache is unavailable (must fallback to in-memory state without crashing).
 
 ### 2.2. LangGraph Node Unit Tests
-- **Node 1 (Ingestion)**: Inject CSV rows with missing values (NaN). Assert that KNN imputation correctly fills the gaps without raising errors. Verify Winsorization capping.
-- **Node 2 (Routing)**: Provide heavily correlated features (Case B) and ensure output routes to `quantum_encoded`. Provide orthogonal features (Case A) and ensure output routes directly to `benchmarking`.
-- **Node 7 (Therapeutic Handoff)**: Mock `TherapeuticHandoffClient`. Ensure it only triggers if $C_q >= 0.85$ and disease is actionable. Test network timeout exceptions to ensure the diagnostic pipeline completes even if the CRISPR engine is unreachable.
+- **Node 0 (Routing)**: Provide heavily correlated features (Case B) and ensure output routes to `quantum_encoded`. Provide orthogonal features (Case A) and ensure output routes directly to `benchmarking`.
+- **Node 5 (Therapeutic Handoff)**: Mock `TherapeuticHandoffClient`. Ensure it only triggers if $C_q >= 0.85$ and disease is actionable. Test network timeout exceptions to ensure the diagnostic pipeline completes even if the CRISPR engine is unreachable.
 
 ---
 
@@ -76,8 +75,9 @@ The SchrodingDx platform deals with critical medical diagnoses. The testing phil
 
 ### 5.1. Component Unit Tests
 - **DiseaseRiskCard**: Feed mock state with $C_q = 0.60$. Assert the amber "Classical Fallback Active" banner renders and the red malignant badge does *not* render.
-- **SSEProgressBar**: Simulate incoming EventSource messages mapping to nodes 0 through 8. Assert the UI correctly pulses the active node and checks off completed ones.
+- **SSEProgressBar**: Simulate incoming EventSource messages mapping to nodes 0 through 5. Assert the UI correctly pulses the active node and checks off completed ones.
 - **CircuitViewer**: Provide a mock QASM string. Assert the SVG renders the correct number of horizontal wire lines and gate boxes.
+- **QuantumPreprocess**: Provide a mock dataset with PII. Assert `stripPII` drops sensitive fields, `imputeMissingValues` fills NaNs accurately, `winsorize` caps at $\pm4\sigma$, and `zScoreToAngles` returns valid $[- \pi, \pi]$ rotations.
 
 ### 5.2. Tauri Native OS Testing
 - **Filesystem Permissions**: Test drag-and-drop file upload capabilities within the Tauri isolated webview.

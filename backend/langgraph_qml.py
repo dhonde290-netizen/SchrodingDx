@@ -101,15 +101,10 @@ class QuantumDiseaseState(TypedDict):
     patient_id:             str
     created_at:             float
 
-    # Node 0 compliance & privacy
-    country_code:           str                    # "US", "EU", "UK", "OTHER"
-    compliance_status:      str                    # "approved" | "redacted_gdpr" | "redacted_hipaa" | "approved_default"
-
     # Multi-Modal routing (NEW — Stream G)
     disease_category:       str                    # "ONCOLOGY" | "CARDIOLOGY" | "NEUROLOGY"
 
-    # Input features (raw → preprocessed)
-    raw_features:           Dict[str, Any]
+    # Input features (preprocessed client-side, plus Stream D feature selection)
     cleaned_features:       Dict[str, float]       # after KNN + Winsorization + Z-score + Feature Selection
     angular_features:       List[float]            # scaled to [-π, π] for qubit encoding
     feature_warnings:       Annotated[List[str], operator.add]
@@ -463,7 +458,7 @@ def _compute_effective_dimension(features: Dict[str, float]) -> int:
     return n_qubits
 
 
-def _decompose_pathways(features: Dict[str, float], raw: Dict[str, Any]) -> Dict[str, float]:
+def _decompose_pathways(features: Dict[str, float]) -> Dict[str, float]:
     """
     Map raw clinical features into 4 pathway scores (0.0 – 1.0).
     Each pathway maps to one qubit pair in the encoding layer.
@@ -501,18 +496,16 @@ async def step_meta_routing_brain(state: QuantumDiseaseState) -> QuantumDiseaseS
     t0 = time.perf_counter()
 
     features = state["cleaned_features"]
-    raw      = state.get("raw_features", {})
-
     # ── ① Multi-Modal Disease Category Routing ─────────────────────────────────
-    cat_override = raw.get("disease_category", "").upper()
+    cat_override = state.get("disease_category", "").upper()
     if cat_override in ("ONCOLOGY", "CARDIOLOGY", "NEUROLOGY"):
         state["disease_category"] = cat_override
     else:
-        # Heuristic inference from feature key names
-        raw_keys_lower = {k.lower() for k in raw.keys()}
-        if raw_keys_lower & {"ecg", "troponin", "ck_mb", "ck-mb", "ecg_rr_interval", "bnp"}:
+        # Heuristic inference from feature key names (using cleaned_features now)
+        keys_lower = {k.lower() for k in features.keys()}
+        if keys_lower & {"ecg", "troponin", "ck_mb", "ck-mb", "ecg_rr_interval", "bnp"}:
             state["disease_category"] = "CARDIOLOGY"
-        elif raw_keys_lower & {"mri", "apoe", "apoe_e4", "eeg", "mri_hippocampal_vol", "mmse_score"}:
+        elif keys_lower & {"mri", "apoe", "apoe_e4", "eeg", "mri_hippocampal_vol", "mmse_score"}:
             state["disease_category"] = "NEUROLOGY"
         else:
             state["disease_category"] = "ONCOLOGY"
@@ -522,19 +515,17 @@ async def step_meta_routing_brain(state: QuantumDiseaseState) -> QuantumDiseaseS
     state["n_qubits"] = n_qubits
 
     # ② Pathway decomposition
-    pathway_scores = _decompose_pathways(features, raw)
+    pathway_scores = _decompose_pathways(features)
     state["pathway_scores"] = pathway_scores
 
     # ③ ClinVar bypass: boost angular encoding for known pathogenic variants
     bypasses: List[str] = []
     angles   = list(state["angular_features"])
-    for variant_id in raw.values():
-        vid = str(variant_id)
-        if vid.startswith("rs") and vid in _PATHOGENIC_VARIANTS:
-            # Apply Δθ = +π/2 to the first pathway angle (DNA repair)
+    for feat_name, val in features.items():
+        if isinstance(feat_name, str) and "rs" in feat_name and feat_name in _PATHOGENIC_VARIANTS:
             if angles:
                 angles[0] = min(math.pi / 2, angles[0] + math.pi / 2)
-            bypasses.append(vid)
+            bypasses.append(feat_name)
     state["angular_features"]  = angles
     state["clinvar_bypasses"]  = bypasses
 
@@ -1608,16 +1599,25 @@ class QuantumDiagnosticPipeline:
     @staticmethod
     def initialize_state(
         patient_id: str,
-        raw_features: Dict[str, Any],
+        angular_features: List[float],
+        cleaned_features: Dict[str, float],
         task_id: Optional[str] = None,
-        country_code: str = "US",
     ) -> QuantumDiseaseState:
+        import uuid, time
         tid = task_id or f"qdx-{uuid.uuid4().hex[:10]}"
+        
+        # Infer disease category from cleaned features
+        category = "ONCOLOGY"
+        if any(key.lower() in ["ecg", "troponin", "ck-mb"] for key in cleaned_features.keys()):
+            category = "CARDIOLOGY"
+        elif any(key.lower() in ["mri", "apoe", "eeg"] for key in cleaned_features.keys()):
+            category = "NEUROLOGY"
+            
         state: QuantumDiseaseState = {
             "task_id":                   tid,
             "patient_id":                patient_id,
-            "country_code":              country_code,
             "created_at":                time.time(),
+<<<<<<< HEAD
             # ─ Multi-modal routing (Stream G) ──────────────────────────────────
             "disease_category":          str(raw_features.get("disease_category", "ONCOLOGY")).upper(),
             "prediction_mode":           str(raw_features.get("prediction_mode", "classification")),
@@ -1628,6 +1628,11 @@ class QuantumDiagnosticPipeline:
             "feature_warnings":          [],
             "feature_selection_meta":    {},
             # ─ Node 2 routing ──────────────────────────────────────────────────
+=======
+            "disease_category":          category,
+            "cleaned_features":          cleaned_features,
+            "angular_features":          angular_features,
+>>>>>>> 31ea84d (feat: Client-Side Zero-Trust Data Ingestion)
             "case_type":                 "B_quantum",
             "n_qubits":                  QB_MIN,
             "encoding_strategy":         "angle",
@@ -1697,9 +1702,7 @@ class QuantumDiagnosticPipeline:
                     f"features={len(state['raw_features'])}")
 
         try:
-            state = await step_compliance_guard_agent(state)    # Node 0 (Privacy / Compliance)
-            state = await step_ingestion_agent(state)           # Node 1
-            state = await step_meta_routing_brain(state)        # Node 2
+            state = await step_meta_routing_brain(state)        # Node 2        # Node 2
 
             if state["case_type"] != "A_classical":
                 state = await step_quantum_encoding_agent(state)   # Node 3

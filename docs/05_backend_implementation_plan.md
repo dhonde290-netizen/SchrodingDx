@@ -254,10 +254,10 @@ Defines `LangGraphQMLPipeline` chaining the **7 diagnostic nodes** with conditio
 
 > [!WARNING]
 > **[MARKED FOR REVIEW — Module 6 Old Nodes]** The old linear 6-node list below is superseded by the new 7-node branching graph. Pending user approval to remove.
-> - `step_ingestion` → `step_dynamic_allocation` → `step_quantum_encoding` → `step_hybrid_execution` → `step_qxai_attribution` → `step_benchmark_orchestrator`
+> - `step_dynamic_allocation` → `step_quantum_encoding` → `step_hybrid_execution` → `step_qxai_attribution` → `step_benchmark_orchestrator`
 
-**New 7-node branching graph:**
-- `step_ingestion` → `step_meta_routing_brain`
+**New branching graph:**
+- `START` → `step_meta_routing_brain`
 - `step_meta_routing_brain` conditionally branches to:
   - **Case A**: `step_benchmark_orchestrator` (classical only)
   - **Case B**: `step_quantum_encoding` → `step_hybrid_execution` → `step_benchmark_orchestrator`
@@ -298,7 +298,6 @@ Every step saves a snapshot to `STATE_CHECKPOINT_DB[state["task_id"]] = state` f
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/quantum/ingest` | POST | File upload and schema quarantine |
 | `/api/quantum/predict` | POST | **Fast critical path** — returns risk score + Cq in sub-100ms |
 | `/api/quantum/explain` | POST | **Lazy Q-XAI** — triggers parameter-shift only when requested |
 | `/api/quantum/circuit/inspect` | POST | Generates QASM and circuit layout data |
@@ -319,7 +318,7 @@ Developers must run the automated test suite before committing code:
 pytest backend/tests/test_quantum_circuits.py      # Verifies gate correctness & gradient flow
 pytest backend/tests/test_telemetry.py             # Verifies deterministic network checks
 pytest backend/tests/test_meta_routing_brain.py    # Verifies Case A/B/C routing decisions
-pytest backend/tests/test_integration_qml.py       # End-to-end 7-node pipeline test
+pytest backend/tests/test_integration_qml.py       # End-to-end 5-node pipeline test
 pytest backend/tests/test_lazy_xai.py             # Verifies lazy XAI decoupling
 ```
 
@@ -334,7 +333,7 @@ pytest backend/tests/test_lazy_xai.py             # Verifies lazy XAI decoupling
 - [ ] Implement `vqc_model.py` and `qsvm_model.py`.
 - [ ] Implement `quantum_confidence.py` ($C_q$ calculation).
 - [ ] Implement `telemetry_evaluator.py` (socket and queue depth checks).
-- [ ] Connect `langgraph_qml.py` 7-node workflow with conditional branching and checkpointing.
+- [ ] Connect `langgraph_qml.py` 5-node workflow with conditional branching and checkpointing.
 - [ ] Implement `POST /api/quantum/predict` (fast, no XAI in loop).
 - [ ] Implement `POST /api/quantum/explain` (lazy, separate endpoint).
 - [ ] Implement `GET /api/therapeutic/health` (proxy to crispr-engine health check).

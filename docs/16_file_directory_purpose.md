@@ -74,10 +74,7 @@ Responsible for gRNA design, PAM scanning, and target prediction using multi-age
 * **`src/pipeline/tx_orchestrator.py`**: Orchestrates the sequential and parallel execution of the CRISPR agents.
 
 ### 4.3. Preprocessor Microservice (`backend/preprocessor/`)
-Handles raw biological data cleaning, normalization, and feature extraction.
-* **`main.py`, `src/config.py`, `src/schemas.py`**: Service entrypoint, settings, and validation schemas.
-* **`Dockerfile`, `requirements.txt`, `.env.example`**: Deployment configurations.
-* **`src/pipeline/`**: Data processing modules including imputation (`imputer.py`), normalization (`normaliser.py`), pathway decomposition (`pathway_decomposer.py`), and Variational Autoencoders (`vae.py`), all managed by `orchestrator.py`.
+*(Deprecated)* Raw biological data cleaning, normalization, and feature extraction (imputation, winsorization, z-score to angles, and PII redaction) have been migrated to the client-side frontend browser (`src/lib/quantumPreprocess.ts`) to maintain a Zero-Trust architecture. The backend no longer handles PII or missing values.
 
 ### 4.4. QPU Abstraction Microservice (`backend/qpu-abstraction/`)
 Interfaces with quantum hardware or quantum simulators to execute circuits.

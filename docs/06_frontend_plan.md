@@ -499,36 +499,36 @@ Small `60px × 60px` SVG donut with tooltip on hover showing exact probabilities
 ### `src/components/quantum/`
 
 #### `PatientDataPortal.tsx`
-**Purpose**: Data ingestion — the entry point for every diagnosis.
+**Purpose**: Data ingestion — the entry point for every diagnosis. Performs Zero-Trust mathematical preprocessing locally in the browser to strip PII and calculate `angular_features` before sending anonymous data to the cloud.
 
 **Subcomponents**:
 - Disease Arena Tabs: `Oncology | Cardiovascular | Neurology` — segmented control
 - **Quick Form** (Option A):
-  - Fields: Patient ID, Age, and up to 10 clinical feature inputs (rendered dynamically from disease type)
+  - Fields: Age, and up to 10 clinical feature inputs (rendered dynamically from disease type)
   - "Load Sample Patient" button — fills WDBC benchmark patient data
-  - Country Code selector (ISO — drives compliance node: EU/UK→GDPR, US→HIPAA)
+  - Country Code selector (ISO — drives local compliance checks)
 - **File Upload Zone** (Option B):
   - Accepts: `.csv`, `.xlsx`, `.json`
-  - Drag-and-drop with dashed border, cyan glow on hover
-  - After upload: call `POST /api/quantum/parse-bioinformatics-file` and show **dynamic** validation badge from response: e.g. `"{records} records validated · {corrupted} corrupted rows"`
+  - Drag-and-drop with dashed border, Cobalt Blue hover state
+  - After upload: Parse file locally, execute `preprocessPatientData()` in the browser to map to Z-score angles.
   - Supported datasets: WDBC, TCGA-BRCA, Cleveland Heart, custom
-  - File parsing is **non-blocking** — show inline skeleton while parse runs
+  - Generates a local random UUID for `patient_id`.
 - **Run Button**: `[ ⚛ Run Quantum Analysis ]` — large, full-width, solid high-contrast primary CTA (Cobalt Blue).
   - Disabled state during analysis (shows spinner)
-  - Triggers `POST /api/quantum/predict`
+  - Triggers `POST /api/quantum/predict` with anonymous `angular_features` payload.
 
 #### `SSEProgressBar.tsx`
-**Purpose**: Real-time 8-node pipeline progress via Server-Sent Events.
+**Purpose**: Real-time 6-node pipeline progress via Server-Sent Events.
 
-**Visual**: Horizontal step indicator with 8 labeled nodes:
+**Visual**: Horizontal step indicator with 6 labeled nodes:
 ```
-[0: Compliance] → [1: Ingest] → [2: Route] → [3: Encode] → [4: Execute] → [5: XAI] → [6: Benchmark] → [7: Tx Handoff]
+[0: Route] → [1: Encode] → [2: Execute] → [3: XAI] → [4: Benchmark] → [5: Tx Handoff]
 ```
 - Each node: circle icon → fills with accent color as node completes
 - Active node: pulsing ring animation (`animate-pulse` CSS class only — no JS timer)
 - Completed node: checkmark ✓ icon
 - Failed node: ✕ icon (red)
-- Below bar: current status text e.g. `"Node 4: Executing on pennylane-lightning (~45ms)..."`
+- Below bar: current status text e.g. `"Node 2: Executing on pennylane-lightning (~45ms)..."`
 - Node fill uses `transform: scaleX()` (not `width`) to avoid reflow
 
 **API**: Connects to `GET /api/quantum/stream/{task_id}` via `EventSource`.
@@ -562,15 +562,13 @@ SSE event shape:
 Node name → status string mapping:
 ```typescript
 const NODE_STATUS_MAP: Record<string, number> = {
-  "compliance_check":    0,
-  "ingesting":           1,
-  "routing":             2,
-  "encoding":            3,
-  "executing":           4,
-  "xai_scoring":         5,
-  "benchmarking":        6,
-  "therapeutic_handoff": 7,
-  "completed":           8,
+  "routing":             0,
+  "encoding":            1,
+  "executing":           2,
+  "xai_scoring":         3,
+  "benchmarking":        4,
+  "therapeutic_handoff": 5,
+  "completed":           6,
 };
 ```
 
@@ -694,9 +692,9 @@ GET  /health
 POST /api/quantum/predict
 Body: {
   patient_id: string,
-  features: Record<string, number | string>,
-  task_id?: string,           // optional — for idempotent re-runs
-  country_code?: string       // "US" (HIPAA) | "EU" | "UK" (GDPR) — default "US"
+  angular_features: number[],
+  cleaned_features: Record<string, number>,
+  task_id?: string            // optional — for idempotent re-runs
 }
 → {
   task_id: string,
@@ -708,9 +706,8 @@ Body: {
 // SSE real-time stream (connect with EventSource)
 GET  /api/quantum/stream/{task_id}
 → SSE stream of: { task_id, status, cq_score, p_malign, errors[] }
-   status values: compliance_check | ingesting | routing | encoding |
-                  executing | xai_scoring | benchmarking |
-                  therapeutic_handoff | completed | error
+   status values: routing | encoding | executing | xai_scoring | 
+                  benchmarking | therapeutic_handoff | completed | error
 
 // Poll pipeline state (fallback for non-SSE clients)
 GET  /api/quantum/status/{task_id}
@@ -915,6 +912,7 @@ src/
     ├── api.ts                   ← All fetch functions (typed)
     ├── store.ts                 ← Zustand store
     ├── sse.ts                   ← EventSource wrapper + node parser
+    ├── quantumPreprocess.ts     ← Zero-Trust local math preprocessing (PII strip, Z-score)
     └── utils.ts                 ← cn(), formatMs(), truncate()
 ```
 
@@ -990,7 +988,8 @@ export default defineConfig({
 
 ### Page 1 — Dashboard
 - [ ] `PatientDataPortal.tsx` — disease tabs, quick form, file upload, run button
-- [ ] `SSEProgressBar.tsx` — 8-node step indicator, live status text
+- [ ] `quantumPreprocess.ts` — zero-trust math processing, stripping PII
+- [ ] `SSEProgressBar.tsx` — 6-node step indicator, live status text
 - [ ] `DiseaseRiskCard.tsx` — risk badge, Cq gauge, case badge, oncogene display
 - [ ] `QXaiHeatmap.tsx` — lazy load on button click, skeleton, attribution bars
 - [ ] Wire `POST /api/quantum/predict` → SSE → status poll → render result

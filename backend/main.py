@@ -361,9 +361,9 @@ async def parse_bioinformatics_file(file: UploadFile = File(...)):
 
 class QuantumPredictRequest(BaseModel):
     patient_id:      str                   = Field(..., description="Patient / case identifier")
-    features:        Dict[str, Any]        = Field(..., description="Clinical feature map (key → value)")
+    angular_features: List[float]          = Field(..., description="Z-score mapped angular features")
+    cleaned_features: Dict[str, float]     = Field(..., description="Cleaned feature map without PII")
     task_id:         Optional[str]         = Field(None, description="Idempotent re-submission ID")
-    country_code:    str                   = Field("US", description="ISO country code for compliance (EU/UK→GDPR, US→HIPAA)")
 
 
 class QuantumExplainRequest(BaseModel):
@@ -380,9 +380,9 @@ async def quantum_predict(req: QuantumPredictRequest, background_tasks: Backgrou
     """
     state = QuantumDiagnosticPipeline.initialize_state(
         patient_id=req.patient_id,
-        raw_features=req.features,
+        angular_features=req.angular_features,
+        cleaned_features=req.cleaned_features,
         task_id=req.task_id,
-        country_code=req.country_code,
     )
     task_id = state["task_id"]
     logger.info(f"POST /api/quantum/predict — task_id={task_id} patient={req.patient_id}")
