@@ -9,6 +9,7 @@ import {
   Trophy,
   History,
 } from 'lucide-react';
+import { useSpecialty } from '../../context/SpecialtyContext';
 
 const NAV = [
   { path: '/', label: 'Diagnostic Dashboard', icon: LayoutDashboard },
@@ -18,22 +19,52 @@ const NAV = [
 ];
 
 export default function TopBar() {
+  const { specialty, config } = useSpecialty();
+
+  const logoGradient =
+    specialty === 'cardio'
+      ? 'from-rose-700 via-rose-600 to-red-600 shadow-rose-500/25'
+      : specialty === 'neuro'
+      ? 'from-purple-700 via-violet-600 to-indigo-600 shadow-purple-500/25'
+      : 'from-blue-700 via-blue-600 to-indigo-600 shadow-blue-500/25';
+
+  const dxColor =
+    specialty === 'cardio'
+      ? 'text-rose-600'
+      : specialty === 'neuro'
+      ? 'text-purple-600'
+      : 'text-blue-600';
+
+  const specialtyBadgeStyle =
+    specialty === 'cardio'
+      ? 'bg-rose-50 text-rose-700 border-rose-200/80'
+      : specialty === 'neuro'
+      ? 'bg-purple-50 text-purple-700 border-purple-200/80'
+      : 'bg-blue-50 text-blue-700 border-blue-200/80';
+
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-lg border-b border-slate-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+    <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-lg border-b border-slate-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.03)] transition-colors duration-500">
       <div className="max-w-[1640px] mx-auto h-24 px-6 sm:px-8 lg:px-12 flex items-center justify-between gap-6">
         {/* Left: Brand & Logo */}
         <div className="flex items-center gap-10 xl:gap-12">
           <NavLink to="/" className="flex items-center gap-4 group">
-            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
+            <div
+              className={`w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr ${logoGradient} flex items-center justify-center text-white shadow-lg group-hover:scale-105 transition-all duration-500`}
+            >
               <Cpu className="w-7 h-7 text-white" />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-2.5">
                 <span className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-slate-950">
-                  Schroding<span className="text-blue-600">Dx</span>
+                  Schroding<span className={`${dxColor} transition-colors duration-500`}>Dx</span>
                 </span>
-                <span className="text-xs font-mono uppercase px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold border border-blue-200/80 shadow-2xs">
+                <span className="text-xs font-mono uppercase px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold border border-slate-200 shadow-2xs">
                   HQML v4.2
+                </span>
+                <span
+                  className={`hidden sm:inline-flex text-[11px] font-mono uppercase px-2.5 py-1 rounded-lg font-bold border shadow-2xs transition-all duration-500 ${specialtyBadgeStyle}`}
+                >
+                  {config.name} Enclave
                 </span>
               </div>
               <span className="text-xs text-slate-500 font-medium tracking-wide">
@@ -52,7 +83,7 @@ export default function TopBar() {
                 className={({ isActive }) =>
                   `flex items-center gap-2.5 px-5 py-3 rounded-2xl text-sm font-semibold transition-all ${
                     isActive
-                      ? 'bg-blue-50 text-blue-700 shadow-xs border border-blue-200/80 font-bold'
+                      ? `${specialtyBadgeStyle} shadow-xs font-bold`
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`
                 }

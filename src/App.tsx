@@ -5,10 +5,11 @@ import CircuitInspector from './pages/CircuitInspector';
 import BenchmarkBattleground from './pages/BenchmarkBattleground';
 import AuditHistory from './pages/AuditHistory';
 import ClinicianProfile from './pages/ClinicianProfile';
+import { SpecialtyProvider, useSpecialty } from './context/SpecialtyContext';
 
 function Footer() {
   return (
-    <footer className="w-full bg-white border-t border-slate-200/80 py-8 mt-auto">
+    <footer className="w-full bg-white/90 backdrop-blur-md border-t border-slate-200/80 py-8 mt-auto">
       <div className="max-w-[1640px] mx-auto px-6 sm:px-8 lg:px-10 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-500 text-xs font-mono">
         <div>© 2025 SchrodingDx Clinical Quantum Intelligence • ISO-13485 &amp; HIPAA Compliant</div>
         <div className="flex flex-wrap items-center gap-6">
@@ -24,22 +25,38 @@ function Footer() {
   );
 }
 
+function AppLayout() {
+  const { config } = useSpecialty();
+
+  return (
+    <div
+      className={`min-h-screen flex flex-col transition-colors duration-700 ease-in-out ${config.theme.appBackground}`}
+      style={{
+        backgroundImage: `radial-gradient(ellipse 80% 50% at 50% -10%, ${config.theme.ambientGlow}, transparent 70%)`,
+      }}
+    >
+      <TopBar />
+      <main className="flex-1 w-full pt-28 sm:pt-32 pb-24">
+        <Routes>
+          <Route path="/"          element={<DiagnosticDashboard />} />
+          <Route path="/circuit"   element={<CircuitInspector />} />
+          <Route path="/benchmark" element={<BenchmarkBattleground />} />
+          <Route path="/audit"     element={<AuditHistory />} />
+          <Route path="/profile"   element={<ClinicianProfile />} />
+        </Routes>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen flex flex-col bg-[#f8f9ff]">
-        <TopBar />
-        <main className="flex-1 w-full pt-28 sm:pt-32 pb-24">
-          <Routes>
-            <Route path="/"          element={<DiagnosticDashboard />} />
-            <Route path="/circuit"   element={<CircuitInspector />} />
-            <Route path="/benchmark" element={<BenchmarkBattleground />} />
-            <Route path="/audit"     element={<AuditHistory />} />
-            <Route path="/profile"   element={<ClinicianProfile />} />
-          </Routes>
-        </main>
-        <Footer />
-      </div>
+      <SpecialtyProvider>
+        <AppLayout />
+      </SpecialtyProvider>
     </BrowserRouter>
   );
 }
+
