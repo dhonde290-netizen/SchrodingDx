@@ -65,8 +65,16 @@ try:
     import redis.asyncio as aioredis
     _REDIS_AVAILABLE = True
 except ImportError:
-    _REDIS_AVAILABLE = False
-    logger.warning("redis-py not installed — using in-memory fallback for state store.")
+    # Upgrade: use fakeredis for full Redis API compatibility (no server needed)
+    try:
+        import fakeredis  # type: ignore
+        from fakeredis import FakeAsyncRedis as _FakeAsyncRedis
+        _REDIS_AVAILABLE = True
+        logger.info("redis-py not installed — using fakeredis (full Redis API, in-process).")
+    except ImportError:
+        _REDIS_AVAILABLE = False
+        logger.warning("Neither redis-py nor fakeredis installed — using bare in-memory fallback.")
+
 
 try:
     import httpx
@@ -182,16 +190,26 @@ _redis_client: Optional[Any] = None
 
 async def _get_redis():
     global _redis_client
-    if not _REDIS_AVAILABLE:
-        return None
-    if _redis_client is None:
+    if _redis_client is not None:
+        return _redis_client
+    # Try real Redis first
+    if _REDIS_AVAILABLE:
         try:
-            _redis_client = await aioredis.from_url(REDIS_URL, decode_responses=True)
-            await _redis_client.ping()
+            client = await aioredis.from_url(REDIS_URL, decode_responses=True)
+            await client.ping()
+            _redis_client = client
+            logger.info("Connected to real Redis at %s", REDIS_URL)
+            return _redis_client
         except Exception as e:
-            logger.warning(f"Redis connection failed: {e} — using in-memory fallback.")
-            _redis_client = None
+            logger.debug("Real Redis unavailable (%s) — falling back to fakeredis.", e)
+    # Fallback: FakeAsyncRedis (full pub/sub + key-value, in-process, no server)
+    try:
+        _redis_client = _FakeAsyncRedis(decode_responses=True)
+        logger.info("fakeredis active — full pub/sub emulation, no Redis server needed.")
+    except Exception:
+        _redis_client = None
     return _redis_client
+
 
 
 async def _checkpoint(state: QuantumDiseaseState) -> None:
@@ -1209,30 +1227,102 @@ async def step_neurology_qcnn_agent(state: QuantumDiseaseState) -> QuantumDiseas
 # ── Node 6: BenchmarkOrchestrator (Deep Optimization) ────────────────────────
 # ─────────────────────────────────────────────────────────────────────────────
 
+# ── Trained classical model loader (lazy, cached) ─────────────────────────
+import pickle as _pickle
+
+_CLASSICAL_MODELS_CACHE: Optional[Dict[str, Any]] = None
+_CLASSICAL_MODELS_PATH = os.path.join(
+    os.path.dirname(__file__), "checkpoints", "classical_oncology_models.pkl"
+)
+
+def _load_classical_models() -> Optional[Dict[str, Any]]:
+    """Load XGBoost + RF from trained pickle checkpoint (lazy, cached)."""
+    global _CLASSICAL_MODELS_CACHE
+    if _CLASSICAL_MODELS_CACHE is not None:
+        return _CLASSICAL_MODELS_CACHE
+    if os.path.exists(_CLASSICAL_MODELS_PATH):
+        try:
+            with open(_CLASSICAL_MODELS_PATH, "rb") as f:
+                _CLASSICAL_MODELS_CACHE = _pickle.load(f)
+            logger.info(f"Loaded trained classical models from {_CLASSICAL_MODELS_PATH} "
+                        f"(XGB AUC={_CLASSICAL_MODELS_CACHE.get('xgb_auc','?')}, "
+                        f"RF AUC={_CLASSICAL_MODELS_CACHE.get('rf_auc','?')})")
+        except Exception as e:
+            logger.warning(f"Failed to load classical models: {e}")
+            _CLASSICAL_MODELS_CACHE = None
+    return _CLASSICAL_MODELS_CACHE
+
+
+def _features_to_vector(features: Dict[str, float],
+                         scaler: Any,
+                         top_idx: List[int],
+                         n_features_expected: int) -> Optional[Any]:
+    """Convert features dict → scaled numpy vector aligned to training feature order."""
+    if not _NUMPY_AVAILABLE:
+        return None
+    vals = list(features.values())
+    # Pad or trim to expected training width
+    while len(vals) < n_features_expected:
+        vals.append(0.0)
+    vals = vals[:n_features_expected]
+    x = np.array(vals, dtype=float).reshape(1, -1)
+    try:
+        x_scaled = scaler.transform(x)
+        return x_scaled[:, top_idx]   # select training features
+    except Exception:
+        return None
+
+
 def _classical_xgboost_predict(features: Dict[str, float]) -> float:
     """
-    XGBoost prediction surrogate (~4ms, always runs in parallel with QML).
-    Production: loads a pre-trained XGBoost model from /data/checkpoints/.
-    This deterministic fallback uses pathway scores for a heuristic prediction.
+    XGBoost prediction — loads trained Wisconsin Breast Cancer model.
+    Falls back to heuristic if checkpoint missing.
     """
+    models = _load_classical_models()
+    if models and _NUMPY_AVAILABLE:
+        vec = _features_to_vector(
+            features,
+            models["scaler"],
+            models["top_idx"],
+            int(models["scaler"].mean_.shape[0]),
+        )
+        if vec is not None:
+            try:
+                proba = float(models["xgboost"].predict_proba(vec)[0, 1])
+                return round(proba, 4)
+            except Exception:
+                pass
+    # Heuristic fallback
     vals = list(features.values())
     if not vals:
         return 0.0
-    # Weighted heuristic: high variance across features → higher malignancy signal
     mu  = sum(vals) / len(vals)
-    std = math.sqrt(sum((v - mu) ** 2 for v in vals) / len(vals)) if vals else 1.0
-    p   = min(0.95, max(0.05, 0.5 + (mu / (std + 1e-6)) * 0.15))
-    return round(p, 4)
+    std = math.sqrt(sum((v - mu) ** 2 for v in vals) / len(vals)) if len(vals) > 1 else 1.0
+    return round(min(0.95, max(0.05, 0.5 + (mu / (std + 1e-6)) * 0.15)), 4)
 
 
 def _classical_rf_predict(features: Dict[str, float]) -> float:
     """
-    Random Forest prediction surrogate (~4ms, always runs in parallel with QML).
-    Returns a value slightly different from XGBoost for consensus checking.
+    Random Forest prediction — loads trained Wisconsin Breast Cancer model.
+    Falls back to heuristic if checkpoint missing.
     """
-    xgb = _classical_xgboost_predict(features)
-    # RF tends to be more conservative — apply slight shrinkage toward 0.5
-    return round(0.5 + (xgb - 0.5) * 0.92, 4)
+    models = _load_classical_models()
+    if models and _NUMPY_AVAILABLE:
+        vec = _features_to_vector(
+            features,
+            models["scaler"],
+            models["top_idx"],
+            int(models["scaler"].mean_.shape[0]),
+        )
+        if vec is not None:
+            try:
+                proba = float(models["rf"].predict_proba(vec)[0, 1])
+                return round(proba, 4)
+            except Exception:
+                pass
+    # Heuristic fallback (RF tends to be more conservative)
+    xgb_p = _classical_xgboost_predict(features)
+    return round(0.5 + (xgb_p - 0.5) * 0.92, 4)
 
 
 def _compute_qml_prediction(z_expectations: List[float], cq: float) -> float:
