@@ -256,8 +256,8 @@ services:
     healthcheck:
       # qml_engine.py uses src.quantum.* imports not present in the container
       # filesystem (only qml_engine.py is copied, not the full src/ tree).
-      # Use a process-alive check that always succeeds when Python is running.
-      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      # As a minimal sanity check, validate the module parses/compiles.
+      test: ["CMD", "python", "-c", "import py_compile; py_compile.compile('qml_engine.py', doraise=True)"]
       interval: 30s
       timeout: 5s
       retries: 3

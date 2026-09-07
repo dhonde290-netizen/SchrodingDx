@@ -46,9 +46,9 @@ USER appuser
 # Health stub — python import check
 # qml_engine.py uses src.quantum.* imports that rely on package structure not
 # present in this container image (only qml_engine.py is copied, not src/).
-# A module-import healthcheck always fails; use a simple process-alive check instead.
+# As a minimal sanity check, ensure the shipped module parses/compiles.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-    CMD python -c "import sys; sys.exit(0)" || exit 1
+    CMD python -c "import py_compile; py_compile.compile('qml_engine.py', doraise=True)" || exit 1
 
 # Default: noop (module is imported, not run standalone)
 CMD ["python", "-c", "print('qml-engine module loaded successfully')"]

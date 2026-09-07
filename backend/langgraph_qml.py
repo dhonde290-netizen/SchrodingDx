@@ -1193,11 +1193,13 @@ class QuantumDiagnosticPipeline:
         patient_id: str,
         raw_features: Dict[str, Any],
         task_id: Optional[str] = None,
+        country_code: str = "US",
     ) -> QuantumDiseaseState:
         tid = task_id or f"qdx-{uuid.uuid4().hex[:10]}"
         state: QuantumDiseaseState = {
             "task_id":                   tid,
             "patient_id":                patient_id,
+            "country_code":              country_code,
             "created_at":                time.time(),
             "raw_features":              raw_features,
             "cleaned_features":          {},
@@ -1217,6 +1219,7 @@ class QuantumDiagnosticPipeline:
             "cq_score":                  0.0,
             "xai_gradients":             None,
             "biomarker_attribution":     None,
+            "xai_report":                None,
             "qml_prediction":            None,
             "classical_prediction":      None,
             "final_disease_probability": 0.0,
