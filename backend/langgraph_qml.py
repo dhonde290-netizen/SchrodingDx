@@ -671,8 +671,7 @@ def _telemetry_check_faulty_qubits(n_qubits: int) -> bool:
     return True
 
 
-@lru_cache(maxsize=9)  # 9 slots: one per qubit count from QB_MIN=4 to QB_MAX=12
-def _get_device(n_qubits: int):
+@lru_cache(maxsize=max(1, QB_MAX - QB_MIN + 1))  # one slot per provisioned qubit count
     """
     Return a cached PennyLane device for the given qubit count.
     Creating a lightning.qubit device triggers a 20–50ms C++ JIT compilation per
