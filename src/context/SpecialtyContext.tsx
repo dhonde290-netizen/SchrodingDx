@@ -90,6 +90,8 @@ export interface SpecialtyConfig {
     circuitDepth: string;
     enclaveHash: string;
     operatingThreshold: string;
+    confidenceMetricName: string;
+    confidenceStatus: string;
   };
   crispr: {
     targetGene: string;
@@ -194,6 +196,8 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
       circuitDepth: '48',
       enclaveHash: '#qdx-e902',
       operatingThreshold: 'Operating Threshold: 40.0% Diagnostic Cutoff',
+      confidenceMetricName: 'VQC Confidence Interval',
+      confidenceStatus: 'HIGH CERTAINTY',
     },
     crispr: {
       targetGene: 'BRCA1',
@@ -296,6 +300,8 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
       circuitDepth: '42',
       enclaveHash: '#qdx-c821',
       operatingThreshold: 'Operating Threshold: 35.0% Risk Cutoff',
+      confidenceMetricName: 'VQC Confidence Interval',
+      confidenceStatus: 'HIGH CERTAINTY',
     },
     crispr: {
       targetGene: 'PCSK9',
@@ -398,6 +404,8 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
       circuitDepth: '56',
       enclaveHash: '#qdx-n105',
       operatingThreshold: 'Operating Threshold: 45.0% Severity Cutoff',
+      confidenceMetricName: 'VQC Confidence Interval',
+      confidenceStatus: 'HIGH CERTAINTY',
     },
     crispr: {
       targetGene: 'SCN1A',
