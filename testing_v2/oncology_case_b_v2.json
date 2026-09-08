@@ -1,0 +1,13 @@
+{
+    "patient_id": "ONC-NEW-102",
+    "disease_category": "ONCOLOGY",
+    "country_code": "AU",
+    "features": {
+        "brca2": 0.92,
+        "tp53": 0.85,
+        "myc": 0.78,
+        "alk": 0.81,
+        "area_worst": 1.5,
+        "concave_points_worst": 1.4
+    }
+}

@@ -1,0 +1,18 @@
+{
+    "patient_id": "CAR-NEW-202",
+    "disease_category": "CARDIOLOGY",
+    "country_code": "MX",
+    "features": {
+        "age": 68,
+        "resting_bp": 170,
+        "cholesterol": 300,
+        "troponin": 1.8,
+        "bnp": 500,
+        "exercise_angina": 1.0,
+        "ecg_st_depression": 3.0,
+        "ecg_rr_interval": 520.0,
+        "ecg_qrs_duration": 140.0,
+        "ecg_qtc_interval": 490.0,
+        "ecg_t_wave_inversion": 1.0
+    }
+}

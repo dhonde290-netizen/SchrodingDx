@@ -1,0 +1,13 @@
+{
+    "patient_id": "CAR-NEW-201",
+    "disease_category": "CARDIOLOGY",
+    "country_code": "BR",
+    "features": {
+        "age": 55,
+        "resting_bp": 135,
+        "cholesterol": 220,
+        "troponin": 0.1,
+        "bnp": 60,
+        "exercise_angina": 0.0
+    }
+}
