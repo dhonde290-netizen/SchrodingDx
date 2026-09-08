@@ -562,8 +562,8 @@ export default function DiagnosticDashboard() {
         if (file.name.toLowerCase().endsWith('.json')) {
           const data = JSON.parse(content);
           setUploadedJsonData(data); // Save the actual JSON to be used later
-          if (data.specialty) {
-            detected = Object.values(ClinicalSpecialty).find((s) => s === data.specialty) || undefined;
+          if (data.specialty === 'oncology' || data.specialty === 'cardio' || data.specialty === 'neuro') {
+            detected = data.specialty;
           }
           const extractNumbers = (obj: any): number[] => {
             if (Array.isArray(obj)) return obj.filter((v) => typeof v === 'number');
