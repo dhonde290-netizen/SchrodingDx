@@ -46,6 +46,7 @@ from langgraph_qml import (
     _get_redis,
 )
 from src.clients.therapeutic_client import check_therapeutic_health
+import frontend_config
 
 # ── Structured Logger ───────────────────────────────────────────────────────
 logging.basicConfig(
@@ -80,6 +81,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "Accept"],
 )
+
+app.include_router(frontend_config.router)
 
 # ── In-memory Rate Limiter (improvement ③) ──────────────────────────────────
 _request_log: Dict[str, list] = defaultdict(list)

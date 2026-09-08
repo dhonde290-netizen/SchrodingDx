@@ -5,7 +5,7 @@ import CircuitInspector from './pages/CircuitInspector';
 import BenchmarkBattleground from './pages/BenchmarkBattleground';
 import AuditHistory from './pages/AuditHistory';
 import ClinicianProfile from './pages/ClinicianProfile';
-import { SpecialtyProvider, useSpecialty } from './context/SpecialtyContext';
+import { AppConfigProvider, useAppConfig } from './context/AppConfigContext';
 
 function Footer() {
   return (
@@ -26,7 +26,15 @@ function Footer() {
 }
 
 function AppLayout() {
-  const { config } = useSpecialty();
+  const { config, isLoading, error } = useAppConfig();
+
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500">Loading Configuration...</div>;
+  }
+
+  if (error || !config) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-red-500">Error: {error || 'Failed to load config'}</div>;
+  }
 
   return (
     <div
@@ -53,9 +61,9 @@ function AppLayout() {
 export default function App() {
   return (
     <BrowserRouter>
-      <SpecialtyProvider>
+      <AppConfigProvider>
         <AppLayout />
-      </SpecialtyProvider>
+      </AppConfigProvider>
     </BrowserRouter>
   );
 }

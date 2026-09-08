@@ -9,7 +9,8 @@ import {
   Trophy,
   History,
 } from 'lucide-react';
-import { useSpecialty } from '../../context/SpecialtyContext';
+
+import { useAppConfig } from '../../context/AppConfigContext';
 
 const NAV = [
   { path: '/', label: 'Diagnostic Dashboard', icon: LayoutDashboard },
@@ -19,7 +20,9 @@ const NAV = [
 ];
 
 export default function TopBar() {
-  const { specialty, config, isDataFed } = useSpecialty();
+  const { specialty, config, isDataFed } = useAppConfig();
+
+  if (!config) return null;
 
   const logoGradient =
     specialty === 'cardio'

@@ -20,7 +20,7 @@ import {
   Terminal,
   Zap,
 } from 'lucide-react';
-import { useSpecialty, ClinicalSpecialty, SPECIALTIES } from '../context/SpecialtyContext';
+import { useAppConfig, ClinicalSpecialty } from '../context/AppConfigContext';
 
 const DX_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -416,19 +416,21 @@ function PipelineNode({
 }
 
 export default function DiagnosticDashboard() {
-  const { specialty, config, isDataFed, activeDataStream, feedDataStream } = useSpecialty();
+  const { specialty, config, isDataFed, activeDataStream, feedDataStream, globalConfig } = useAppConfig();
 
   /* Feature sliders initialized: null when !isDataFed */
-  const [radius, setRadius] = useState<number | null>(isDataFed ? config.metrics.val1 : null);
-  const [concave, setConcave] = useState<number | null>(isDataFed ? config.metrics.val2 : null);
-  const [area, setArea] = useState<number | null>(isDataFed ? config.metrics.val3 : null);
-  const [texture, setTexture] = useState<number | null>(isDataFed ? config.metrics.val4 : null);
-  const [smoothness, setSmoothness] = useState<number | null>(isDataFed ? config.metrics.val5 : null);
+  const [radius, setRadius] = useState<number | null>(isDataFed && config ? config.metrics.val1 : null);
+  const [concave, setConcave] = useState<number | null>(isDataFed && config ? config.metrics.val2 : null);
+  const [area, setArea] = useState<number | null>(isDataFed && config ? config.metrics.val3 : null);
+  const [texture, setTexture] = useState<number | null>(isDataFed && config ? config.metrics.val4 : null);
+  const [smoothness, setSmoothness] = useState<number | null>(isDataFed && config ? config.metrics.val5 : null);
 
   /* LangGraph Real-Time Pipeline State */
   const [activeNodeIdx, setActiveNodeIdx] = useState<number>(-1);
   const [selectedInspectNode, setSelectedInspectNode] = useState<number>(0);
   const [nodeLiveMs, setNodeLiveMs] = useState<number | null>(null);
+
+  if (!config) return null;
 
   /* Run state */
   const [running, setRunning] = useState(false);
@@ -509,7 +511,8 @@ export default function DiagnosticDashboard() {
 
     setTimeout(() => {
       feedDataStream(streamName, detected);
-      const target = SPECIALTIES[detected];
+      const target = globalConfig?.specialties[detected];
+      if (!target) return;
       setRadius(customMetrics && customMetrics.length >= 5 ? customMetrics[0] : target.metrics.val1);
       setConcave(customMetrics && customMetrics.length >= 5 ? customMetrics[1] : target.metrics.val2);
       setArea(customMetrics && customMetrics.length >= 5 ? customMetrics[2] : target.metrics.val3);

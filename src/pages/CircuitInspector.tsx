@@ -14,7 +14,7 @@ import {
   Cpu,
   ShieldCheck,
 } from 'lucide-react';
-import { useSpecialty } from '../context/SpecialtyContext';
+import { useAppConfig } from '../context/AppConfigContext';
 
 
 /* ── Gate flyout data ───────────────────────────────────────────── */
@@ -67,7 +67,11 @@ c[2] = measure q[2];
 c[3] = measure q[3];`;
 
 export default function CircuitInspector() {
-  const { specialty, config, isDataFed } = useSpecialty();
+  const { specialty, config, isDataFed } = useAppConfig();
+
+  if (!config || !specialty) return null;
+
+
 
   const MODE_ALLOCATIONS: Record<string, { qubits: number; depth: number; encoding: 'ry' | 'zz'; encodingLabel: string; reason: string }> = {
     oncology: {
