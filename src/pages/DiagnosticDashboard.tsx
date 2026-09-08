@@ -20,7 +20,7 @@ import {
   Terminal,
   Zap,
 } from 'lucide-react';
-import { useAppConfig, ClinicalSpecialty } from '../context/AppConfigContext';
+import { useAppConfig, type ClinicalSpecialty } from '../context/AppConfigContext';
 
 const DX_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -633,7 +633,7 @@ export default function DiagnosticDashboard() {
           patient_id, 
           angular_features, 
           cleaned_features: finalCleaned,
-          raw_features: finalCleaned
+          features: finalCleaned
         }),
       });
 
