@@ -33,6 +33,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/(.*)",
+      "destination": "http://ec2-15-206-165-22.ap-south-1.compute.amazonaws.com:8000/api/$1"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
