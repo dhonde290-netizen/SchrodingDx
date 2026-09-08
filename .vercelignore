@@ -1,4 +1,64 @@
-backend
+# ─────────────────────────────────────────────────────────────────────────────
+# .vercelignore — SchrodingDx
+# Vercel only needs src/, public/, index.html, package*.json, config files.
+# Everything else is excluded to stay well under the 500 MB source limit
+# and prevent the build container from hitting 5 GB OOM.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Backend (Python + Go services — deployed separately on AWS) ───────────────
+backend/
 backend/**
+
+# ── Large root-level binaries (never needed for frontend build) ───────────────
+AWSCLIV2.msi
+backend.tar.gz
+scratch_pptx.zip
+
+# ── Scratch / generated artefacts ────────────────────────────────────────────
+scratch/
+scratch_pptx/
+
+# ── Testing data & MRI images ────────────────────────────────────────────────
+testing/
+
+# ── Documentation ────────────────────────────────────────────────────────────
+docs/
+
+# ── Tauri desktop shell (not needed for web build) ───────────────────────────
+src-tauri/
+
+# ── Python bytecode (should never be committed but belt-and-suspenders) ───────
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+
+# ── Go build cache ────────────────────────────────────────────────────────────
+**/*.test
+**/vendor/
+
+# ── Large media / model files ─────────────────────────────────────────────────
+**/*.ckpt
+**/*.pt
+**/*.bin
+**/*.onnx
+**/*.safetensors
+**/*.jpg
+**/*.jpeg
+**/*.png
+**/*.gif
+**/*.mp4
+**/*.webm
+
+# ── Env secrets ───────────────────────────────────────────────────────────────
 .env
 .env.*
+*.pem
+*.key
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+taste-skill.md
+project_repositories.md
+deploy.sh
+docker-compose.yml
+extract_ppt.cjs

@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev":     "vite",
-    "build":   "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "tauri":   "tauri"
+    "dev":           "vite",
+    "build":         "tsc --noEmit && vite build",
+    "build:vercel":  "vite build",
+    "preview":       "vite preview",
+    "tauri":         "tauri",
+    "typecheck":     "tsc --noEmit"
   },
   "dependencies": {
     "@tauri-apps/api":           "^2.0.0",
