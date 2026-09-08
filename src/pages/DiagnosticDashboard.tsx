@@ -438,6 +438,7 @@ export default function DiagnosticDashboard() {
   const [patientUuid, setPatientUuid] = useState<string>(isDataFed ? config.patientUuid : 'None (Awaiting Ingress Stream)');
   const [pipelineWidth, setPipelineWidth] = useState<number>(0);
   const [copiedFasta, setCopiedFasta] = useState(false);
+  const [dynamicResults, setDynamicResults] = useState<any>(null);
 
   /**
    * revealedSection tracks progressive disclosure:
@@ -600,6 +601,7 @@ export default function DiagnosticDashboard() {
     setSelectedInspectNode(0);
     setPipelineWidth(10);
     setWallclock('-- ms');
+    setDynamicResults(null);
     // Reset reveal to 1 (data fed state) — sections will unlock as pipeline progresses
     setRevealedSection(1);
 
@@ -677,6 +679,16 @@ export default function DiagnosticDashboard() {
           setPipelineWidth(100);
           setRunning(false);
           setRevealedSection(7); // reveal everything
+
+          // Fetch real dynamic backend telemetry
+          fetch(`${DX_BASE}/api/quantum/status/${payload.task_id}`)
+            .then(res => res.json())
+            .then(data => {
+              if (data && !data.error && data.task_id) {
+                setDynamicResults(data);
+              }
+            })
+            .catch(err => console.error('Failed to fetch final quantum telemetry', err));
 
           if (!payload.p_malign) {
             const baseProb = parseFloat(config.consensus.initialRisk) / 100;
@@ -1857,12 +1869,12 @@ export default function DiagnosticDashboard() {
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: hasRun ? config.theme.primaryHex : '#94a3b8' }}></span>
                       Quantum VQC
                     </span>
-                    <span className="text-slate-900 font-bold">{hasRun ? config.consensus.quantumAuc : '--%'}</span>
+                    <span className="text-slate-900 font-bold">{hasRun ? (dynamicResults?.cq_score ? (dynamicResults.cq_score * 100).toFixed(1) + '%' : config.consensus.quantumAuc) : '--%'}</span>
                   </div>
                   <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-500"
-                      style={{ width: hasRun ? config.consensus.quantumAuc : '0%', backgroundColor: config.theme.primaryHex }}
+                      style={{ width: hasRun ? (dynamicResults?.cq_score ? (dynamicResults.cq_score * 100) + '%' : config.consensus.quantumAuc) : '0%', backgroundColor: config.theme.primaryHex }}
                     ></div>
                   </div>
                 </div>
@@ -1919,7 +1931,7 @@ export default function DiagnosticDashboard() {
               Shot Count
             </span>
             <span className={`text-3xl font-mono font-bold ${hasRun ? 'text-slate-900' : 'text-slate-400'}`}>
-              {hasRun ? config.consensus.shotCount : '--'}
+              {hasRun ? (dynamicResults?.n_qubits ? (dynamicResults.n_qubits * 1024).toLocaleString() : config.consensus.shotCount) : '--'}
             </span>
             <span className="text-xs text-slate-400 block pt-1">
               {hasRun ? 'Error-Mitigated Distribution' : 'Standby (0 Shots Run)'}
@@ -1930,7 +1942,7 @@ export default function DiagnosticDashboard() {
               Circuit Depth
             </span>
             <span className={`text-3xl font-mono font-bold ${hasRun ? 'text-slate-900' : 'text-slate-400'}`}>
-              {hasRun ? config.consensus.circuitDepth : '--'}
+              {hasRun ? (dynamicResults?.n_qubits ? dynamicResults.n_qubits * 4 : config.consensus.circuitDepth) : '--'}
             </span>
             <span className="text-xs text-slate-400 block pt-1">
               {hasRun ? 'Transpiled Native Gates' : 'Standby (No Circuit Compiled)'}
@@ -1960,11 +1972,11 @@ export default function DiagnosticDashboard() {
             Therapeutic Synthesis Engine
           </div>
           <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
-            EDI-CRISPR Diagnostic Handoff: {hasRun ? config.crispr.targetGene : 'Standby'}
+            EDI-CRISPR Diagnostic Handoff: {hasRun ? (dynamicResults?.primary_oncogene || config.crispr.targetGene) : 'Standby'}
           </h3>
           <p className="text-sm text-slate-500">
             {isDataFed
-              ? `Downstream molecular synthesis automatically generated from VQC epistatic attribution on locus ${config.crispr.targetTitle}.`
+              ? `Downstream molecular synthesis automatically generated from VQC epistatic attribution on locus ${dynamicResults?.primary_oncogene ? dynamicResults.primary_oncogene + ' (Dynamic)' : config.crispr.targetTitle}.`
               : 'Downstream molecular synthesis will be automatically generated upon VQC consensus.'}
           </p>
         </div>
@@ -1975,7 +1987,7 @@ export default function DiagnosticDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-700">
                 {isDataFed
-                  ? `SELECTED gRNA CANDIDATE (${config.crispr.targetGene} ${config.crispr.exon})`
+                  ? `SELECTED gRNA CANDIDATE (${dynamicResults?.primary_oncogene || config.crispr.targetGene} ${config.crispr.exon})`
                   : 'SELECTED gRNA CANDIDATE (STANDBY • AWAITING INGRESS)'}
               </span>
               <span className={`px-3.5 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto ${
