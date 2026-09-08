@@ -107,21 +107,325 @@ export interface SpecialtyConfig {
   };
 }
 
-export interface GlobalConfig {
-  specialties: Record<ClinicalSpecialty, SpecialtyConfig>;
-  pipelineNodesSpec: any[];
-  gateData: Record<string, any>;
-  qasmCode: string;
-  modeAllocations: Record<string, any>;
-}
+export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
+  oncology: {
+    id: 'oncology',
+    name: 'Oncology',
+    subTitle: 'Breast & Lung Malignancy',
+    clinicalDomain: 'Cytology & Nuclear Atypia',
+    description: 'Nuclear morphometry, fine-needle aspirate cellular atypia, and epistasis modeling.',
+    benchmarkId: 'WDBC-MALIGNANT-9042',
+    benchmarkName: 'WDBC Malignant PT-9042',
+    patientUuid: '9042-MAL-BREAST',
+    featureTag: '5 Cytological Invariants',
+    theme: {
+      name: 'Quantum Sapphire',
+      primaryHex: '#2563eb',
+      accentTailwind: 'text-blue-600',
+      activeBorder: 'border-blue-500 shadow-md shadow-blue-500/10',
+      activeRing: 'ring-2 ring-blue-500/30',
+      activeBgGradient: 'bg-gradient-to-br from-blue-50/90 via-white to-sky-50/40',
+      activeBadge: 'bg-blue-600 text-white',
+      iconBg: 'bg-blue-600 text-white shadow-md shadow-blue-500/25',
+      appBackground: 'bg-gradient-to-b from-blue-50/70 via-[#f8faff] to-[#f2f6fc]',
+      ambientGlow: 'rgba(37, 99, 235, 0.08)',
+      sliderAccent: '#2563eb',
+      buttonActive: 'bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25',
+      tabAccent: 'border-blue-500 text-blue-700',
+    },
+    metrics: {
+      label1: 'Mean Nuclear Radius',
+      unit1: 'μm',
+      val1: 17.99,
+      min1: 6.0,
+      max1: 30.0,
+      step1: 0.01,
+      norm1: 'z-score: +2.18σ (98th percentile)',
 
-const DX_BASE = import.meta.env.VITE_API_URL || '';
+      label2: 'Concave Points Worst',
+      unit2: 'contour count',
+      val2: 0.1471,
+      min2: 0.0,
+      max2: 0.25,
+      step2: 0.001,
+      norm2: 'z-score: +2.42σ (High irregular indentation)',
+
+      label3: 'Mean Nuclear Area',
+      unit3: 'μm²',
+      val3: 1001.0,
+      min3: 140.0,
+      max3: 2500.0,
+      step3: 1.0,
+      norm3: 'z-score: +2.04σ (Hypertrophic chromatin expansion)',
+
+      label4: 'Mean Texture Index',
+      unit4: 'grayscale std-dev',
+      val4: 20.38,
+      min4: 9.0,
+      max4: 40.0,
+      step4: 0.01,
+      norm4: 'z-score: +1.64σ (Hyperchromatic heterogeneity)',
+
+      label5: 'Mean Smoothness Index',
+      unit5: 'radial variance',
+      val5: 0.1184,
+      min5: 0.05,
+      max5: 0.17,
+      step5: 0.0001,
+      norm5: 'z-score: +1.88σ (Desmoplastic stroma variance)',
+    },
+    consensus: {
+      riskMetricName: 'Posterior Malignancy Risk',
+      initialRisk: '94.8%',
+      quantumConfidence: '0.992',
+      ensembleConfidence: '98.6%',
+      statusLabel: 'CRITICAL',
+      clinicalVerdict: 'Malignant Topology',
+      verdictDescription: 'High epistatic variance and severe nuclear atypia consistent with invasive carcinoma.',
+      purity: '0.984',
+      pauli: '0.957',
+      ansatz: 'CZ-Ring',
+      qecCodeDistance: '0.942',
+      logicalErrorRate: '0.812',
+      quantumAdvantage: '+16.1% Δ-ROC',
+      quantumAuc: '94.2%',
+      classicalAuc: '78.1%',
+      coherenceTime: '98.4 μs',
+      stateFidelity: '99.82%',
+      shotCount: '8,192',
+      circuitDepth: '48',
+      enclaveHash: '#qdx-e902',
+      operatingThreshold: 'Operating Threshold: 40.0% Diagnostic Cutoff',
+      confidenceMetricName: 'VQC Confidence Interval',
+      confidenceStatus: 'HIGH CERTAINTY',
+    },
+    crispr: {
+      targetGene: 'BRCA1',
+      exon: 'Exon 11',
+      targetTitle: 'BRCA1-Exon11 (c.181T>G Epistatic Locus)',
+      pamSequence: 'NGG (AGG at +28bp)',
+      grnaSequence: 'ATCGTAGCATGCTAGCATGC',
+      hdrEfficiency: '78.4% (Cas9-HF1)',
+      nhejDisruption: '8.2% (Off-target <0.02%)',
+      therapeuticAction: 'Homology-directed repair template for pathogenic missense restoration.',
+      repairDonutPct: 72,
+      fidelity: '99.4%',
+    },
+  },
+  cardio: {
+    id: 'cardio',
+    name: 'Cardiovascular',
+    subTitle: 'Coronary & Arrhythmia',
+    clinicalDomain: 'Hemodynamics & Holter ECG',
+    description: '12-Lead Holter ST-elevation dispersion, ventricular ectopy, and arterial compliance.',
+    benchmarkId: 'MIT-BIH-ARRHYTHMIA-4019',
+    benchmarkName: 'MIT-BIH Arrhythmia PT-4019',
+    patientUuid: '4019-ARRHYTHMIA-VENTRICULAR',
+    featureTag: '12-Lead ECG Waveforms',
+    theme: {
+      name: 'Vital Crimson',
+      primaryHex: '#e11d48',
+      accentTailwind: 'text-rose-600',
+      activeBorder: 'border-rose-500 shadow-md shadow-rose-500/10',
+      activeRing: 'ring-2 ring-rose-500/30',
+      activeBgGradient: 'bg-gradient-to-br from-rose-50/90 via-white to-red-50/40',
+      activeBadge: 'bg-rose-600 text-white',
+      iconBg: 'bg-rose-600 text-white shadow-md shadow-rose-500/25',
+      appBackground: 'bg-gradient-to-b from-rose-50/75 via-[#fff8f9] to-[#faf3f5]',
+      ambientGlow: 'rgba(225, 29, 72, 0.08)',
+      sliderAccent: '#e11d48',
+      buttonActive: 'bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/25',
+      tabAccent: 'border-rose-500 text-rose-700',
+    },
+    metrics: {
+      label1: 'ST-Segment Elevation (V2-V4)',
+      unit1: 'mm',
+      val1: 2.84,
+      min1: 0.0,
+      max1: 6.0,
+      step1: 0.01,
+      norm1: 'z-score: +2.85σ (Acute anterior STEMI profile)',
+
+      label2: 'QRS Dispersion Interval',
+      unit2: 'ms',
+      val2: 118.4,
+      min2: 40.0,
+      max2: 180.0,
+      step2: 0.5,
+      norm2: 'z-score: +2.10σ (Severe intraventricular conduction delay)',
+
+      label3: 'Arterial Compliance Index',
+      unit3: 'dyn·s/cm⁵',
+      val3: 842.0,
+      min3: 300.0,
+      max3: 1600.0,
+      step3: 1.0,
+      norm3: 'z-score: -1.95σ (Elevated peripheral vascular resistance)',
+
+      label4: 'Cardiac High-Sens Troponin T',
+      unit4: 'ng/mL',
+      val4: 0.48,
+      min4: 0.01,
+      max4: 2.5,
+      step4: 0.01,
+      norm4: 'z-score: +3.20σ (Active myocardial ischemia necrosis)',
+
+      label5: 'Heart Rate Variability LF/HF Ratio',
+      unit5: 'ratio',
+      val5: 3.82,
+      min5: 0.5,
+      max5: 6.0,
+      step5: 0.01,
+      norm5: 'z-score: +2.34σ (High sympathetic tone dominance)',
+    },
+    consensus: {
+      riskMetricName: 'Ventricular Arrhythmia Risk',
+      initialRisk: '89.4%',
+      quantumConfidence: '0.931',
+      ensembleConfidence: '94.8%',
+      statusLabel: 'CRITICAL ARREST RISK',
+      clinicalVerdict: 'Acute Coronary Stenosis & Ectopy',
+      verdictDescription: 'Quantum Tensor Network indicates elevated bifurcation instability in the left anterior descending (LAD) perfusion zone.',
+      purity: '0.912',
+      pauli: '0.884',
+      ansatz: 'QAOA-Hybrid',
+      qecCodeDistance: '0.895',
+      logicalErrorRate: '0.742',
+      quantumAdvantage: '+12.3% Δ-ROC',
+      quantumAuc: '92.1%',
+      classicalAuc: '79.8%',
+      coherenceTime: '97.2 μs',
+      stateFidelity: '99.78%',
+      shotCount: '4,096',
+      circuitDepth: '42',
+      enclaveHash: '#qdx-c821',
+      operatingThreshold: 'Operating Threshold: 35.0% Risk Cutoff',
+      confidenceMetricName: 'VQC Confidence Interval',
+      confidenceStatus: 'HIGH CERTAINTY',
+    },
+    crispr: {
+      targetGene: 'PCSK9',
+      exon: 'Exon 1',
+      targetTitle: 'PCSK9-Exon1 (c.679X Loss-of-Function Insertion)',
+      pamSequence: 'CCN (NGG target at +14bp)',
+      grnaSequence: 'CGGTACTGGTCAGCATCCAG',
+      hdrEfficiency: '84.1% (Base-Editor BE4)',
+      nhejDisruption: '4.6% (Off-target <0.01%)',
+      therapeuticAction: 'Adenine Base Editing silencing to prevent LDL receptor degradation and stabilize coronary plaque.',
+      repairDonutPct: 84,
+      fidelity: '98.6%',
+    },
+  },
+  neuro: {
+    id: 'neuro',
+    name: 'Neurology',
+    subTitle: 'Epileptiform & Synaptic',
+    clinicalDomain: 'Spectral EEG & Neural Spike Trains',
+    description: '64-Channel micro-state spectral coherence, cortical spike trains, and seizure onset prediction.',
+    benchmarkId: 'CHB-MIT-EPILEPTIFORM-8102',
+    benchmarkName: 'CHB-MIT Epileptiform PT-8102',
+    patientUuid: '8102-CHB-EPILEPTIFORM',
+    featureTag: '64-Ch Spectral Spikes',
+    theme: {
+      name: 'Electric Amethyst',
+      primaryHex: '#7c3aed',
+      accentTailwind: 'text-purple-600',
+      activeBorder: 'border-purple-500 shadow-md shadow-purple-500/10',
+      activeRing: 'ring-2 ring-purple-500/30',
+      activeBgGradient: 'bg-gradient-to-br from-purple-50/90 via-white to-violet-50/40',
+      activeBadge: 'bg-purple-600 text-white',
+      iconBg: 'bg-purple-600 text-white shadow-md shadow-purple-500/25',
+      appBackground: 'bg-gradient-to-b from-purple-50/75 via-[#faf8ff] to-[#f4f1fa]',
+      ambientGlow: 'rgba(124, 58, 237, 0.08)',
+      sliderAccent: '#7c3aed',
+      buttonActive: 'bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-600/25',
+      tabAccent: 'border-purple-500 text-purple-700',
+    },
+    metrics: {
+      label1: 'Delta/Theta Band Spectral Power',
+      unit1: 'μV²',
+      val1: 14.28,
+      min1: 2.0,
+      max1: 25.0,
+      step1: 0.01,
+      norm1: 'z-score: +2.64σ (Slowing background rhythm)',
+
+      label2: 'Cortical Spike Synchrony Index',
+      unit2: 'phase-locking value',
+      val2: 0.864,
+      min2: 0.1,
+      max2: 1.0,
+      step2: 0.001,
+      norm2: 'z-score: +3.05σ (Paroxysmal hypersynchronous burst)',
+
+      label3: 'Spectral Edge Frequency (SEF95)',
+      unit3: 'Hz',
+      val3: 890.0,
+      min3: 200.0,
+      max3: 1500.0,
+      step3: 1.0,
+      norm3: 'z-score: -1.82σ (Suppressed high-frequency power spectrum)',
+
+      label4: 'Frontotemporal Phase Dispersion',
+      unit4: 'radians',
+      val4: 0.742,
+      min4: 0.05,
+      max4: 1.5,
+      step4: 0.001,
+      norm4: 'z-score: +2.18σ (Ictal onset propagation zone)',
+
+      label5: 'Micro-State Class D Duration',
+      unit5: 'ms',
+      val5: 116.4,
+      min5: 40.0,
+      max5: 180.0,
+      step5: 0.1,
+      norm5: 'z-score: +2.55σ (Prolonged fronto-central quasi-stable state)',
+    },
+    consensus: {
+      riskMetricName: 'Focal Seizure Propensity',
+      initialRisk: '91.2%',
+      quantumConfidence: '0.954',
+      ensembleConfidence: '95.6%',
+      statusLabel: 'HIGH ICTAL PROBABILITY',
+      clinicalVerdict: 'Mesial Temporal Paroxysm Impending',
+      verdictDescription: 'Entangled phase-shift kernels detect impending hypersynchronous epileptiform recruitment within 120 seconds.',
+      purity: '0.975',
+      pauli: '0.932',
+      ansatz: 'VQE-Ent',
+      qecCodeDistance: '0.938',
+      logicalErrorRate: '0.795',
+      quantumAdvantage: '+18.4% Δ-ROC',
+      quantumAuc: '95.5%',
+      classicalAuc: '77.1%',
+      coherenceTime: '99.1 μs',
+      stateFidelity: '99.88%',
+      shotCount: '16,384',
+      circuitDepth: '56',
+      enclaveHash: '#qdx-n105',
+      operatingThreshold: 'Operating Threshold: 45.0% Severity Cutoff',
+      confidenceMetricName: 'VQC Confidence Interval',
+      confidenceStatus: 'HIGH CERTAINTY',
+    },
+    crispr: {
+      targetGene: 'SCN1A',
+      exon: 'Exon 26',
+      targetTitle: 'SCN1A-Exon26 (Sodium Channel Nav1.1 Rescue)',
+      pamSequence: 'NGG (Target at intron 25 junction)',
+      grnaSequence: 'TACGGCATTGCAATGCCGTA',
+      hdrEfficiency: '79.2% (TANGO ASO Target)',
+      nhejDisruption: '3.4% (Off-target <0.01%)',
+      therapeuticAction: 'Targeted splice-switching oligonucleotide / dCas9 activation to restore interneuron Nav1.1 haploinsufficiency.',
+      repairDonutPct: 79,
+      fidelity: '99.1%',
+    },
+  },
+};
 
 interface SpecialtyContextType {
   specialty: ClinicalSpecialty;
   setSpecialty: (specialty: ClinicalSpecialty) => void;
-  config: SpecialtyConfig | null;
-  globalConfig: GlobalConfig | null;
+  config: SpecialtyConfig;
   isDataFed: boolean;
   setIsDataFed: (fed: boolean) => void;
   activeDataStream: string | null;
@@ -136,29 +440,8 @@ export function SpecialtyProvider({ children }: { children: React.ReactNode }) {
   const [specialty, setSpecialty] = useState<ClinicalSpecialty>('oncology');
   const [isDataFed, setIsDataFed] = useState<boolean>(false);
   const [activeDataStream, setActiveDataStream] = useState<string | null>(null);
-  
-  const [globalConfig, setGlobalConfig] = useState<GlobalConfig | null>(null);
-  const [isLoadingConfig, setIsLoadingConfig] = useState(true);
-  const [configError, setConfigError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch(`${DX_BASE}/api/frontend-config`)
-      .then((res) => {
-        if (!res.ok) throw new Error('Failed to fetch config');
-        return res.json();
-      })
-      .then((data: GlobalConfig) => {
-        setGlobalConfig(data);
-        setIsLoadingConfig(false);
-      })
-      .catch((err) => {
-        console.error('Config fetch error:', err);
-        setConfigError(err.message);
-        setIsLoadingConfig(false);
-      });
-  }, []);
-
-  const config = globalConfig ? globalConfig.specialties[specialty] : null;
+  const config = SPECIALTIES[specialty];
 
   const feedDataStream = (streamName: string, explicitTrack?: ClinicalSpecialty) => {
     let detected: ClinicalSpecialty = explicitTrack || 'oncology';
@@ -183,32 +466,9 @@ export function SpecialtyProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    if (config) {
-      document.documentElement.style.setProperty('--app-accent-color', config.theme.primaryHex);
-      document.documentElement.style.setProperty('--app-ambient-glow', config.theme.ambientGlow);
-    }
+    document.documentElement.style.setProperty('--app-accent-color', config.theme.primaryHex);
+    document.documentElement.style.setProperty('--app-ambient-glow', config.theme.ambientGlow);
   }, [specialty, config]);
-
-  if (isLoadingConfig) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
-        <div className="w-10 h-10 border-4 border-slate-700 border-t-blue-500 rounded-full animate-spin"></div>
-        <div className="text-slate-400 font-mono text-sm">Initializing Quantum Configuration...</div>
-      </div>
-    );
-  }
-
-  if (configError || !globalConfig || !config) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4 p-4 text-center">
-        <div className="text-rose-500 font-mono text-lg">Configuration Error</div>
-        <div className="text-slate-400 font-mono text-sm max-w-md">{configError || 'Failed to load configuration.'}</div>
-        <button onClick={() => window.location.reload()} className="px-4 py-2 bg-slate-800 text-white rounded hover:bg-slate-700 font-mono text-sm mt-4">
-          Retry
-        </button>
-      </div>
-    );
-  }
 
   return (
     <SpecialtyContext.Provider
@@ -216,7 +476,6 @@ export function SpecialtyProvider({ children }: { children: React.ReactNode }) {
         specialty,
         setSpecialty,
         config,
-        globalConfig,
         isDataFed,
         setIsDataFed,
         activeDataStream,
@@ -235,5 +494,5 @@ export function useSpecialty() {
   if (!context) {
     throw new Error('useSpecialty must be used within a SpecialtyProvider');
   }
-  return context as SpecialtyContextType & { config: SpecialtyConfig; globalConfig: GlobalConfig };
+  return context;
 }

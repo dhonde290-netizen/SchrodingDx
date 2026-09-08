@@ -20,7 +20,7 @@ import {
   Terminal,
   Zap,
 } from 'lucide-react';
-import { useSpecialty, ClinicalSpecialty } from '../context/SpecialtyContext';
+import { useSpecialty, ClinicalSpecialty, SPECIALTIES } from '../context/SpecialtyContext';
 
 const DX_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -416,7 +416,7 @@ function PipelineNode({
 }
 
 export default function DiagnosticDashboard() {
-  const { specialty, config, globalConfig, isDataFed, activeDataStream, feedDataStream } = useSpecialty();
+  const { specialty, config, isDataFed, activeDataStream, feedDataStream } = useSpecialty();
 
   /* Feature sliders initialized: null when !isDataFed */
   const [radius, setRadius] = useState<number | null>(isDataFed ? config.metrics.val1 : null);
@@ -509,7 +509,7 @@ export default function DiagnosticDashboard() {
 
     setTimeout(() => {
       feedDataStream(streamName, detected);
-      const target = globalConfig.specialties[detected];
+      const target = SPECIALTIES[detected];
       setRadius(customMetrics && customMetrics.length >= 5 ? customMetrics[0] : target.metrics.val1);
       setConcave(customMetrics && customMetrics.length >= 5 ? customMetrics[1] : target.metrics.val2);
       setArea(customMetrics && customMetrics.length >= 5 ? customMetrics[2] : target.metrics.val3);
