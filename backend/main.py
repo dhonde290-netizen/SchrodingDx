@@ -41,6 +41,7 @@ from langgraph_engine import (
 
 # ── NEW: 7-Node Quantum QML pipeline ────────────────────────────────────────
 from langgraph_qml import (
+    QuantumDiseaseState,
     QuantumDiagnosticPipeline,
     STATE_CHECKPOINT_DB as QML_CHECKPOINT_DB,
     _get_redis,
@@ -70,6 +71,9 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:3000",
     "http://localhost:5173",      # Vite dev server
     "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://localhost:5176",
     "tauri://localhost",
     "https://tauri.localhost",
 ]
