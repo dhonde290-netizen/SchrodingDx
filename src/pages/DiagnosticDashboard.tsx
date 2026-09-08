@@ -1668,10 +1668,10 @@ export default function DiagnosticDashboard() {
         {/* Verified Consensus Tags */}
         <div className="flex flex-wrap items-center gap-3">
           <div className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-            hasRun ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-100 border border-slate-200 text-slate-500'
+            hasRun ? (dynamicResults?.benchmark_report?.consensus ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-50 border border-slate-300 text-slate-700') : 'bg-slate-100 border border-slate-200 text-slate-500'
           }`}>
-            <CheckCircle2 className={`w-4 h-4 ${hasRun ? 'text-emerald-600' : 'text-slate-400'}`} />
-            {hasRun ? 'VERIFIED QUANTUM CONSENSUS' : 'STANDBY (AWAITING INGRESS)'}
+            <CheckCircle2 className={`w-4 h-4 ${hasRun ? (dynamicResults?.benchmark_report?.consensus ? 'text-emerald-600' : 'text-slate-500') : 'text-slate-400'}`} />
+            {hasRun ? (dynamicResults?.benchmark_report?.consensus ? 'VERIFIED QUANTUM CONSENSUS' : 'CLASSICAL PIPELINE (NO CONSENSUS)') : 'STANDBY (AWAITING INGRESS)'}
           </div>
           <div
             className="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border"
@@ -1682,7 +1682,7 @@ export default function DiagnosticDashboard() {
             }}
           >
             <Cpu className="w-4 h-4" />
-            {hasRun ? `Case B: High-Epistasis → ${config.name} VQC` : 'Enclave: Standby'}
+            {hasRun ? (dynamicResults?.case_type === 'A_classical' ? `Case A: Orthogonal → Classical Inference` : `Case B/C: High-Epistasis → ${config.name} VQC`) : 'Enclave: Standby'}
           </div>
           <div className="px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2">
             <Dna className="w-4 h-4" style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }} />

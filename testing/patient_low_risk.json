@@ -1,0 +1,25 @@
+{
+  "patient_id": "patient-low-001",
+  "angular_features": [
+    -1.2, 
+    0.3, 
+    -0.8, 
+    -1.1, 
+    0.2
+  ],
+  "cleaned_features": {
+    "radius_mean": 11.2,
+    "concave_points_worst": 0.04,
+    "area_mean": 380.0,
+    "texture_mean": 14.2,
+    "smoothness_mean": 0.08
+  },
+  "raw_features": {
+    "radius_mean": 11.2,
+    "concave_points_worst": 0.04,
+    "area_mean": 380.0,
+    "texture_mean": 14.2,
+    "smoothness_mean": 0.08,
+    "notes": "Routine screening. Small, well-defined mass. Patient asymptomatic."
+  }
+}

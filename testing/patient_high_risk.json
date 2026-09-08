@@ -1,0 +1,25 @@
+{
+  "patient_id": "patient-high-002",
+  "angular_features": [
+    1.5, 
+    -1.8, 
+    2.1, 
+    1.6, 
+    -1.3
+  ],
+  "cleaned_features": {
+    "radius_mean": 22.3,
+    "concave_points_worst": 0.25,
+    "area_mean": 1450.0,
+    "texture_mean": 28.5,
+    "smoothness_mean": 0.15
+  },
+  "raw_features": {
+    "radius_mean": 22.3,
+    "concave_points_worst": 0.25,
+    "area_mean": 1450.0,
+    "texture_mean": 28.5,
+    "smoothness_mean": 0.15,
+    "notes": "Patient reports rapid growth of palpable mass over 2 months. Skin dimpling observed."
+  }
+}
