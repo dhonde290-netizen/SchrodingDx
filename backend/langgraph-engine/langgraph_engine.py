@@ -49,7 +49,7 @@ sys.path.insert(1, _BACKEND)   # backend-level imports
 # ── MCP Server Tools ─────────────────────────────────────────────
 try:
     # Try direct module import (works inside Docker where PYTHONPATH is set)
-    from bioinformatics_mcp_server import (
+    from bioinformatics_mcp_server import (  # type: ignore
         _find_pam_sites,
         _calculate_gc_content,
         _check_poly_t,
