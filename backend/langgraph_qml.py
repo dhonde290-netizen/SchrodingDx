@@ -826,6 +826,17 @@ def _run_local_simulator(
         return {"pauli_z": [0.0] * n_qubits, "purity": 0.0, "backend": "failed"}
 
 
+def _zero_noise_extrapolation(pauli_z_raw: List[float], gate_error: float) -> List[float]:
+    """
+    Applies linear zero-noise extrapolation to raw Pauli-Z expectations.
+    Simple model: E_ideal = E_noisy / (1 - 2*error)
+    """
+    corrected = []
+    for z in pauli_z_raw:
+        factor = max(0.5, 1.0 - 2.0 * gate_error)
+        corrected.append(max(-1.0, min(1.0, z / factor)))
+    return corrected
+
 async def step_hybrid_execution_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
     """
     Node 4 — HybridExecutionAgent (~35–50ms)
@@ -1987,6 +1998,8 @@ class QuantumDiagnosticPipeline:
                     f"features={len(state['raw_features'])}")
 
         try:
+            state = await step_compliance_guard_agent(state)       # Node 0
+            state = await step_ingestion_agent(state)              # Node 1
             state = await step_meta_routing_brain(state)           # Node 2
 
             disease_cat = state.get("disease_category", "ONCOLOGY")
