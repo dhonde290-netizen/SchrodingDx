@@ -465,6 +465,7 @@ async def quantum_stream(task_id: str):
                 payload = {
                     "task_id":    state["task_id"],
                     "status":     state["current_status"],
+                    "node_index": state.get("current_node_index", 0),  # drives frontend progressive reveal
                     "cq_score":   state.get("cq_score", 0),
                     "p_malign":   state.get("final_disease_probability", 0),
                     "errors":     state.get("errors", [])[-3:],

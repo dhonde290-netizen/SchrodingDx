@@ -33,3 +33,29 @@ __pycache__/
 # Untracked local images
 /docs/images/System-architecture
 .vercel
+
+# ── Large binaries (should NEVER be committed — use cloud storage instead) ────
+*.msi
+*.tar.gz
+*.tar.bz2
+*.tar.xz
+*.zip
+*.rar
+*.7z
+*.dmg
+*.pkg
+*.exe
+
+# ── ML model weights ──────────────────────────────────────────────────────────
+*.ckpt
+*.pt
+*.bin
+*.onnx
+*.safetensors
+*.h5
+*.pkl
+
+# ── Raw image/media assets (use CDN or public/ folder for web assets) ─────────
+/testing/*.jpg
+/testing/*.jpeg
+/testing/*.png
