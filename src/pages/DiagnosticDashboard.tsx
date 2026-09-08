@@ -1761,15 +1761,15 @@ export default function DiagnosticDashboard() {
                   <span className={`text-4xl sm:text-5xl font-mono font-bold tracking-tight ${
                     hasRun ? 'text-blue-700' : 'text-slate-400'
                   }`}>
-                    {hasRun ? config.consensus.quantumConfidence : '--'}
+                    {dynamicResults?.cq_score !== undefined ? dynamicResults.cq_score.toFixed(3) : '--'}
                   </span>
                   <span className="text-base text-slate-400 font-mono">/ 1.000</span>
                 </div>
                 <span className={`text-xs sm:text-sm font-semibold flex items-center gap-1.5 ${
-                  hasRun ? 'text-emerald-700' : 'text-slate-400'
+                  hasRun && dynamicResults ? (dynamicResults.cq_score > 0.5 ? 'text-emerald-700' : 'text-slate-500') : 'text-slate-400'
                 }`}>
-                  <span className={`w-2 h-2 rounded-full ${hasRun ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
-                  {hasRun ? 'High Certainty' : 'Standby'}
+                  <span className={`w-2 h-2 rounded-full ${hasRun && dynamicResults ? (dynamicResults.cq_score > 0.5 ? 'bg-emerald-500' : 'bg-slate-400') : 'bg-slate-400'}`}></span>
+                  {hasRun && dynamicResults ? (dynamicResults.cq_score > 0.5 ? 'High Certainty' : 'Classical Fallback') : 'Standby'}
                 </span>
               </div>
 
@@ -1798,7 +1798,7 @@ export default function DiagnosticDashboard() {
             <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
               <div
                 className="bg-blue-600 h-full rounded-full transition-all duration-500"
-                style={{ width: hasRun ? `${parseFloat(config.consensus.quantumConfidence) * 100}%` : '0%' }}
+                style={{ width: dynamicResults?.cq_score !== undefined ? `${dynamicResults.cq_score * 100}%` : '0%' }}
               ></div>
             </div>
           </div>
@@ -1824,7 +1824,7 @@ export default function DiagnosticDashboard() {
                 <div className={`text-4xl sm:text-5xl font-mono font-bold tracking-tight ${
                   hasRun ? 'text-emerald-700' : 'text-slate-400'
                 }`}>
-                  {hasRun ? config.consensus.ensembleConfidence : '--%'}
+                  {dynamicResults?.benchmark_report?.p_classical !== undefined ? (dynamicResults.benchmark_report.p_classical * 100).toFixed(1) + '%' : '--%'}
                 </div>
                 <span className={`text-xs sm:text-sm font-semibold ${
                   hasRun ? 'text-emerald-800' : 'text-slate-500'
@@ -1843,7 +1843,7 @@ export default function DiagnosticDashboard() {
             <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
               <div
                 className="bg-emerald-600 h-full rounded-full transition-all duration-500"
-                style={{ width: hasRun ? config.consensus.ensembleConfidence : '0%' }}
+                style={{ width: dynamicResults?.benchmark_report?.p_classical !== undefined ? `${dynamicResults.benchmark_report.p_classical * 100}%` : '0%' }}
               ></div>
             </div>
           </div>
@@ -1865,7 +1865,7 @@ export default function DiagnosticDashboard() {
                     color: hasRun ? config.theme.primaryHex : '#64748b',
                   }}
                 >
-                  {hasRun ? `Quantum Advantage: ${config.consensus.quantumAdvantage}` : 'Standby • -- Δ-ROC'}
+                  {dynamicResults?.benchmark_report?.p_qml !== undefined && dynamicResults?.benchmark_report?.p_classical !== undefined ? `Quantum Advantage: ${((dynamicResults.benchmark_report.p_qml - dynamicResults.benchmark_report.p_classical) > 0 ? '+' : '')}${((dynamicResults.benchmark_report.p_qml - dynamicResults.benchmark_report.p_classical) * 100).toFixed(1)}% Δ-ROC` : 'Standby • -- Δ-ROC'}
                 </span>
               </div>
 
@@ -1876,12 +1876,12 @@ export default function DiagnosticDashboard() {
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: hasRun ? config.theme.primaryHex : '#94a3b8' }}></span>
                       Quantum VQC
                     </span>
-                    <span className="text-slate-900 font-bold">{hasRun ? (dynamicResults?.cq_score ? (dynamicResults.cq_score * 100).toFixed(1) + '%' : config.consensus.quantumAuc) : '--%'}</span>
+                    <span className="text-slate-900 font-bold">{dynamicResults?.benchmark_report?.p_qml !== undefined ? (dynamicResults.benchmark_report.p_qml * 100).toFixed(1) + '%' : '--%'}</span>
                   </div>
                   <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-500"
-                      style={{ width: hasRun ? (dynamicResults?.cq_score ? (dynamicResults.cq_score * 100) + '%' : config.consensus.quantumAuc) : '0%', backgroundColor: config.theme.primaryHex }}
+                      style={{ width: dynamicResults?.benchmark_report?.p_qml !== undefined ? `${dynamicResults.benchmark_report.p_qml * 100}%` : '0%', backgroundColor: config.theme.primaryHex }}
                     ></div>
                   </div>
                 </div>
@@ -1892,12 +1892,12 @@ export default function DiagnosticDashboard() {
                       <span className="w-2 h-2 rounded-full bg-slate-400"></span>
                       Classical Baseline (GBM + RF)
                     </span>
-                    <span className="text-slate-700 font-semibold">{hasRun ? config.consensus.classicalAuc : '--%'}</span>
+                    <span className="text-slate-700 font-semibold">{dynamicResults?.benchmark_report?.p_classical !== undefined ? (dynamicResults.benchmark_report.p_classical * 100).toFixed(1) + '%' : '--%'}</span>
                   </div>
                   <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
                     <div
                       className="bg-slate-400 h-full rounded-full transition-all duration-500"
-                      style={{ width: hasRun ? config.consensus.classicalAuc : '0%' }}
+                      style={{ width: dynamicResults?.benchmark_report?.p_classical !== undefined ? `${dynamicResults.benchmark_report.p_classical * 100}%` : '0%' }}
                     ></div>
                   </div>
                 </div>
