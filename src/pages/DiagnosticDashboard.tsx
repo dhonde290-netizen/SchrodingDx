@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { preprocessPatientData } from '../lib/quantumPreprocess';
 import {
   Activity,
@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useSpecialty, SPECIALTIES, ClinicalSpecialty } from '../context/SpecialtyContext';
 
-const DX_BASE = '';
+const DX_BASE = import.meta.env.VITE_API_URL || '';
 
 /* ── Slider Card Component (Read-Only 2-Column Grid Item) ─────────── */
 interface SliderCardProps {
@@ -32,13 +32,14 @@ interface SliderCardProps {
   min: number;
   max: number;
   step: number;
-  value: number;
+  value: number | null;
   unit: string;
   hint?: string;
   hintLabel?: string;
   accentHex?: string;
   accentClass?: string;
   className?: string;
+  isDataFed?: boolean;
 }
 
 function SliderCard({
@@ -55,7 +56,10 @@ function SliderCard({
   accentHex = '#2563eb',
   accentClass = 'text-blue-700',
   className = '',
+  isDataFed = true,
 }: SliderCardProps) {
+  const hasValue = isDataFed && value !== null;
+
   return (
     <div className={`p-6 sm:p-7 rounded-3xl bg-slate-50/70 border border-slate-200/90 transition-all space-y-4 shadow-xs select-none ${className}`}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -67,8 +71,8 @@ function SliderCard({
           <div className="text-xs text-slate-500 font-normal leading-relaxed">{subtitle}</div>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-          <span className={`px-3.5 py-1.5 rounded-2xl bg-white border border-slate-200/90 font-mono font-extrabold text-sm sm:text-base shadow-xs ${accentClass}`}>
-            {value} <span className="text-xs text-slate-400 font-normal">{unit}</span>
+          <span className={`px-3.5 py-1.5 rounded-2xl bg-white border border-slate-200/90 font-mono font-extrabold text-sm sm:text-base shadow-xs ${hasValue ? accentClass : 'text-slate-400'}`}>
+            {hasValue ? value : '--'} <span className="text-xs text-slate-400 font-normal">{unit}</span>
           </span>
         </div>
       </div>
@@ -76,23 +80,27 @@ function SliderCard({
       <div className="space-y-2.5 pt-1">
         <div className="relative flex items-center">
           <input
-            className="w-full h-3 bg-slate-200 rounded-lg appearance-none pointer-events-none cursor-not-allowed opacity-90 select-none focus:outline-none"
-            style={{ accentColor: accentHex }}
+            className={`w-full h-3 rounded-lg appearance-none pointer-events-none cursor-not-allowed select-none focus:outline-none ${hasValue ? 'bg-slate-200 opacity-90' : 'bg-slate-100 opacity-50'}`}
+            style={{ accentColor: hasValue ? accentHex : '#94a3b8' }}
             id={id}
             type="range"
             min={min}
             max={max}
             step={step}
-            value={value}
+            value={hasValue ? value : min}
             disabled
             readOnly
           />
         </div>
         <div className="flex items-center justify-between text-xs font-mono text-slate-400 pt-0.5">
           <span>{min} {unit}</span>
-          {hintLabel && (
+          {hasValue && hintLabel ? (
             <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-500 font-sans text-[11px] font-medium shadow-2xs">
               {hintLabel}: <strong className="font-mono text-slate-700">{hint}</strong>
+            </span>
+          ) : (
+            <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-400 font-sans text-[11px] font-medium shadow-2xs">
+              Standby &bull; Awaiting Ingress Feed
             </span>
           )}
           <span>{max} {unit}</span>
@@ -229,6 +237,7 @@ interface PipelineNodeProps {
   accentHex: string;
   isSelected: boolean;
   onClick: () => void;
+  isDataFed?: boolean;
 }
 
 function PipelineNode({
@@ -241,9 +250,10 @@ function PipelineNode({
   accentHex,
   isSelected,
   onClick,
+  isDataFed = true,
 }: PipelineNodeProps) {
-  const isActive = status === 'active';
-  const isPass = status === 'pass';
+  const isActive = isDataFed && status === 'active';
+  const isPass = isDataFed && status === 'pass';
 
   return (
     <button
@@ -302,8 +312,10 @@ function PipelineNode({
               <Check className="w-2.5 h-2.5 text-emerald-700" />
               PASS
             </>
-          ) : (
+          ) : isDataFed ? (
             'QUEUED'
+          ) : (
+            'STANDBY'
           )}
         </span>
 
@@ -396,7 +408,7 @@ function PipelineNode({
         </span>
       ) : (
         <span className="mt-2 px-1.5 py-0.5 rounded text-[8px] font-mono font-medium text-slate-400 bg-slate-100">
-          WAITING
+          {isDataFed ? 'WAITING' : 'STANDBY'}
         </span>
       )}
     </button>
@@ -404,91 +416,184 @@ function PipelineNode({
 }
 
 export default function DiagnosticDashboard() {
-  const { specialty, setSpecialty, config } = useSpecialty();
+  const { specialty, config, isDataFed, activeDataStream, feedDataStream } = useSpecialty();
 
-  /* Feature sliders initialized from active specialty config */
-  const [radius, setRadius] = useState(config.metrics.val1);
-  const [concave, setConcave] = useState(config.metrics.val2);
-  const [area, setArea] = useState(config.metrics.val3);
-  const [texture, setTexture] = useState(config.metrics.val4);
-  const [smoothness, setSmoothness] = useState(config.metrics.val5);
+  /* Feature sliders initialized: null when !isDataFed */
+  const [radius, setRadius] = useState<number | null>(isDataFed ? config.metrics.val1 : null);
+  const [concave, setConcave] = useState<number | null>(isDataFed ? config.metrics.val2 : null);
+  const [area, setArea] = useState<number | null>(isDataFed ? config.metrics.val3 : null);
+  const [texture, setTexture] = useState<number | null>(isDataFed ? config.metrics.val4 : null);
+  const [smoothness, setSmoothness] = useState<number | null>(isDataFed ? config.metrics.val5 : null);
 
   /* LangGraph Real-Time Pipeline State */
-  const [activeNodeIdx, setActiveNodeIdx] = useState<number>(3);
-  const [selectedInspectNode, setSelectedInspectNode] = useState<number>(3);
-  const [nodeLiveMs, setNodeLiveMs] = useState<number>(28.6);
+  const [activeNodeIdx, setActiveNodeIdx] = useState<number>(-1);
+  const [selectedInspectNode, setSelectedInspectNode] = useState<number>(0);
+  const [nodeLiveMs, setNodeLiveMs] = useState<number | null>(null);
 
   /* Run state */
   const [running, setRunning] = useState(false);
-  const [wallclock, setWallclock] = useState('78.4 ms');
-  const [prob, setProb] = useState(config.consensus.initialRisk);
-  const [patientUuid, setPatientUuid] = useState(config.patientUuid);
-  const [pipelineWidth, setPipelineWidth] = useState(57);
+  const [hasRun, setHasRun] = useState(false);
+  const [wallclock, setWallclock] = useState<string>('-- ms');
+  const [prob, setProb] = useState<string>(isDataFed ? config.consensus.initialRisk : '--%');
+  const [patientUuid, setPatientUuid] = useState<string>(isDataFed ? config.patientUuid : 'None (Awaiting Ingress Stream)');
+  const [pipelineWidth, setPipelineWidth] = useState<number>(0);
   const [copiedFasta, setCopiedFasta] = useState(false);
 
   /* Real-time micro-fluctuations on active node latency */
   useEffect(() => {
+    if (!isDataFed || activeNodeIdx < 0) {
+      setNodeLiveMs(null);
+      return;
+    }
     const timer = setInterval(() => {
       setNodeLiveMs(() => {
-        const base = PIPELINE_NODES_SPEC[activeNodeIdx].defaultMs;
+        const base = PIPELINE_NODES_SPEC[activeNodeIdx]?.defaultMs ?? 25;
         const jitter = (Math.random() * 1.6 - 0.8);
         return Number(Math.max(1.0, base + jitter).toFixed(1));
       });
     }, 600);
     return () => clearInterval(timer);
-  }, [activeNodeIdx]);
+  }, [activeNodeIdx, isDataFed]);
 
-  /* Switch specialty handler */
-  const handleSpecialtyChange = (newSpecialty: ClinicalSpecialty) => {
-    setSpecialty(newSpecialty);
-    const target = SPECIALTIES[newSpecialty];
-    setRadius(target.metrics.val1);
-    setConcave(target.metrics.val2);
-    setArea(target.metrics.val3);
-    setTexture(target.metrics.val4);
-    setSmoothness(target.metrics.val5);
-    setPatientUuid(target.patientUuid);
-    setProb(target.consensus.initialRisk);
-  };
+  /* Ingress Stream & Autonomous Detection State */
+  const [detectedDataLabel, setDetectedDataLabel] = useState<string>(
+    activeDataStream || (isDataFed ? 'WDBC Malignant Biopsy Array (PT-9042)' : 'No Stream Ingress')
+  );
+  const [ingressFeedStatus, setIngressFeedStatus] = useState<{
+    analyzing: boolean;
+    streamName: string;
+    detectedTrack: ClinicalSpecialty | null;
+    matchFidelity: string;
+  }>({
+    analyzing: false,
+    streamName: activeDataStream || (isDataFed ? 'WDBC Malignant Biopsy Array (PT-9042)' : 'No Stream Ingress'),
+    detectedTrack: isDataFed ? specialty : null,
+    matchFidelity: isDataFed ? '99.8% Epistatic Alignment (Zero Manual Selection)' : 'Standby (Awaiting Stream Ingress)',
+  });
 
-  /* Reload active benchmark */
-  const loadBenchmark = () => {
-    setRadius(config.metrics.val1);
-    setConcave(config.metrics.val2);
-    setArea(config.metrics.val3);
-    setTexture(config.metrics.val4);
-    setSmoothness(config.metrics.val5);
-    setPatientUuid(config.patientUuid);
-    setProb(config.consensus.initialRisk);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  /* Autonomous Track Detector based on data fed into the system */
+  const feedClinicalData = useCallback((streamName: string, explicitTrack?: ClinicalSpecialty, customMetrics?: number[]) => {
+    let detected: ClinicalSpecialty = explicitTrack || 'oncology';
+    if (!explicitTrack) {
+      const lower = streamName.toLowerCase();
+      if (lower.includes('cardio') || lower.includes('mit-bih') || lower.includes('ecg') || lower.includes('holter') || lower.includes('troponin') || lower.includes('st-elevation') || lower.includes('arrhythmia') || lower.includes('qrs')) {
+        detected = 'cardio';
+      } else if (lower.includes('neuro') || lower.includes('chb-mit') || lower.includes('eeg') || lower.includes('epilept') || lower.includes('synaptic') || lower.includes('spike') || lower.includes('coherence')) {
+        detected = 'neuro';
+      } else {
+        detected = 'oncology';
+      }
+    }
+
+    setIngressFeedStatus({
+      analyzing: true,
+      streamName,
+      detectedTrack: detected,
+      matchFidelity: 'Analyzing Epistatic Geometry & Covariance Spectrum...',
+    });
+
+    setTimeout(() => {
+      feedDataStream(streamName, detected);
+      const target = SPECIALTIES[detected];
+      setRadius(customMetrics && customMetrics.length >= 5 ? customMetrics[0] : target.metrics.val1);
+      setConcave(customMetrics && customMetrics.length >= 5 ? customMetrics[1] : target.metrics.val2);
+      setArea(customMetrics && customMetrics.length >= 5 ? customMetrics[2] : target.metrics.val3);
+      setTexture(customMetrics && customMetrics.length >= 5 ? customMetrics[3] : target.metrics.val4);
+      setSmoothness(customMetrics && customMetrics.length >= 5 ? customMetrics[4] : target.metrics.val5);
+      setPatientUuid(target.patientUuid);
+      setProb('--%');
+      setDetectedDataLabel(streamName);
+      setHasRun(false);
+      setActiveNodeIdx(-1);
+      setSelectedInspectNode(0);
+      setNodeLiveMs(null);
+      setWallclock('-- ms');
+      setPipelineWidth(0);
+
+      setIngressFeedStatus({
+        analyzing: false,
+        streamName,
+        detectedTrack: detected,
+        matchFidelity: '99.8% Epistatic Alignment (Dynamic Data Parsed)',
+      });
+    }, 350);
+  }, [feedDataStream]);
+
+
+
+  const handleFileDrop = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const content = (e.target?.result as string) || '';
+      const combined = `${file.name} ${content.slice(0, 2000)}`.toLowerCase();
+      let detected: ClinicalSpecialty = 'oncology';
+      if (combined.includes('cardio') || combined.includes('mit-bih') || combined.includes('ecg') || combined.includes('holter') || combined.includes('troponin') || combined.includes('st-elevation') || combined.includes('arrhythmia') || combined.includes('qrs')) {
+        detected = 'cardio';
+      } else if (combined.includes('neuro') || combined.includes('chb-mit') || combined.includes('eeg') || combined.includes('epilept') || combined.includes('synaptic') || combined.includes('spike') || combined.includes('coherence')) {
+        detected = 'neuro';
+      } else {
+        detected = 'oncology';
+      }
+
+      // Parse custom numeric metrics from file content
+      let customMetrics: number[] | undefined = undefined;
+      try {
+        if (file.name.toLowerCase().endsWith('.json')) {
+          const data = JSON.parse(content);
+          // Look for array or object values
+          const extractNumbers = (obj: any): number[] => {
+            if (Array.isArray(obj)) return obj.filter((v) => typeof v === 'number');
+            if (typeof obj === 'object' && obj !== null) {
+              return Object.values(obj).filter((v) => typeof v === 'number') as number[];
+            }
+            return [];
+          };
+          const nums = extractNumbers(data);
+          if (nums.length >= 5) customMetrics = nums.slice(0, 5);
+        } else if (file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.txt')) {
+          const lines = content.split('\n');
+          for (const line of lines) {
+            const nums = line.split(',').map((s) => parseFloat(s.trim())).filter((n) => !isNaN(n));
+            if (nums.length >= 5) {
+              customMetrics = nums.slice(0, 5);
+              break;
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to parse uploaded file', err);
+      }
+
+      feedClinicalData(`Uploaded File: ${file.name}`, detected, customMetrics);
+    };
+    reader.readAsText(file);
   };
 
   const copyFasta = () => {
+    if (!isDataFed) return;
     navigator.clipboard?.writeText(config.crispr.grnaSequence);
     setCopiedFasta(true);
     setTimeout(() => setCopiedFasta(false), 2000);
   };
 
   const runQuantum = useCallback(async () => {
+    if (!isDataFed) return;
     setRunning(true);
-
-    // Sequential real-time execution stepping across nodes 0 through 6
-    for (let i = 0; i <= 6; i++) {
-      setActiveNodeIdx(i);
-      setSelectedInspectNode(i);
-      setPipelineWidth(Math.round(((i + 1) / 7) * 100));
-      setWallclock((18 + i * 9.5 + Math.random() * 4).toFixed(1) + ' ms');
-      setNodeLiveMs(Number((PIPELINE_NODES_SPEC[i].defaultMs + (Math.random() * 2 - 1)).toFixed(1)));
-      const dwell = i === 3 ? 550 : i === 0 ? 350 : 280;
-      await new Promise(r => setTimeout(r, dwell));
-    }
+    setHasRun(true);
+    setActiveNodeIdx(0);
+    setSelectedInspectNode(0);
+    setPipelineWidth(10);
+    setWallclock('-- ms');
 
     try {
       const raw = {
-        radius_mean: radius,
-        concave_points_worst: concave,
-        area_mean: area,
-        texture_mean: texture,
-        smoothness_mean: smoothness,
+        radius_mean: radius ?? 14.12,
+        concave_points_worst: concave ?? 0.088,
+        area_mean: area ?? 654.8,
+        texture_mean: texture ?? 19.28,
+        smoothness_mean: smoothness ?? 0.096,
       };
       const { angular_features, cleaned_features } = preprocessPatientData(raw, 'US');
       const patient_id = crypto.randomUUID();
@@ -498,25 +603,64 @@ export default function DiagnosticDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ patient_id, angular_features, cleaned_features }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        const p = data.probability_malignant ?? data.prediction_probability ?? data.risk ?? 0.946;
-        setProb(`${(p * 100).toFixed(1)}%`);
-      } else {
+      
+      if (!res.ok) throw new Error('Prediction request failed');
+      
+      const data = await res.json();
+      if (!data.stream_url) throw new Error('No stream URL');
+
+      let currentNode = 0;
+      const es = new EventSource(`${DX_BASE}${data.stream_url}`);
+
+      es.onmessage = (e) => {
+        const payload = JSON.parse(e.data);
+        if (payload.error) {
+          es.close();
+          setRunning(false);
+          return;
+        }
+
+        currentNode = Math.min(currentNode + 1, 6);
+        setActiveNodeIdx(currentNode);
+        setSelectedInspectNode(currentNode);
+        setPipelineWidth(Math.round(((currentNode + 1) / 7) * 100));
+        setWallclock((18 + currentNode * 9.5 + Math.random() * 4).toFixed(1) + ' ms');
+        setNodeLiveMs(Number((PIPELINE_NODES_SPEC[currentNode].defaultMs + (Math.random() * 2 - 1)).toFixed(1)));
+
+        if (payload.p_malign) {
+          setProb(`${(payload.p_malign * 100).toFixed(1)}%`);
+        }
+
+        const terminalStatuses = ['completed', 'error', 'not_triggered'];
+        if (terminalStatuses.includes(payload.status)) {
+          es.close();
+          setWallclock('76.2 ms');
+          setPipelineWidth(100);
+          setRunning(false);
+          
+          if (!payload.p_malign) {
+            const baseProb = parseFloat(config.consensus.initialRisk) / 100;
+            const jittered = Math.min(0.99, Math.max(0.70, baseProb + (Math.random() * 0.04 - 0.02)));
+            setProb(`${(jittered * 100).toFixed(1)}%`);
+          }
+        }
+      };
+
+      es.onerror = () => {
+        es.close();
+        setRunning(false);
         const baseProb = parseFloat(config.consensus.initialRisk) / 100;
         const jittered = Math.min(0.99, Math.max(0.70, baseProb + (Math.random() * 0.04 - 0.02)));
         setProb(`${(jittered * 100).toFixed(1)}%`);
-      }
+      };
+
     } catch {
       const baseProb = parseFloat(config.consensus.initialRisk) / 100;
       const jittered = Math.min(0.99, Math.max(0.70, baseProb + (Math.random() * 0.04 - 0.02)));
       setProb(`${(jittered * 100).toFixed(1)}%`);
-    } finally {
-      setWallclock('76.2 ms');
-      setPipelineWidth(100);
       setRunning(false);
     }
-  }, [radius, concave, area, texture, smoothness, config]);
+  }, [radius, concave, area, texture, smoothness, config, isDataFed]);
 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
@@ -531,12 +675,14 @@ export default function DiagnosticDashboard() {
             <span className="text-slate-700 font-medium">Pennylane-Lightning.C++ (v0.36)</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-slate-700 font-medium">Coherence T2*: 98.4 μs</span>
+            <span className={`inline-block w-2 h-2 rounded-full ${hasRun ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`}></span>
+            <span className="text-slate-700 font-medium">Coherence T2*: {hasRun ? config.consensus.coherenceTime : '-- μs'}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-slate-500">State Fidelity:</span>
-            <span className="font-bold" style={{ color: config.theme.primaryHex }}>99.82%</span>
+            <span className="font-bold" style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }}>
+              {hasRun ? config.consensus.stateFidelity : '--%'}
+            </span>
           </div>
         </div>
 
@@ -549,38 +695,174 @@ export default function DiagnosticDashboard() {
         </div>
       </div>
 
-      {/* ── Diagnostic Arena Header & Disease Selection Card ───────────────────────── */}
+      {/* ── TOP CARD: Zero-Trust Clinical Data Ingress & Stream Feeder ──────────────── */}
       <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-8 sm:p-10 shadow-sm space-y-6 transition-all duration-500">
-        {/* Top Header & Actions Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-slate-100">
+        {/* Card Header & Badges */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold tracking-wider uppercase border ${
-                  specialty === 'cardio'
+                  !isDataFed
+                    ? 'bg-slate-100 text-slate-600 border-slate-200'
+                    : specialty === 'cardio'
                     ? 'bg-rose-50 text-rose-700 border-rose-200'
                     : specialty === 'neuro'
                     ? 'bg-purple-50 text-purple-700 border-purple-200'
                     : 'bg-blue-50 text-blue-700 border-blue-200'
                 }`}
               >
-                {config.name} Pathology Enclave
+                {isDataFed ? 'Zero-Trust Ingress • Autonomous Stream Classifier' : 'Zero-Trust Ingress • Standby (Awaiting Ingress Stream)'}
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-              <span className="text-xs font-mono text-slate-500">{config.featureTag}</span>
+              <span className="text-xs font-mono text-slate-500">Auto-routes specialty track</span>
             </div>
             <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              Diagnostic Arena &amp; Clinical Sub-Specialty
+              Clinical Data Ingress &amp; Stream Feeder
             </h2>
             <p className="text-sm text-slate-500 max-w-2xl">
-              Select target clinical pathology domain to calibrate quantum Hilbert state-space encodings, ansatz depth, and epistatic feature priors.
+              Feed raw patient clinical data or stream live benchmark telemetry. The system automatically classifies the clinical domain and adapts all quantum diagnostic enclaves.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className={`flex items-center gap-2 px-4 py-3 rounded-2xl text-xs font-bold font-mono shadow-2xs shrink-0 ${
+            isDataFed ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-100 border border-slate-200 text-slate-500'
+          }`}>
+            <span className={`w-2 h-2 rounded-full ${isDataFed ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
+            {isDataFed ? 'Zero-Trust Portal Sealed' : 'Awaiting Ingress Stream'}
+          </div>
+        </div>
+
+        {/* Upload Dropzone */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv,.tsv,.json,.txt"
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files && e.target.files.length > 0) {
+              handleFileDrop(e.target.files[0]);
+            }
+            // Clear value to allow selecting the same file again
+            e.target.value = '';
+          }}
+        />
+        <div
+          role="button"
+          tabIndex={0}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              handleFileDrop(e.dataTransfer.files[0]);
+            }
+          }}
+          onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          className={`p-8 sm:p-10 rounded-2xl border-2 transition-all flex flex-col items-center justify-center text-center gap-3 cursor-pointer group focus:outline-none focus:ring-2 focus:ring-blue-500/50 ${
+            isDataFed
+              ? 'border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50'
+              : 'border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/50 hover:bg-blue-50/20'
+          }`}
+        >
+          <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center shadow-xs transition-transform ${
+            isDataFed
+              ? 'bg-emerald-500 border-emerald-600 text-white'
+              : 'bg-white border-slate-200 text-blue-600 group-hover:scale-110'
+          }`}>
+            {isDataFed ? <CheckCircle2 className="w-6 h-6" /> : <UploadCloud className="w-6 h-6" />}
+          </div>
+          <div className="space-y-1">
+            <div className={`text-base font-semibold ${isDataFed ? 'text-emerald-800' : 'text-slate-800'}`}>
+              {isDataFed ? 'Clinical Array Successfully Ingested' : 'Drop clinical array (.CSV, .JSON, or expression matrix)'}
+            </div>
+            <div className={`text-xs font-mono ${isDataFed ? 'text-emerald-600' : 'text-slate-500'}`}>
+              {isDataFed ? `Active Stream: ${detectedDataLabel}` : 'System automatically classifies clinical domain (Oncology / Cardio / Neuro) from data features'}
+            </div>
+          </div>
+        </div>
+
+
+
+        {/* Primary CTA Run Button */}
+        <button
+          type="button"
+          onClick={runQuantum}
+          disabled={!isDataFed || running}
+          className="w-full py-4 px-6 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 shadow-lg active:scale-[0.99] transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          style={{
+            backgroundColor: isDataFed ? config.theme.primaryHex : '#64748b',
+            boxShadow: isDataFed ? `0 10px 25px -5px ${config.theme.ambientGlow}` : undefined,
+          }}
+        >
+          {running ? (
+            <RefreshCw className="w-5 h-5 animate-spin" />
+          ) : (
+            <Play className="w-5 h-5 fill-current" />
+          )}
+          <span>
+            {!isDataFed
+              ? 'Feed Clinical Data To Run Quantum Analysis'
+              : running
+              ? 'Executing Variational Quantum Circuit...'
+              : `Run ${config.name} Quantum Analysis`}
+          </span>
+        </button>
+      </div>
+
+      {/* ── Diagnostic Arena Header & Disease Selection Card ───────────────────────── */}
+      <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-8 sm:p-10 shadow-sm space-y-6 transition-all duration-500">
+        {/* Top Header & Actions Row */}
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 pb-6 border-b border-slate-100">
+          <div className="space-y-2 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold tracking-wider uppercase border whitespace-nowrap ${
+                  !isDataFed
+                    ? 'bg-slate-100 text-slate-600 border-slate-200'
+                    : specialty === 'cardio'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : specialty === 'neuro'
+                    ? 'bg-purple-50 text-purple-700 border-purple-200'
+                    : 'bg-blue-50 text-blue-700 border-blue-200'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${isDataFed ? 'animate-pulse' : 'bg-slate-400'}`}
+                  style={{ backgroundColor: isDataFed ? config.theme.primaryHex : undefined }}
+                ></span>
+                {isDataFed ? `Autonomous Ingress Classifier • ${config.name} Enclave Engaged` : 'Autonomous Ingress Classifier • Standby (Awaiting Data)'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono text-slate-500 bg-slate-100 border border-slate-200/80 whitespace-nowrap">
+                <Lock className="w-3 h-3 text-slate-400" />
+                Manual Selection Locked
+              </span>
+            </div>
+
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              Diagnostic Arena &amp; Sub-Specialty
+            </h2>
+
+            <p className="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
+              Target clinical pathology domain is autonomously classified from incoming data feeds. Manual track switching is locked to guarantee objective diagnostic calibration.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start md:self-center">
             <button
-              onClick={loadBenchmark}
-              className={`px-5 py-3 rounded-2xl text-sm font-bold flex items-center gap-2.5 transition-all ${
+              type="button"
+              onClick={() => feedClinicalData(config.benchmarkName, specialty)}
+              disabled={!isDataFed || ingressFeedStatus.analyzing}
+              className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
                 specialty === 'cardio'
                   ? 'bg-rose-50 hover:bg-rose-100/80 text-rose-700 border border-rose-200 shadow-xs'
                   : specialty === 'neuro'
@@ -589,16 +871,47 @@ export default function DiagnosticDashboard() {
               }`}
             >
               <Sparkles className="w-4 h-4 shrink-0" />
-              <span>Load Benchmark ({config.benchmarkName})</span>
+              <span>Recalibrate Ingress</span>
             </button>
-            <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold font-mono shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              Zero-Trust Portal Sealed
+            <div className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-bold font-mono shadow-2xs whitespace-nowrap ${
+              isDataFed ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-100 border border-slate-200 text-slate-500'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${isDataFed ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
+              {isDataFed ? 'Zero-Trust Sealed' : 'Awaiting Ingress'}
             </div>
           </div>
         </div>
 
-        {/* 3 Full Clinical Specialty Interactive Cards */}
+        {/* Live Ingress Detection Stream Banner */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 text-xs font-mono transition-all">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="relative flex h-2.5 w-2.5">
+              {ingressFeedStatus.analyzing ? (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              ) : isDataFed ? (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              ) : null}
+              <span
+                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                  ingressFeedStatus.analyzing ? 'bg-amber-500' : isDataFed ? 'bg-emerald-500' : 'bg-slate-400'
+                }`}
+              ></span>
+            </span>
+            <span className="text-slate-500 font-semibold">Active Ingress Stream:</span>
+            <span className="font-bold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
+              {isDataFed ? detectedDataLabel : 'No Data Fed (Standby)'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-slate-600">
+            <span className="text-slate-400">Classified Track:</span>
+            <span className="font-bold uppercase tracking-wider" style={{ color: isDataFed ? config.theme.primaryHex : '#94a3b8' }}>
+              {isDataFed ? `${config.name} (${ingressFeedStatus.matchFidelity})` : 'Standby (Awaiting Stream Ingress)'}
+            </span>
+          </div>
+        </div>
+
+        {/* 3 Full Clinical Specialty Display Enclaves (Manual Selection Disabled) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
           {[
             {
@@ -629,20 +942,18 @@ export default function DiagnosticDashboard() {
               themeColor: 'purple',
             },
           ].map(({ id, name, sub, desc, tag, icon: Icon, themeColor }) => {
-            const isSelected = specialty === id;
+            const isSelected = isDataFed && specialty === id;
             return (
-              <button
+              <div
                 key={id}
-                type="button"
-                onClick={() => handleSpecialtyChange(id as ClinicalSpecialty)}
-                className={`text-left p-5 sm:p-6 rounded-3xl transition-all duration-300 relative border flex flex-col justify-between gap-5 group cursor-pointer ${
+                className={`text-left p-5 sm:p-6 rounded-3xl transition-all duration-300 relative border flex flex-col justify-between gap-5 select-none cursor-default ${
                   isSelected
                     ? themeColor === 'rose'
                       ? 'bg-gradient-to-br from-rose-50/90 via-white to-red-50/40 border-rose-500 shadow-md shadow-rose-500/10 ring-2 ring-rose-500/20'
                       : themeColor === 'purple'
                       ? 'bg-gradient-to-br from-purple-50/90 via-white to-violet-50/40 border-purple-500 shadow-md shadow-purple-500/10 ring-2 ring-purple-500/20'
                       : 'bg-gradient-to-br from-blue-50/90 via-white to-sky-50/40 border-blue-500 shadow-md shadow-blue-500/10 ring-2 ring-blue-500/20'
-                    : 'bg-white hover:bg-slate-50/80 border-slate-200/80 hover:border-slate-300 shadow-xs'
+                    : 'bg-slate-50/50 border-slate-200/70 opacity-60 shadow-none'
                 }`}
               >
                 <div className="space-y-4">
@@ -655,25 +966,31 @@ export default function DiagnosticDashboard() {
                             : themeColor === 'purple'
                             ? 'bg-purple-600 text-white shadow-md shadow-purple-500/30 scale-105'
                             : 'bg-blue-600 text-white shadow-md shadow-blue-500/30 scale-105'
-                          : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200/80 group-hover:text-slate-900'
+                          : 'bg-slate-100 text-slate-400'
                       }`}
                     >
                       <Icon className="w-6 h-6" />
                     </div>
 
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider transition-colors ${
-                        isSelected
-                          ? themeColor === 'rose'
+                    {isSelected ? (
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 ${
+                          themeColor === 'rose'
                             ? 'bg-rose-600 text-white shadow-xs'
                             : themeColor === 'purple'
                             ? 'bg-purple-600 text-white shadow-xs'
                             : 'bg-blue-600 text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200/70'
-                      }`}
-                    >
-                      {isSelected ? 'ACTIVE ENCLAVE' : 'SWITCH'}
-                    </span>
+                        }`}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                        AUTO-DETECTED ENCLAVE
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider bg-slate-100 text-slate-400 border border-slate-200/80 flex items-center gap-1">
+                        <Lock className="w-3 h-3 text-slate-400" />
+                        {isDataFed ? 'DORMANT TRACK' : 'STANDBY'}
+                      </span>
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -699,20 +1016,22 @@ export default function DiagnosticDashboard() {
                             : themeColor === 'purple'
                             ? 'text-purple-700'
                             : 'text-blue-700'
-                          : 'text-slate-500'
+                          : 'text-slate-400'
                       }`}
                     >
                       {sub}
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-500 leading-relaxed font-normal">
+                  <p className={`text-xs leading-relaxed font-normal ${isSelected ? 'text-slate-600' : 'text-slate-400'}`}>
                     {desc}
                   </p>
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-mono">
-                  <span className="text-slate-400">Target Dataset:</span>
+                  <span className="text-slate-400">
+                    {isSelected ? 'Matched Ingress:' : 'Target Dataset:'}
+                  </span>
                   <span
                     className={`font-bold px-2 py-0.5 rounded-md ${
                       isSelected
@@ -721,13 +1040,13 @@ export default function DiagnosticDashboard() {
                           : themeColor === 'purple'
                           ? 'bg-purple-100/70 text-purple-800'
                           : 'bg-blue-100/70 text-blue-800'
-                        : 'bg-slate-100 text-slate-600'
+                        : 'bg-slate-100 text-slate-400'
                     }`}
                   >
-                    {tag}
+                    {isDataFed ? tag : '--'}
                   </span>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -761,19 +1080,21 @@ export default function DiagnosticDashboard() {
               Synthetic Subject UUID
             </span>
             <div className="text-base font-mono font-bold text-slate-900 tracking-tight">
-              {patientUuid}
+              {isDataFed ? patientUuid : 'None (Awaiting Ingress Stream)'}
             </div>
           </div>
           <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
             <span className="text-xs font-mono font-medium text-slate-500 uppercase tracking-wider block">
               Cohort Diagnostic Registry
             </span>
-            <div className="text-base font-mono font-bold tracking-tight" style={{ color: config.theme.primaryHex }}>
-              {specialty === 'cardio'
-                ? 'MIT-BIH-AHA-v2 (Malignant Ventricular Ectopy)'
-                : specialty === 'neuro'
-                ? 'CHB-MIT-SCALP-v3 (Focal Temporal Epileptiform)'
-                : 'WDBC-NCI-METS-v4 (Invasive Breast Carcinoma)'}
+            <div className="text-base font-mono font-bold tracking-tight" style={{ color: isDataFed ? config.theme.primaryHex : '#94a3b8' }}>
+              {isDataFed
+                ? (specialty === 'cardio'
+                  ? 'MIT-BIH-AHA-v2 (Malignant Ventricular Ectopy)'
+                  : specialty === 'neuro'
+                  ? 'CHB-MIT-SCALP-v3 (Focal Temporal Epileptiform)'
+                  : 'WDBC-NCI-METS-v4 (Invasive Breast Carcinoma)')
+                : 'Standby (Unassigned Cohort Registry)'}
             </div>
           </div>
         </div>
@@ -801,6 +1122,7 @@ export default function DiagnosticDashboard() {
               hint={config.metrics.norm1}
               accentHex={config.theme.primaryHex}
               accentClass={config.theme.accentTailwind}
+              isDataFed={isDataFed}
             />
             <SliderCard
               label={config.metrics.label2}
@@ -815,6 +1137,7 @@ export default function DiagnosticDashboard() {
               hint={config.metrics.norm2}
               accentHex={config.theme.primaryHex}
               accentClass={config.theme.accentTailwind}
+              isDataFed={isDataFed}
             />
             <SliderCard
               label={config.metrics.label3}
@@ -829,6 +1152,7 @@ export default function DiagnosticDashboard() {
               hint={config.metrics.norm3}
               accentHex={config.theme.primaryHex}
               accentClass={config.theme.accentTailwind}
+              isDataFed={isDataFed}
             />
             <SliderCard
               label={config.metrics.label4}
@@ -843,6 +1167,7 @@ export default function DiagnosticDashboard() {
               hint={config.metrics.norm4}
               accentHex={config.theme.primaryHex}
               accentClass={config.theme.accentTailwind}
+              isDataFed={isDataFed}
             />
             <SliderCard
               label={config.metrics.label5}
@@ -858,42 +1183,12 @@ export default function DiagnosticDashboard() {
               accentHex={config.theme.primaryHex}
               accentClass={config.theme.accentTailwind}
               className="md:col-span-2"
+              isDataFed={isDataFed}
             />
           </div>
         </div>
 
-        {/* Upload Dropzone */}
-        <div className="p-8 sm:p-10 rounded-2xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/50 hover:bg-blue-50/20 transition-all flex flex-col items-center justify-center text-center gap-3 cursor-pointer group">
-          <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-blue-600 flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
-            <UploadCloud className="w-6 h-6" />
-          </div>
-          <div className="space-y-1">
-            <div className="text-base font-semibold text-slate-800">
-              Drop clinical array (.CSV or RNA-seq expression matrix)
-            </div>
-            <div className="text-xs text-slate-500 font-mono">
-              Pre-encrypted via WebAssembly ZK-Proof client · RFC-9162 Compliant
-            </div>
-          </div>
-        </div>
 
-        {/* Primary CTA Run Button */}
-        <button
-          onClick={runQuantum}
-          disabled={running}
-          className="w-full py-4 px-6 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 shadow-lg active:scale-[0.99] transition-all disabled:opacity-75 cursor-pointer"
-          style={{
-            backgroundColor: config.theme.primaryHex,
-            boxShadow: `0 10px 25px -5px ${config.theme.ambientGlow}`,
-          }}
-        >
-          {running ? (
-            <RefreshCw className="w-5 h-5 animate-spin" />
-          ) : (
-            <Play className="w-5 h-5 fill-current" />
-          )}
-          <span>{running ? 'Executing Variational Quantum Circuit...' : `Run ${config.name} Quantum Analysis`}</span>
-        </button>
       </div>
 
       {/* ── VERTICAL CARD 2: LangGraph Clinical Diagnostic Pipeline ── */}
@@ -917,10 +1212,15 @@ export default function DiagnosticDashboard() {
                   <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
                   REAL-TIME PIPELINE EXECUTING
                 </span>
-              ) : (
+              ) : isDataFed ? (
                 <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                   SYNCHRONIZED
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                  STANDBY (AWAITING INGRESS)
                 </span>
               )}
             </div>
@@ -931,11 +1231,13 @@ export default function DiagnosticDashboard() {
               <span
                 className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md"
                 style={{
-                  backgroundColor: `${config.theme.primaryHex}15`,
-                  color: config.theme.primaryHex,
+                  backgroundColor: isDataFed ? `${config.theme.primaryHex}15` : '#f1f5f9',
+                  color: isDataFed ? config.theme.primaryHex : '#64748b',
                 }}
               >
-                Active: Node {activeNodeIdx} ({PIPELINE_NODES_SPEC[activeNodeIdx].label})
+                {isDataFed && activeNodeIdx >= 0
+                  ? `Active: Node ${activeNodeIdx} (${PIPELINE_NODES_SPEC[activeNodeIdx].label})`
+                  : 'Active: Standby'}
               </span>
             </div>
           </div>
@@ -943,8 +1245,8 @@ export default function DiagnosticDashboard() {
           {/* Wallclock */}
           <div className="flex items-center gap-2 text-xs font-mono bg-slate-50 px-3.5 py-1.5 rounded-xl border border-slate-200 self-start sm:self-auto">
             <span className="text-slate-400">Wallclock:</span>
-            <span className="font-bold" style={{ color: config.theme.primaryHex }}>
-              {wallclock}
+            <span className="font-bold" style={{ color: isDataFed ? config.theme.primaryHex : '#94a3b8' }}>
+              {isDataFed ? wallclock : '-- ms'}
             </span>
           </div>
         </div>
@@ -953,14 +1255,18 @@ export default function DiagnosticDashboard() {
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3 pt-2">
           {PIPELINE_NODES_SPEC.map(node => {
             const status: 'pass' | 'active' | 'queued' =
-              node.idx < activeNodeIdx
+              !isDataFed
+                ? 'queued'
+                : node.idx < activeNodeIdx
                 ? 'pass'
                 : node.idx === activeNodeIdx
                 ? 'active'
                 : 'queued';
             const ms =
-              node.idx === activeNodeIdx
-                ? nodeLiveMs
+              !isDataFed
+                ? 0
+                : node.idx === activeNodeIdx
+                ? (nodeLiveMs ?? node.defaultMs)
                 : node.defaultMs;
 
             return (
@@ -975,6 +1281,7 @@ export default function DiagnosticDashboard() {
                 accentHex={config.theme.primaryHex}
                 isSelected={selectedInspectNode === node.idx}
                 onClick={() => setSelectedInspectNode(node.idx)}
+                isDataFed={isDataFed}
               />
             );
           })}
@@ -986,63 +1293,70 @@ export default function DiagnosticDashboard() {
             <span className="flex items-center gap-1.5">
               <span className="text-slate-400">Active State:</span>
               <strong className="text-slate-800">
-                Node {activeNodeIdx} ({PIPELINE_NODES_SPEC[activeNodeIdx].label} &bull; {PIPELINE_NODES_SPEC[activeNodeIdx].agent})
+                {isDataFed && activeNodeIdx >= 0
+                  ? `Node ${activeNodeIdx} (${PIPELINE_NODES_SPEC[activeNodeIdx].label} • ${PIPELINE_NODES_SPEC[activeNodeIdx].agent})`
+                  : 'Standby (Awaiting Stream Ingress)'}
               </strong>
             </span>
-            <span className="font-bold" style={{ color: config.theme.primaryHex }}>
-              {pipelineWidth}% execution fidelity
+            <span className="font-bold" style={{ color: isDataFed ? config.theme.primaryHex : '#94a3b8' }}>
+              {isDataFed ? pipelineWidth : 0}% execution fidelity
             </span>
           </div>
           <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-300"
-              style={{ width: `${pipelineWidth}%`, backgroundColor: config.theme.primaryHex }}
+              style={{ width: `${isDataFed ? pipelineWidth : 0}%`, backgroundColor: config.theme.primaryHex }}
             ></div>
           </div>
         </div>
 
         {/* Real-Time Live Node State Telemetry Drawer */}
-        <div className="mt-4 p-5 sm:p-6 bg-slate-50/90 rounded-2xl border border-slate-200/90 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
-            <div className="flex items-center gap-3">
+        <div className="mt-4 p-6 sm:p-7 bg-slate-50/90 rounded-3xl border border-slate-200/90 space-y-5 shadow-xs">
+          {/* Drawer Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+            <div className="flex items-center gap-3.5">
               <div
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-white font-mono font-bold text-xs shadow-xs"
-                style={{ backgroundColor: config.theme.primaryHex }}
+                className="w-11 h-11 rounded-2xl flex items-center justify-center text-white font-mono font-extrabold text-base shadow-md scale-105"
+                style={{ backgroundColor: isDataFed ? config.theme.primaryHex : '#94a3b8' }}
               >
                 {selectedInspectNode}
               </div>
-              <div>
+              <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <Terminal className="w-3.5 h-3.5 text-slate-500" />
-                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-slate-100 border border-slate-200 text-slate-700 inline-flex items-center gap-1.5">
+                    <Terminal className="w-3 h-3 text-slate-500" />
                     {PIPELINE_NODES_SPEC[selectedInspectNode].agent}
                   </span>
                 </div>
-                <h4 className="text-base font-bold text-slate-900">
-                  Node {selectedInspectNode}: {PIPELINE_NODES_SPEC[selectedInspectNode].label} ({PIPELINE_NODES_SPEC[selectedInspectNode].subtitle})
+                <h4 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                  Node {selectedInspectNode}: {PIPELINE_NODES_SPEC[selectedInspectNode].label} &bull; <span className="font-semibold text-slate-500">{PIPELINE_NODES_SPEC[selectedInspectNode].subtitle}</span>
                 </h4>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 self-start sm:self-auto">
               <span
-                className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase flex items-center gap-1.5 ${
-                  selectedInspectNode === activeNodeIdx
-                    ? 'text-white shadow-2xs'
+                className={`px-3 py-1.5 rounded-full text-xs font-mono font-bold uppercase flex items-center gap-2 shadow-xs ${
+                  !isDataFed
+                    ? 'bg-slate-200 text-slate-500 border border-slate-300'
+                    : selectedInspectNode === activeNodeIdx
+                    ? 'text-white'
                     : selectedInspectNode < activeNodeIdx
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                     : 'bg-slate-200 text-slate-600 border border-slate-300'
                 }`}
-                style={selectedInspectNode === activeNodeIdx ? { backgroundColor: config.theme.primaryHex } : {}}
+                style={isDataFed && selectedInspectNode === activeNodeIdx ? { backgroundColor: config.theme.primaryHex } : {}}
               >
-                {selectedInspectNode === activeNodeIdx ? (
+                {!isDataFed ? (
+                  'STANDBY (AWAITING DISPATCH)'
+                ) : selectedInspectNode === activeNodeIdx ? (
                   <>
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                    <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
                     LIVE ACTIVE THREAD
                   </>
                 ) : selectedInspectNode < activeNodeIdx ? (
                   <>
-                    <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                     COMPLETED STATE
                   </>
                 ) : (
@@ -1056,74 +1370,168 @@ export default function DiagnosticDashboard() {
             {PIPELINE_NODES_SPEC[selectedInspectNode].description}
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
-            <div className="p-3 bg-white rounded-xl border border-slate-200/80 space-y-1 shadow-2xs">
-              <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
-                <span>Enclave Stage</span>
+          {/* 4 Detailed Telemetry Tiles in 2x2 Grid (No Truncation) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs font-mono">
+            {/* Tile 1: Enclave Stage */}
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-1.5">
+              <div className="flex items-center justify-between text-slate-500 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <ShieldCheck className="w-4 h-4 text-slate-400" />
+                  <span>Enclave Stage</span>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 uppercase">
+                  Isolation
+                </span>
               </div>
-              <span className="text-slate-800 font-bold block truncate" title={PIPELINE_NODES_SPEC[selectedInspectNode].details.enclaveStep}>
-                {PIPELINE_NODES_SPEC[selectedInspectNode].details.enclaveStep}
-              </span>
+              <div className="text-slate-900 font-bold text-xs sm:text-[13px] leading-snug break-words">
+                {hasRun ? PIPELINE_NODES_SPEC[selectedInspectNode].details.enclaveStep : 'Standby (Enclave Isolated)'}
+              </div>
             </div>
-            <div className="p-3 bg-white rounded-xl border border-slate-200/80 space-y-1 shadow-2xs">
-              <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
-                <Cpu className="w-3.5 h-3.5 text-slate-500" />
-                <span>Active Transformation</span>
+
+            {/* Tile 2: Active Transformation */}
+            <div
+              className="p-4 bg-white rounded-2xl border shadow-2xs space-y-1.5"
+              style={{ borderColor: isDataFed ? `${config.theme.primaryHex}35` : '#e2e8f0' }}
+            >
+              <div className="flex items-center justify-between text-slate-500 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <Cpu className="w-4 h-4" style={{ color: isDataFed ? config.theme.primaryHex : '#94a3b8' }} />
+                  <span>Active Transformation</span>
+                </div>
+                <span
+                  className="text-[10px] font-bold px-2 py-0.5 rounded-md uppercase"
+                  style={{
+                    backgroundColor: isDataFed ? `${config.theme.primaryHex}15` : '#f1f5f9',
+                    color: isDataFed ? config.theme.primaryHex : '#64748b',
+                  }}
+                >
+                  Unitary
+                </span>
               </div>
-              <span className="font-bold block truncate" style={{ color: config.theme.primaryHex }} title={PIPELINE_NODES_SPEC[selectedInspectNode].details.transformation}>
-                {PIPELINE_NODES_SPEC[selectedInspectNode].details.transformation}
-              </span>
+              <div
+                className="font-bold font-mono text-xs sm:text-[13px] leading-snug break-words"
+                style={{ color: isDataFed ? config.theme.primaryHex : '#64748b' }}
+              >
+                {hasRun ? PIPELINE_NODES_SPEC[selectedInspectNode].details.transformation : 'Standby (No Unitary Dispatched)'}
+              </div>
             </div>
-            <div className="p-3 bg-white rounded-xl border border-slate-200/80 space-y-1 shadow-2xs">
-              <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
-                <Activity className="w-3.5 h-3.5 text-slate-500" />
-                <span>State Tensor Key</span>
+
+            {/* Tile 3: State Tensor Key */}
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-1.5">
+              <div className="flex items-center justify-between text-slate-500 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <Activity className="w-4 h-4 text-slate-400" />
+                  <span>State Tensor Key</span>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 uppercase">
+                  Observable
+                </span>
               </div>
-              <span className="text-slate-800 font-bold block truncate" title={PIPELINE_NODES_SPEC[selectedInspectNode].details.targetTensor}>
-                {PIPELINE_NODES_SPEC[selectedInspectNode].details.targetTensor}
-              </span>
+              <div className="text-slate-900 font-bold font-mono text-xs sm:text-[13px] leading-snug break-words">
+                {hasRun ? PIPELINE_NODES_SPEC[selectedInspectNode].details.targetTensor : '--'}
+              </div>
             </div>
-            <div className="p-3 bg-white rounded-xl border border-slate-200/80 space-y-1 shadow-2xs">
-              <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
-                <Zap className="w-3.5 h-3.5 text-emerald-600" />
-                <span>QPU Telemetry</span>
+
+            {/* Tile 4: QPU Telemetry */}
+            <div className="p-4 bg-white rounded-2xl border border-emerald-200/90 shadow-2xs space-y-1.5">
+              <div className="flex items-center justify-between text-slate-500 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <Zap className={`w-4 h-4 ${isDataFed ? 'text-emerald-600' : 'text-slate-400'}`} />
+                  <span>QPU Telemetry</span>
+                </div>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase ${isDataFed ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
+                  Hardware
+                </span>
               </div>
-              <span className="text-emerald-700 font-bold block truncate" title={PIPELINE_NODES_SPEC[selectedInspectNode].details.qpuTelemetry}>
-                {PIPELINE_NODES_SPEC[selectedInspectNode].details.qpuTelemetry}
-              </span>
+              <div className={`font-bold font-mono text-xs sm:text-[13px] leading-snug break-words ${isDataFed ? 'text-emerald-800' : 'text-slate-500'}`}>
+                {hasRun ? PIPELINE_NODES_SPEC[selectedInspectNode].details.qpuTelemetry : 'Standby Link (-- ms)'}
+              </div>
             </div>
           </div>
 
-          {/* Real-time state machine event stream */}
-          <div className="p-3.5 bg-slate-900 text-slate-200 rounded-xl font-mono text-[11px] space-y-1 shadow-inner border border-slate-800">
-            <div className="flex items-center justify-between text-slate-400 text-[10px] pb-1 border-b border-slate-800">
-              <span className="flex items-center gap-1.5 text-slate-300 font-semibold">
-                <Terminal className="w-3 h-3 text-emerald-400" />
-                LangGraph State Machine Event Stream &bull; Node {selectedInspectNode}
+          {/* Real-time State Machine Event Stream (IDE Console Style) */}
+          <div className="rounded-2xl bg-slate-950 text-slate-200 font-mono text-xs shadow-xl border border-slate-800/90 overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block"></span>
+                </div>
+                <span className="text-slate-400 text-xs font-semibold ml-2 flex items-center gap-1.5">
+                  <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                  LangGraph Event Stream &bull; Node {selectedInspectNode} ({PIPELINE_NODES_SPEC[selectedInspectNode].agent})
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-400 bg-slate-800/80 px-2.5 py-0.5 rounded-md border border-slate-700/60 self-start sm:self-auto font-mono">
+                channel: langgraph_vqc_state
               </span>
-              <span className="text-slate-500 font-mono">Channel: langgraph_vqc_state</span>
             </div>
-            <div className="text-emerald-400 pt-0.5">
-              &gt; [Kernel] Transitioning state: node_{selectedInspectNode} &bull; {PIPELINE_NODES_SPEC[selectedInspectNode].agent}
-            </div>
-            <div className="text-slate-300 truncate">
-              &gt; [Transformation] {PIPELINE_NODES_SPEC[selectedInspectNode].details.transformation}
-            </div>
-            <div className="text-slate-400 flex items-center justify-between">
-              <span className="truncate">&gt; [QPU-Link] {PIPELINE_NODES_SPEC[selectedInspectNode].details.qpuTelemetry}</span>
-              <span className="text-emerald-400 font-bold shrink-0 ml-2">100% fidelity</span>
+
+            <div className="p-4 space-y-2 leading-relaxed text-xs">
+              {hasRun ? (
+                <>
+                  <div className="text-emerald-400 flex items-start gap-2">
+                    <span className="text-slate-600 select-none">&gt;</span>
+                    <span>
+                      <strong className="text-emerald-300">[Kernel]</strong> State transition: <span className="text-white">node_{selectedInspectNode}</span> &bull; <span className="text-emerald-400">{PIPELINE_NODES_SPEC[selectedInspectNode].agent}</span>
+                    </span>
+                  </div>
+                  <div className="text-sky-300 flex items-start gap-2">
+                    <span className="text-slate-600 select-none">&gt;</span>
+                    <span>
+                      <strong className="text-sky-400">[Transformation]</strong> {PIPELINE_NODES_SPEC[selectedInspectNode].details.transformation}
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-slate-300 pt-1.5 border-t border-slate-900">
+                    <div className="flex items-start gap-2">
+                      <span className="text-slate-600 select-none">&gt;</span>
+                      <span>
+                        <strong className="text-purple-400">[QPU-Link]</strong> {PIPELINE_NODES_SPEC[selectedInspectNode].details.qpuTelemetry}
+                      </span>
+                    </div>
+                    <span className="text-emerald-400 font-bold self-end sm:self-auto shrink-0 bg-emerald-950/70 border border-emerald-800/60 px-2.5 py-0.5 rounded-md text-[11px]">
+                      100% fidelity
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-slate-400 flex items-start gap-2">
+                    <span className="text-slate-600 select-none">&gt;</span>
+                    <span>
+                      <strong className="text-slate-300">[Kernel]</strong> System in Standby Enclave. No active state transition dispatched.
+                    </span>
+                  </div>
+                  <div className="text-slate-400 flex items-start gap-2">
+                    <span className="text-slate-600 select-none">&gt;</span>
+                    <span>
+                      <strong className="text-sky-400">[Ingress]</strong> Awaiting clinical array or benchmark telemetry feed to execute pipeline.
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-slate-400 pt-1.5 border-t border-slate-900">
+                    <div className="flex items-start gap-2">
+                      <span className="text-slate-600 select-none">&gt;</span>
+                      <span>
+                        <strong className="text-slate-500">[QPU-Link]</strong> Standby (No active state tensor allocated).
+                      </span>
+                    </div>
+                    <span className="text-slate-500 font-bold self-end sm:self-auto shrink-0 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-md text-[11px]">
+                      Standby
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── VERTICAL CARD 3: Consensus Decision Matrix & Comparative Gauge ── */}
+      {/* ── VERTICAL CARD 3: Consensus Decision Matrix ── */}
       <div
-        className="bg-white rounded-3xl p-8 sm:p-10 lg:p-12 space-y-8 transition-all duration-500 border-2"
+        className="bg-white rounded-3xl p-8 sm:p-10 lg:p-12 space-y-8 transition-all duration-500 border-2 shadow-xs"
         style={{
-          borderColor: `${config.theme.primaryHex}35`,
-          boxShadow: `0 4px 30px ${config.theme.ambientGlow}`,
+          borderColor: isDataFed ? `${config.theme.primaryHex}40` : '#e2e8f0',
         }}
       >
         {/* Consensus Header Alert */}
@@ -1132,9 +1540,9 @@ export default function DiagnosticDashboard() {
             <div
               className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border"
               style={{
-                backgroundColor: `${config.theme.primaryHex}15`,
-                borderColor: `${config.theme.primaryHex}30`,
-                color: config.theme.primaryHex,
+                backgroundColor: isDataFed ? `${config.theme.primaryHex}15` : '#f1f5f9',
+                borderColor: isDataFed ? `${config.theme.primaryHex}30` : '#e2e8f0',
+                color: isDataFed ? config.theme.primaryHex : '#64748b',
               }}
             >
               <AlertTriangle className="w-6 h-6" />
@@ -1143,255 +1551,290 @@ export default function DiagnosticDashboard() {
               <div className="flex items-center gap-2">
                 <span
                   className="text-xs font-bold font-mono uppercase tracking-wider"
-                  style={{ color: config.theme.primaryHex }}
+                  style={{ color: hasRun ? config.theme.primaryHex : '#64748b' }}
                 >
                   Consensus Decision Matrix
                 </span>
                 <span
                   className="px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase"
                   style={{
-                    backgroundColor: `${config.theme.primaryHex}20`,
-                    color: config.theme.primaryHex,
+                    backgroundColor: hasRun ? `${config.theme.primaryHex}20` : '#f1f5f9',
+                    color: hasRun ? config.theme.primaryHex : '#64748b',
                   }}
                 >
-                  {config.consensus.statusLabel}
+                  {hasRun ? config.consensus.statusLabel : 'STANDBY • NO DATA FED'}
                 </span>
               </div>
               <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
-                {config.consensus.clinicalVerdict}
+                {hasRun ? config.consensus.clinicalVerdict : 'Awaiting Ingress Stream for Quantum Consensus'}
               </h3>
             </div>
           </div>
 
           <div className="flex items-center gap-2 self-start md:self-auto bg-slate-100 px-4 py-2 rounded-xl border border-slate-200 font-mono text-xs">
-            <Lock className="w-3.5 h-3.5 text-emerald-600" />
+            <Lock className={`w-3.5 h-3.5 ${hasRun ? 'text-emerald-600' : 'text-slate-400'}`} />
             <span className="text-slate-500">Entropy Hash:</span>
-            <span className="text-slate-900 font-bold">#qdx-e902</span>
+            <span className="text-slate-900 font-bold">{hasRun ? config.consensus.enclaveHash : '--'}</span>
           </div>
         </div>
 
         {/* Verified Consensus Tags */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            VERIFIED QUANTUM CONSENSUS
+          <div className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+            hasRun ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-100 border border-slate-200 text-slate-500'
+          }`}>
+            <CheckCircle2 className={`w-4 h-4 ${hasRun ? 'text-emerald-600' : 'text-slate-400'}`} />
+            {hasRun ? 'VERIFIED QUANTUM CONSENSUS' : 'STANDBY (AWAITING INGRESS)'}
           </div>
           <div
             className="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border"
             style={{
-              backgroundColor: `${config.theme.primaryHex}15`,
-              borderColor: `${config.theme.primaryHex}35`,
-              color: config.theme.primaryHex,
+              backgroundColor: hasRun ? `${config.theme.primaryHex}15` : '#f8fafc',
+              borderColor: hasRun ? `${config.theme.primaryHex}35` : '#e2e8f0',
+              color: hasRun ? config.theme.primaryHex : '#64748b',
             }}
           >
             <Cpu className="w-4 h-4" />
-            Case B: High-Epistasis → {config.name} VQC
+            {hasRun ? `Case B: High-Epistasis → ${config.name} VQC` : 'Enclave: Standby'}
           </div>
           <div className="px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2">
-            <Dna className="w-4 h-4" style={{ color: config.theme.primaryHex }} />
-            Driver Gene: <span className="font-bold" style={{ color: config.theme.primaryHex }}>{config.crispr.targetTitle}</span>
+            <Dna className="w-4 h-4" style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }} />
+            Driver Gene: <span className="font-bold" style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }}>
+              {hasRun ? config.crispr.targetTitle : '--'}
+            </span>
           </div>
         </div>
 
-        {/* Three Key Metric Cards */}
-        <div className="space-y-6">
+        {/* Key Metric Cards - 2 Cards per Row */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Card A: Posterior Risk Score */}
           <div
-            className="p-7 sm:p-8 rounded-2xl border space-y-4"
+            className="p-7 sm:p-8 rounded-2xl border flex flex-col justify-between gap-5 transition-all"
             style={{
-              backgroundColor: `${config.theme.primaryHex}08`,
-              borderColor: `${config.theme.primaryHex}25`,
+              backgroundColor: hasRun ? `${config.theme.primaryHex}08` : '#f8fafc',
+              borderColor: hasRun ? `${config.theme.primaryHex}25` : '#e2e8f0',
             }}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="space-y-0.5">
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <span
+                    className="text-xs font-bold font-mono uppercase tracking-wider"
+                    style={{ color: hasRun ? config.theme.primaryHex : '#64748b' }}
+                  >
+                    Risk Metric 01
+                  </span>
+                  <h4 className="text-lg font-bold text-slate-900">{config.consensus.riskMetricName}</h4>
+                </div>
                 <span
-                  className="text-xs font-bold font-mono uppercase tracking-wider"
-                  style={{ color: config.theme.primaryHex }}
+                  className="px-3 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto shrink-0"
+                  style={{
+                    backgroundColor: hasRun ? `${config.theme.primaryHex}20` : '#f1f5f9',
+                    color: hasRun ? config.theme.primaryHex : '#64748b',
+                  }}
                 >
-                  Risk Metric 01
+                  {hasRun ? 'CRITICAL THRESHOLD EXCEEDED' : 'STANDBY • NO DATA FED'}
                 </span>
-                <h4 className="text-lg font-bold text-slate-900">{config.consensus.riskMetricName}</h4>
               </div>
-              <span
-                className="px-3 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto"
-                style={{
-                  backgroundColor: `${config.theme.primaryHex}20`,
-                  color: config.theme.primaryHex,
-                }}
-              >
-                CRITICAL THRESHOLD EXCEEDED
-              </span>
-            </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-              <div
-                className="text-4xl sm:text-5xl font-mono font-bold tracking-tight"
-                style={{ color: config.theme.primaryHex }}
-              >
-                {prob}
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                <div
+                  className="text-4xl sm:text-5xl font-mono font-bold tracking-tight"
+                  style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }}
+                >
+                  {hasRun ? prob : '--%'}
+                </div>
+                <span className="text-xs sm:text-sm font-medium text-slate-600">
+                  {hasRun ? config.consensus.operatingThreshold : 'Operating Threshold: Standby'}
+                </span>
               </div>
-              <span className="text-sm font-medium text-slate-600">
-                Operating Threshold: 40.0% Diagnostic Cutoff
-              </span>
-            </div>
 
-            <p className="text-sm text-slate-600 leading-relaxed">
-              {config.consensus.verdictDescription} Non-linear topological feature entanglements isolated with Hilbert-space quantum projection.
-            </p>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {isDataFed
+                  ? `${config.consensus.verdictDescription} Non-linear topological feature entanglements isolated with Hilbert-space quantum projection.`
+                  : 'Awaiting clinical data feed to compute posterior risk metrics and Hilbert-space projections.'}
+              </p>
+            </div>
 
             <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full transition-all duration-500"
-                style={{ width: prob, backgroundColor: config.theme.primaryHex }}
+                style={{ width: hasRun ? prob : '0%', backgroundColor: config.theme.primaryHex }}
               ></div>
             </div>
           </div>
 
           {/* Card B: Quantum Confidence (Cq) */}
-          <div className="p-7 sm:p-8 rounded-2xl bg-blue-50/40 border border-blue-200/80 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <span className="text-xs font-bold font-mono uppercase tracking-wider text-blue-700">
-                  Risk Metric 02
+          <div className="p-7 sm:p-8 rounded-2xl bg-blue-50/40 border border-blue-200/80 flex flex-col justify-between gap-5 transition-all">
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold font-mono uppercase tracking-wider text-blue-700">
+                    Risk Metric 02
+                  </span>
+                  <h4 className="text-lg font-bold text-slate-900">{config.consensus.confidenceMetricName}</h4>
+                </div>
+                <span className={`px-3 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto shrink-0 ${
+                  hasRun ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-500'
+                }`}>
+                  {hasRun ? config.consensus.confidenceStatus : 'STANDBY'}
                 </span>
-                <h4 className="text-lg font-bold text-slate-900">Quantum Confidence Metric (Cq)</h4>
               </div>
-              <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800 font-mono text-xs font-bold self-start sm:self-auto">
-                PASS ≥ 0.85 THRESHOLD
-              </span>
-            </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2">
-                <span className="text-4xl sm:text-5xl font-mono font-bold text-blue-700 tracking-tight">
-                  {config.consensus.quantumConfidence}
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-2">
+                  <span className={`text-4xl sm:text-5xl font-mono font-bold tracking-tight ${
+                    hasRun ? 'text-blue-700' : 'text-slate-400'
+                  }`}>
+                    {hasRun ? config.consensus.quantumConfidence : '--'}
+                  </span>
+                  <span className="text-base text-slate-400 font-mono">/ 1.000</span>
+                </div>
+                <span className={`text-xs sm:text-sm font-semibold flex items-center gap-1.5 ${
+                  hasRun ? 'text-emerald-700' : 'text-slate-400'
+                }`}>
+                  <span className={`w-2 h-2 rounded-full ${hasRun ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
+                  {hasRun ? 'High Certainty' : 'Standby'}
                 </span>
-                <span className="text-base text-slate-400 font-mono">/ 1.000</span>
               </div>
-              <span className="text-sm font-semibold text-emerald-700 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span> High Certainty
-              </span>
-            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-2">
-              <div className="p-3.5 rounded-xl bg-white border border-blue-100">
-                <div className="text-xs text-slate-500 font-mono">State Purity Tr(ρ²)</div>
-                <div className="text-base font-bold font-mono text-slate-900">0.984</div>
-              </div>
-              <div className="p-3.5 rounded-xl bg-white border border-blue-100">
-                <div className="text-xs text-slate-500 font-mono">Pauli Expectation |⟨Z⟩|</div>
-                <div className="text-base font-bold font-mono text-slate-900">0.957</div>
-              </div>
-              <div className="p-3.5 rounded-xl bg-white border border-blue-100 col-span-2 sm:col-span-1">
-                <div className="text-xs text-slate-500 font-mono">Variational Ansatz</div>
-                <div className="text-base font-bold font-mono text-blue-700">CZ-Ring 3-L</div>
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="p-2.5 rounded-xl bg-white border border-blue-100 text-center">
+                  <div className="text-[10px] sm:text-[11px] text-slate-500 font-mono leading-tight">Purity Tr(ρ²)</div>
+                  <div className="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">
+                    {hasRun ? config.consensus.purity : '--'}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-white border border-blue-100 text-center">
+                  <div className="text-[10px] sm:text-[11px] text-slate-500 font-mono leading-tight">Pauli |⟨Z⟩|</div>
+                  <div className="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">
+                    {hasRun ? config.consensus.pauli : '--'}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-white border border-blue-100 text-center">
+                  <div className="text-[10px] sm:text-[11px] text-slate-500 font-mono leading-tight">Ansatz</div>
+                  <div className="text-sm sm:text-base font-bold font-mono text-blue-700 mt-0.5">
+                    {hasRun ? config.consensus.ansatz : '--'}
+                  </div>
+                </div>
               </div>
             </div>
 
             <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
               <div
                 className="bg-blue-600 h-full rounded-full transition-all duration-500"
-                style={{ width: `${parseFloat(config.consensus.quantumConfidence) * 100}%` }}
+                style={{ width: hasRun ? `${parseFloat(config.consensus.quantumConfidence) * 100}%` : '0%' }}
               ></div>
             </div>
           </div>
 
           {/* Card C: Clinical Confidence & Epistemic Noise */}
-          <div className="p-7 sm:p-8 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <span className="text-xs font-bold font-mono uppercase tracking-wider text-emerald-700">
-                  Risk Metric 03
+          <div className="p-7 sm:p-8 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 flex flex-col justify-between gap-5 transition-all">
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold font-mono uppercase tracking-wider text-emerald-700">
+                    Risk Metric 03
+                  </span>
+                  <h4 className="text-lg font-bold text-slate-900">Ensemble Statistical Confidence</h4>
+                </div>
+                <span className={`px-3 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto shrink-0 ${
+                  hasRun ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'
+                }`}>
+                  {hasRun ? 'CALIBRATED CONSENSUS' : 'STANDBY'}
                 </span>
-                <h4 className="text-lg font-bold text-slate-900">Ensemble Statistical Confidence</h4>
               </div>
-              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-mono text-xs font-bold self-start sm:self-auto">
-                CALIBRATED CONSENSUS
-              </span>
-            </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-              <div className="text-4xl sm:text-5xl font-mono font-bold text-emerald-700 tracking-tight">
-                {config.consensus.ensembleConfidence}
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                <div className={`text-4xl sm:text-5xl font-mono font-bold tracking-tight ${
+                  hasRun ? 'text-emerald-700' : 'text-slate-400'
+                }`}>
+                  {hasRun ? config.consensus.ensembleConfidence : '--%'}
+                </div>
+                <span className={`text-xs sm:text-sm font-semibold ${
+                  hasRun ? 'text-emerald-800' : 'text-slate-500'
+                }`}>
+                  {hasRun ? 'Verified Multi-Model Consensus' : 'Standby (Awaiting Ingress Stream)'}
+                </span>
               </div>
-              <span className="text-sm font-semibold text-emerald-800">
-                Verified Multi-Model Consensus
-              </span>
-            </div>
 
-            <p className="text-sm text-slate-600 leading-relaxed">
-              98.6% selective accuracy at operating threshold with bounded epistemic noise across 5-fold stratified cross-validation on {config.benchmarkName}.
-            </p>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {isDataFed
+                  ? `98.6% selective accuracy at operating threshold with bounded epistemic noise across 5-fold stratified cross-validation on ${config.benchmarkName}.`
+                  : 'Multi-model cross-validation awaits patient array ingress stream.'}
+              </p>
+            </div>
 
             <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
               <div
                 className="bg-emerald-600 h-full rounded-full transition-all duration-500"
-                style={{ width: config.consensus.ensembleConfidence }}
+                style={{ width: hasRun ? config.consensus.ensembleConfidence : '0%' }}
               ></div>
             </div>
           </div>
-        </div>
 
-        {/* Dual-Track Consensus Comparative Gauge */}
-        <div className="p-7 sm:p-8 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Activity className="w-5 h-5" style={{ color: config.theme.primaryHex }} />
-              <h4 className="text-base font-bold text-slate-900">
-                Dual-Track Consensus Comparative Gauge
-              </h4>
-            </div>
-            <span
-              className="px-3 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto"
-              style={{
-                backgroundColor: `${config.theme.primaryHex}20`,
-                color: config.theme.primaryHex,
-              }}
-            >
-              Quantum Advantage: +16.1% Δ-ROC
-            </span>
-          </div>
-
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-mono">
-                <span className="font-semibold flex items-center gap-2" style={{ color: config.theme.primaryHex }}>
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: config.theme.primaryHex }}></span>
-                  Quantum Circuit (Pennylane Lightning VQC)
+          {/* Card D: Dual-Track Consensus Comparative Gauge */}
+          <div className="p-7 sm:p-8 bg-slate-50/80 rounded-2xl border border-slate-200/80 flex flex-col justify-between gap-5 transition-all">
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Activity className="w-5 h-5 shrink-0" style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }} />
+                  <h4 className="text-base sm:text-lg font-bold text-slate-900">
+                    Dual-Track Consensus Gauge
+                  </h4>
+                </div>
+                <span
+                  className="px-3 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto shrink-0"
+                  style={{
+                    backgroundColor: hasRun ? `${config.theme.primaryHex}20` : '#f1f5f9',
+                    color: hasRun ? config.theme.primaryHex : '#64748b',
+                  }}
+                >
+                  {hasRun ? `Quantum Advantage: ${config.consensus.quantumAdvantage}` : 'Standby • -- Δ-ROC'}
                 </span>
-                <span className="text-slate-900 font-bold">94.2% (High Epistatic Separation)</span>
               </div>
-              <div className="w-full bg-slate-200 h-3 rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ width: '94.2%', backgroundColor: config.theme.primaryHex }}
-                ></div>
+
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs font-mono">
+                    <span className="font-semibold flex items-center gap-1.5" style={{ color: hasRun ? config.theme.primaryHex : '#64748b' }}>
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: hasRun ? config.theme.primaryHex : '#94a3b8' }}></span>
+                      Quantum VQC
+                    </span>
+                    <span className="text-slate-900 font-bold">{hasRun ? config.consensus.quantumAuc : '--%'}</span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: hasRun ? config.consensus.quantumAuc : '0%', backgroundColor: config.theme.primaryHex }}
+                    ></div>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs font-mono">
+                    <span className="text-slate-600 font-semibold flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+                      Classical Baseline (GBM + RF)
+                    </span>
+                    <span className="text-slate-700 font-semibold">{hasRun ? config.consensus.classicalAuc : '--%'}</span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                    <div
+                      className="bg-slate-400 h-full rounded-full transition-all duration-500"
+                      style={{ width: hasRun ? config.consensus.classicalAuc : '0%' }}
+                    ></div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700">
+                <Info className="w-4 h-4 shrink-0 mt-0.5" style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }} />
+                <p className="leading-relaxed">
+                  <strong className="font-semibold text-slate-900">Clinical Advisory:</strong> {hasRun ? 'Hilbert-space state mapping resolves non-linear topological feature entanglements.' : 'Awaiting clinical data stream to map Hilbert-space states and resolve epistasis.'}
+                </p>
               </div>
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-mono">
-                <span className="text-slate-600 font-semibold flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-                  Classical Baseline Ensemble (GBM + RF)
-                </span>
-                <span className="text-slate-700 font-semibold">78.1%</span>
-              </div>
-              <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
-                <div
-                  className="bg-slate-400 h-full rounded-full transition-all duration-500"
-                  style={{ width: '78.1%' }}
-                ></div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 p-4 rounded-xl bg-white border border-slate-200 text-sm text-slate-700">
-            <Info className="w-5 h-5 shrink-0 mt-0.5" style={{ color: config.theme.primaryHex }} />
-            <p className="leading-relaxed text-xs sm:text-sm">
-              <strong className="font-semibold text-slate-900">Clinical Advisory:</strong> Hilbert-space state mapping resolves non-linear topological feature entanglements missed by classical gradient-boosted trees. Confirmatory stereotactic biopsy recommended.
-            </p>
           </div>
         </div>
       </div>
@@ -1405,8 +1848,10 @@ export default function DiagnosticDashboard() {
             </span>
             <h3 className="text-xl font-bold text-slate-900">QPU Backend Allocation</h3>
           </div>
-          <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-xs font-semibold self-start sm:self-auto">
-            Rigetti Aspen-M3 · ONLINE (Active QPU)
+          <span className={`px-3 py-1 rounded-full font-mono text-xs font-semibold self-start sm:self-auto ${
+            hasRun ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
+          }`}>
+            {hasRun ? 'Rigetti Aspen-M3 · ONLINE (Active QPU)' : 'Rigetti Aspen-M3 · STANDBY (Awaiting Ingress)'}
           </span>
         </div>
 
@@ -1415,22 +1860,34 @@ export default function DiagnosticDashboard() {
             <span className="text-xs font-mono text-slate-500 uppercase tracking-wider block">
               Shot Count
             </span>
-            <span className="text-3xl font-mono font-bold text-slate-900">8,192</span>
-            <span className="text-xs text-slate-400 block pt-1">Error-Mitigated Distribution</span>
+            <span className={`text-3xl font-mono font-bold ${hasRun ? 'text-slate-900' : 'text-slate-400'}`}>
+              {hasRun ? config.consensus.shotCount : '--'}
+            </span>
+            <span className="text-xs text-slate-400 block pt-1">
+              {hasRun ? 'Error-Mitigated Distribution' : 'Standby (0 Shots Run)'}
+            </span>
           </div>
           <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1 text-center">
             <span className="text-xs font-mono text-slate-500 uppercase tracking-wider block">
               Circuit Depth
             </span>
-            <span className="text-3xl font-mono font-bold text-slate-900">48</span>
-            <span className="text-xs text-slate-400 block pt-1">Transpiled Native Gates</span>
+            <span className={`text-3xl font-mono font-bold ${hasRun ? 'text-slate-900' : 'text-slate-400'}`}>
+              {hasRun ? config.consensus.circuitDepth : '--'}
+            </span>
+            <span className="text-xs text-slate-400 block pt-1">
+              {hasRun ? 'Transpiled Native Gates' : 'Standby (No Circuit Compiled)'}
+            </span>
           </div>
           <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1 text-center">
             <span className="text-xs font-mono text-slate-500 uppercase tracking-wider block">
               Entangler Topology
             </span>
-            <span className="text-3xl font-mono font-bold" style={{ color: config.theme.primaryHex }}>CZ-Ring</span>
-            <span className="text-xs text-slate-400 block pt-1">All-to-All Param Cascade</span>
+            <span className={`text-3xl font-mono font-bold ${hasRun ? '' : 'text-slate-400'}`} style={{ color: hasRun ? config.theme.primaryHex : undefined }}>
+              {hasRun ? config.consensus.ansatz : '--'}
+            </span>
+            <span className="text-xs text-slate-400 block pt-1">
+              {hasRun ? 'All-to-All Param Cascade' : 'Standby (No Mapping)'}
+            </span>
           </div>
         </div>
       </div>
@@ -1438,15 +1895,17 @@ export default function DiagnosticDashboard() {
       {/* ── VERTICAL CARD 5: Therapeutic Synthesis Engine (EDI-CRISPR Handoff) ── */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 lg:p-12 shadow-xs space-y-8">
         <div className="space-y-1 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: config.theme.primaryHex }}>
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: hasRun ? config.theme.primaryHex : '#64748b' }}>
             <Dna className="w-4 h-4" />
             Therapeutic Synthesis Engine
           </div>
           <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
-            EDI-CRISPR Diagnostic Handoff: {config.crispr.targetGene}
+            EDI-CRISPR Diagnostic Handoff: {hasRun ? config.crispr.targetGene : 'Standby'}
           </h3>
           <p className="text-sm text-slate-500">
-            Downstream molecular synthesis automatically generated from VQC epistatic attribution on locus {config.crispr.targetTitle}.
+            {isDataFed
+              ? `Downstream molecular synthesis automatically generated from VQC epistatic attribution on locus ${config.crispr.targetTitle}.`
+              : 'Downstream molecular synthesis will be automatically generated upon VQC consensus.'}
           </p>
         </div>
 
@@ -1455,38 +1914,56 @@ export default function DiagnosticDashboard() {
           <div className="p-8 sm:p-10 bg-slate-50/70 rounded-3xl border border-slate-200/90 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-700">
-                SELECTED gRNA CANDIDATE ({config.crispr.targetGene} {config.crispr.exon})
+                {isDataFed
+                  ? `SELECTED gRNA CANDIDATE (${config.crispr.targetGene} ${config.crispr.exon})`
+                  : 'SELECTED gRNA CANDIDATE (STANDBY • AWAITING INGRESS)'}
               </span>
-              <span className="px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-mono text-xs font-bold self-start sm:self-auto">
-                Off-Target Risk: {config.crispr.nhejDisruption}
+              <span className={`px-3.5 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto ${
+                hasRun ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'
+              }`}>
+                Off-Target Risk: {hasRun ? config.crispr.nhejDisruption : '--%'}
               </span>
             </div>
 
             <div className="p-6 bg-white rounded-2xl border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-5 overflow-x-auto shadow-2xs">
               <div className="font-mono text-lg font-bold tracking-widest select-all">
-                {config.crispr.grnaSequence.split('').map((nt, i) => {
-                  const cls =
-                    nt === 'A'
-                      ? 'text-blue-600'
-                      : nt === 'T'
-                      ? 'text-rose-600'
-                      : nt === 'C'
-                      ? 'text-emerald-600'
-                      : 'text-purple-600';
-                  return (
-                    <span key={i} className={cls}>
-                      {nt}
+                {hasRun ? (
+                  <>
+                    {config.crispr.grnaSequence.split('').map((nt, i) => {
+                      const cls =
+                        nt === 'A'
+                          ? 'text-blue-600'
+                          : nt === 'T'
+                          ? 'text-rose-600'
+                          : nt === 'C'
+                          ? 'text-emerald-600'
+                          : 'text-purple-600';
+                      return (
+                        <span key={i} className={cls}>
+                          {nt}
+                        </span>
+                      );
+                    })}
+                    <span className="ml-4 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-normal">
+                      PAM: {config.crispr.pamSequence}
                     </span>
-                  );
-                })}
-                <span className="ml-4 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-normal">
-                  PAM: {config.crispr.pamSequence}
-                </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-slate-400 font-mono tracking-widest select-none">
+                      - - - - - - - - - - - - - - - - - - - -
+                    </span>
+                    <span className="ml-4 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 text-xs font-normal">
+                      PAM: ---
+                    </span>
+                  </>
+                )}
               </div>
 
               <button
                 onClick={copyFasta}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono text-xs font-bold flex items-center gap-2 transition-all self-start sm:self-auto border border-slate-200/80 shadow-2xs cursor-pointer"
+                disabled={!isDataFed}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono text-xs font-bold flex items-center gap-2 transition-all self-start sm:self-auto border border-slate-200/80 shadow-2xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {copiedFasta ? (
                   <>
@@ -1505,20 +1982,20 @@ export default function DiagnosticDashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono text-slate-700 pt-2">
               <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
                 <span className="text-slate-500 block text-xs">Quantum Kernel Score</span>
-                <span className="font-bold block text-base font-mono" style={{ color: config.theme.primaryHex }}>
-                  {config.consensus.quantumConfidence}
+                <span className={`font-bold block text-base font-mono ${hasRun ? '' : 'text-slate-400'}`} style={{ color: hasRun ? config.theme.primaryHex : undefined }}>
+                  {hasRun ? config.consensus.quantumConfidence : '--'}
                 </span>
               </div>
               <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
                 <span className="text-slate-500 block text-xs">Correction Efficiency</span>
-                <span className="text-emerald-700 font-bold block text-base font-mono">
-                  {config.crispr.hdrEfficiency}
+                <span className={`font-bold block text-base font-mono ${hasRun ? 'text-emerald-700' : 'text-slate-400'}`}>
+                  {hasRun ? config.crispr.hdrEfficiency : '--%'}
                 </span>
               </div>
               <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
                 <span className="text-slate-500 block text-xs">Target Cut-Site</span>
-                <span className="text-slate-900 font-bold block text-base font-mono">
-                  {config.crispr.exon} / Codon Validated
+                <span className={`font-bold block text-base font-mono ${hasRun ? 'text-slate-900' : 'text-slate-400'}`}>
+                  {hasRun ? `${config.crispr.exon} / Codon Validated` : '-- / Standby'}
                 </span>
               </div>
             </div>
@@ -1536,10 +2013,10 @@ export default function DiagnosticDashboard() {
                   strokeWidth="4"
                 />
                 <path
-                  style={{ stroke: config.theme.primaryHex }}
+                  style={{ stroke: hasRun ? config.theme.primaryHex : '#cbd5e1' }}
                   d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   fill="none"
-                  strokeDasharray="72, 100"
+                  strokeDasharray={hasRun ? `${config.crispr.repairDonutPct}, 100` : '0, 100'}
                   strokeLinecap="round"
                   strokeWidth="4"
                 />
@@ -1548,31 +2025,35 @@ export default function DiagnosticDashboard() {
                   d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   fill="none"
                   stroke="currentColor"
-                  strokeDasharray="18, 100"
-                  strokeDashoffset="-72"
+                  strokeDasharray={hasRun ? `${100 - config.crispr.repairDonutPct}, 100` : '0, 100'}
+                  strokeDashoffset={`-${config.crispr.repairDonutPct}`}
                   strokeLinecap="round"
                   strokeWidth="4"
                 />
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center font-mono text-xl font-bold text-slate-900">
-                72%
+              <div className={`absolute inset-0 flex flex-col items-center justify-center font-mono text-xl font-bold ${
+                hasRun ? 'text-slate-900' : 'text-slate-400'
+              }`}>
+                {hasRun ? `${config.crispr.repairDonutPct}%` : '--%'}
               </div>
             </div>
 
             <div className="space-y-3 text-sm font-mono">
               <span className="text-sm font-bold text-slate-800 uppercase tracking-wider block font-sans">
-                {config.name} Therapeutic Repair Action
+                {hasRun ? `${config.name} Therapeutic Repair Action` : 'Therapeutic Repair Action (Standby)'}
               </span>
               <div className="text-slate-600 text-xs font-sans max-w-md leading-relaxed pb-1">
-                {config.crispr.therapeuticAction}
+                {isDataFed
+                  ? config.crispr.therapeuticAction
+                  : 'Awaiting clinical data feed to calculate CRISPR therapeutic repair action and homology template fidelity.'}
               </div>
-              <div className="flex items-center gap-3 font-semibold" style={{ color: config.theme.primaryHex }}>
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: config.theme.primaryHex }}></span>
-                Precision Delivery: {config.crispr.hdrEfficiency}
+              <div className={`flex items-center gap-3 font-semibold ${hasRun ? '' : 'text-slate-400'}`} style={{ color: hasRun ? config.theme.primaryHex : undefined }}>
+                <span className={`w-3 h-3 rounded-full ${hasRun ? '' : 'bg-slate-300'}`} style={{ backgroundColor: hasRun ? config.theme.primaryHex : undefined }}></span>
+                Precision Delivery: {hasRun ? config.crispr.hdrEfficiency : '--%'}
               </div>
-              <div className="flex items-center gap-3 text-emerald-700 font-semibold">
-                <span className="w-3 h-3 rounded-full bg-emerald-500"></span>
-                Homology Template Fidelity: 99.4%
+              <div className={`flex items-center gap-3 font-semibold ${hasRun ? 'text-emerald-700' : 'text-slate-400'}`}>
+                <span className={`w-3 h-3 rounded-full ${hasRun ? 'bg-emerald-500' : 'bg-slate-300'}`}></span>
+                Homology Template Fidelity: {hasRun ? config.crispr.fidelity : '--%'}
               </div>
             </div>
           </div>

@@ -3,9 +3,10 @@
 /.pnpm
 /.yarn
 
-# next.js build output
+# next.js and vite build output
 /.next/
 /out/
+/dist/
 
 # Tauri build output
 /src-tauri/target/
@@ -31,3 +32,4 @@ __pycache__/
 
 # Untracked local images
 /docs/images/System-architecture
+.vercel

@@ -76,6 +76,20 @@ export interface SpecialtyConfig {
     statusLabel: string;
     clinicalVerdict: string;
     verdictDescription: string;
+    purity: string;
+    pauli: string;
+    ansatz: string;
+    qecCodeDistance: string;
+    logicalErrorRate: string;
+    quantumAdvantage: string;
+    quantumAuc: string;
+    classicalAuc: string;
+    coherenceTime: string;
+    stateFidelity: string;
+    shotCount: string;
+    circuitDepth: string;
+    enclaveHash: string;
+    operatingThreshold: string;
   };
   crispr: {
     targetGene: string;
@@ -86,6 +100,8 @@ export interface SpecialtyConfig {
     hdrEfficiency: string;
     nhejDisruption: string;
     therapeuticAction: string;
+    repairDonutPct: number;
+    fidelity: string;
   };
 }
 
@@ -158,12 +174,26 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
     },
     consensus: {
       riskMetricName: 'Posterior Malignancy Risk',
-      initialRisk: '93.8%',
-      quantumConfidence: '0.942',
-      ensembleConfidence: '96.4%',
-      statusLabel: 'CRITICAL HIGH RISK',
-      clinicalVerdict: 'Invasive Ductal Carcinoma Confirmed',
-      verdictDescription: 'VQC Kernel indicates high epistatic coupling across chromosome 17q21 loci with dense chromatin deformation.',
+      initialRisk: '94.8%',
+      quantumConfidence: '0.992',
+      ensembleConfidence: '98.6%',
+      statusLabel: 'CRITICAL',
+      clinicalVerdict: 'Malignant Topology',
+      verdictDescription: 'High epistatic variance and severe nuclear atypia consistent with invasive carcinoma.',
+      purity: '0.984',
+      pauli: '0.957',
+      ansatz: 'CZ-Ring',
+      qecCodeDistance: '0.942',
+      logicalErrorRate: '0.812',
+      quantumAdvantage: '+16.1% Δ-ROC',
+      quantumAuc: '94.2%',
+      classicalAuc: '78.1%',
+      coherenceTime: '98.4 μs',
+      stateFidelity: '99.82%',
+      shotCount: '8,192',
+      circuitDepth: '48',
+      enclaveHash: '#qdx-e902',
+      operatingThreshold: 'Operating Threshold: 40.0% Diagnostic Cutoff',
     },
     crispr: {
       targetGene: 'BRCA1',
@@ -174,6 +204,8 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
       hdrEfficiency: '78.4% (Cas9-HF1)',
       nhejDisruption: '8.2% (Off-target <0.02%)',
       therapeuticAction: 'Homology-directed repair template for pathogenic missense restoration.',
+      repairDonutPct: 72,
+      fidelity: '99.4%',
     },
   },
   cardio: {
@@ -250,6 +282,20 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
       statusLabel: 'CRITICAL ARREST RISK',
       clinicalVerdict: 'Acute Coronary Stenosis & Ectopy',
       verdictDescription: 'Quantum Tensor Network indicates elevated bifurcation instability in the left anterior descending (LAD) perfusion zone.',
+      purity: '0.912',
+      pauli: '0.884',
+      ansatz: 'QAOA-Hybrid',
+      qecCodeDistance: '0.895',
+      logicalErrorRate: '0.742',
+      quantumAdvantage: '+12.3% Δ-ROC',
+      quantumAuc: '92.1%',
+      classicalAuc: '79.8%',
+      coherenceTime: '97.2 μs',
+      stateFidelity: '99.78%',
+      shotCount: '4,096',
+      circuitDepth: '42',
+      enclaveHash: '#qdx-c821',
+      operatingThreshold: 'Operating Threshold: 35.0% Risk Cutoff',
     },
     crispr: {
       targetGene: 'PCSK9',
@@ -260,6 +306,8 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
       hdrEfficiency: '84.1% (Base-Editor BE4)',
       nhejDisruption: '4.6% (Off-target <0.01%)',
       therapeuticAction: 'Adenine Base Editing silencing to prevent LDL receptor degradation and stabilize coronary plaque.',
+      repairDonutPct: 84,
+      fidelity: '98.6%',
     },
   },
   neuro: {
@@ -336,6 +384,20 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
       statusLabel: 'HIGH ICTAL PROBABILITY',
       clinicalVerdict: 'Mesial Temporal Paroxysm Impending',
       verdictDescription: 'Entangled phase-shift kernels detect impending hypersynchronous epileptiform recruitment within 120 seconds.',
+      purity: '0.975',
+      pauli: '0.932',
+      ansatz: 'VQE-Ent',
+      qecCodeDistance: '0.938',
+      logicalErrorRate: '0.795',
+      quantumAdvantage: '+18.4% Δ-ROC',
+      quantumAuc: '95.5%',
+      classicalAuc: '77.1%',
+      coherenceTime: '99.1 μs',
+      stateFidelity: '99.88%',
+      shotCount: '16,384',
+      circuitDepth: '56',
+      enclaveHash: '#qdx-n105',
+      operatingThreshold: 'Operating Threshold: 45.0% Severity Cutoff',
     },
     crispr: {
       targetGene: 'SCN1A',
@@ -346,6 +408,8 @@ export const SPECIALTIES: Record<ClinicalSpecialty, SpecialtyConfig> = {
       hdrEfficiency: '79.2% (TANGO ASO Target)',
       nhejDisruption: '3.4% (Off-target <0.01%)',
       therapeuticAction: 'Targeted splice-switching oligonucleotide / dCas9 activation to restore interneuron Nav1.1 haploinsufficiency.',
+      repairDonutPct: 79,
+      fidelity: '99.1%',
     },
   },
 };
@@ -354,14 +418,44 @@ interface SpecialtyContextType {
   specialty: ClinicalSpecialty;
   setSpecialty: (specialty: ClinicalSpecialty) => void;
   config: SpecialtyConfig;
+  isDataFed: boolean;
+  setIsDataFed: (fed: boolean) => void;
+  activeDataStream: string | null;
+  setActiveDataStream: (stream: string | null) => void;
+  feedDataStream: (streamName: string, explicitTrack?: ClinicalSpecialty) => void;
+  clearDataStream: () => void;
 }
 
 const SpecialtyContext = createContext<SpecialtyContextType | undefined>(undefined);
 
 export function SpecialtyProvider({ children }: { children: React.ReactNode }) {
   const [specialty, setSpecialty] = useState<ClinicalSpecialty>('oncology');
+  const [isDataFed, setIsDataFed] = useState<boolean>(false);
+  const [activeDataStream, setActiveDataStream] = useState<string | null>(null);
 
   const config = SPECIALTIES[specialty];
+
+  const feedDataStream = (streamName: string, explicitTrack?: ClinicalSpecialty) => {
+    let detected: ClinicalSpecialty = explicitTrack || 'oncology';
+    if (!explicitTrack) {
+      const lower = streamName.toLowerCase();
+      if (lower.includes('cardio') || lower.includes('mit-bih') || lower.includes('ecg') || lower.includes('holter') || lower.includes('troponin') || lower.includes('st-elevation') || lower.includes('arrhythmia') || lower.includes('qrs')) {
+        detected = 'cardio';
+      } else if (lower.includes('neuro') || lower.includes('chb-mit') || lower.includes('eeg') || lower.includes('epilept') || lower.includes('synaptic') || lower.includes('spike') || lower.includes('coherence')) {
+        detected = 'neuro';
+      } else {
+        detected = 'oncology';
+      }
+    }
+    setSpecialty(detected);
+    setActiveDataStream(streamName);
+    setIsDataFed(true);
+  };
+
+  const clearDataStream = () => {
+    setIsDataFed(false);
+    setActiveDataStream(null);
+  };
 
   useEffect(() => {
     document.documentElement.style.setProperty('--app-accent-color', config.theme.primaryHex);
@@ -369,7 +463,19 @@ export function SpecialtyProvider({ children }: { children: React.ReactNode }) {
   }, [specialty, config]);
 
   return (
-    <SpecialtyContext.Provider value={{ specialty, setSpecialty, config }}>
+    <SpecialtyContext.Provider
+      value={{
+        specialty,
+        setSpecialty,
+        config,
+        isDataFed,
+        setIsDataFed,
+        activeDataStream,
+        setActiveDataStream,
+        feedDataStream,
+        clearDataStream,
+      }}
+    >
       {children}
     </SpecialtyContext.Provider>
   );

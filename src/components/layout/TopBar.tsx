@@ -19,7 +19,7 @@ const NAV = [
 ];
 
 export default function TopBar() {
-  const { specialty, config } = useSpecialty();
+  const { specialty, config, isDataFed } = useSpecialty();
 
   const logoGradient =
     specialty === 'cardio'
@@ -64,7 +64,7 @@ export default function TopBar() {
                 <span
                   className={`hidden sm:inline-flex text-[11px] font-mono uppercase px-2.5 py-1 rounded-lg font-bold border shadow-2xs transition-all duration-500 ${specialtyBadgeStyle}`}
                 >
-                  {config.name} Enclave
+                  {isDataFed ? `${config.name} Enclave` : 'Standby Enclave'}
                 </span>
               </div>
               <span className="text-xs text-slate-500 font-medium tracking-wide">
@@ -108,16 +108,20 @@ export default function TopBar() {
 
           {/* QPU Allocation Chip */}
           <div className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold font-mono">
-            <Activity className="w-4 h-4 text-blue-600" />
+            <Activity className={`w-4 h-4 ${isDataFed ? 'text-blue-600' : 'text-slate-400'}`} />
             <span>
-              IBM Eagle r3 <span className="text-slate-400">(127Q)</span>
+              {isDataFed ? (
+                <>IBM Eagle r3 <span className="text-slate-400">(127Q)</span></>
+              ) : (
+                <>QPU: Standby <span className="text-slate-400">(127Q Enclave)</span></>
+              )}
             </span>
           </div>
 
           {/* Case Session Chip */}
           <div className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-2xl bg-blue-50 border border-blue-200/80 text-blue-800 text-xs font-bold font-mono shadow-2xs">
             <FolderGit2 className="w-4 h-4 text-blue-600" />
-            <span>#QDX-8842</span>
+            <span>{isDataFed ? `#${config.patientUuid}` : 'Case: Standby'}</span>
           </div>
 
           {/* Clinician Profile */}

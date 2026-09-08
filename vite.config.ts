@@ -35,6 +35,9 @@ export default defineConfig({
       // Ignore Rust/Tauri source — triggers native rebuild, not Vite HMR
       ignored: ["**/src-tauri/**"],
     },
+    proxy: {
+      '/api': 'http://127.0.0.1:8000',
+    }
   },
 
   // Expose VITE_ and TAURI_ env vars to frontend

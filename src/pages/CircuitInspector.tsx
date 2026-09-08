@@ -1,6 +1,5 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
-  RotateCcw,
   Code2,
   Play,
   CheckCircle2,
@@ -11,7 +10,12 @@ import {
   FlaskConical,
   Terminal,
   Info,
+  Lock,
+  Cpu,
+  ShieldCheck,
 } from 'lucide-react';
+import { useSpecialty } from '../context/SpecialtyContext';
+
 
 /* ── Gate flyout data ───────────────────────────────────────────── */
 interface GateData {
@@ -63,9 +67,41 @@ c[2] = measure q[2];
 c[3] = measure q[3];`;
 
 export default function CircuitInspector() {
-  const [qubits, setQubits]     = useState(4);
-  const [depth, setDepth]       = useState(3);
-  const [encoding, setEncoding] = useState<'ry' | 'zz'>('ry');
+  const { specialty, config, isDataFed } = useSpecialty();
+
+  const MODE_ALLOCATIONS: Record<string, { qubits: number; depth: number; encoding: 'ry' | 'zz'; encodingLabel: string; reason: string }> = {
+    oncology: {
+      qubits: 4,
+      depth: 3,
+      encoding: 'ry',
+      encodingLabel: 'Angle Embedding (Ry)',
+      reason: '4 Cytological Morphometric Invariants • 3-Layer Alternating CZ-Ring',
+    },
+    cardio: {
+      qubits: 8,
+      depth: 2,
+      encoding: 'zz',
+      encodingLabel: 'ZZ-Feature Map',
+      reason: '8-Lead Holter Depolarization Invariants • 2-Layer Entangling Lattice',
+    },
+    neuro: {
+      qubits: 12,
+      depth: 3,
+      encoding: 'zz',
+      encodingLabel: 'ZZ-Feature Map',
+      reason: '12-Channel Micro-State Phase-Locking • 3-Layer All-to-All Mesh',
+    },
+  };
+
+  const allocation = MODE_ALLOCATIONS[specialty] || MODE_ALLOCATIONS.oncology;
+  const qubits = allocation.qubits;
+  const [depth, setDepth] = useState<number>(allocation.depth);
+  const encoding = allocation.encoding;
+
+  useEffect(() => {
+    setDepth(allocation.depth);
+  }, [specialty]);
+
   const [flyout, setFlyout]     = useState<GateData | null>(null);
   const [flyoutPos, setFlyoutPos] = useState({ top: 0, left: 0 });
   const [simState, setSimState] = useState<'idle' | 'running' | 'done'>('idle');
@@ -93,16 +129,78 @@ export default function CircuitInspector() {
     });
   };
 
-  const ToggleGroup = ({ value, options, onChange }: { value: string|number, options: {v: string|number, label: string}[], onChange: (v: any) => void }) => (
-    <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80">
-      {options.map(o => (
-        <button key={String(o.v)} onClick={() => onChange(o.v)}
-          className={`px-4 py-2 rounded-lg text-xs font-mono font-semibold transition-all ${
-            value === o.v ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-          }`}>
-          {o.label}
-        </button>
-      ))}
+  const ReadOnlyToggleGroup = ({
+    value,
+    options,
+    accentHex,
+  }: {
+    value: string | number;
+    options: { v: string | number; label: string }[];
+    accentHex: string;
+  }) => (
+    <div className="inline-flex rounded-xl bg-slate-100/90 p-1 border border-slate-200/90 select-none cursor-not-allowed">
+      {options.map((o) => {
+        const isSelected = value === o.v;
+        return (
+          <div
+            key={String(o.v)}
+            className={`px-3.5 py-2 rounded-lg text-xs font-mono font-semibold transition-all flex items-center gap-1.5 select-none ${
+              isSelected
+                ? 'bg-white shadow-xs font-bold'
+                : 'text-slate-400 opacity-40'
+            }`}
+            style={isSelected ? { color: accentHex } : {}}
+            title={isSelected ? `Active Allocation: ${o.label}` : `Disabled: Locked by active mode`}
+          >
+            {isSelected && (
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: accentHex }}
+              />
+            )}
+            {o.label}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const InteractiveToggleGroup = ({
+    value,
+    options,
+    onChange,
+    accentHex,
+  }: {
+    value: number;
+    options: { v: number; label: string }[];
+    onChange: (v: number) => void;
+    accentHex: string;
+  }) => (
+    <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/90 shadow-2xs">
+      {options.map((o) => {
+        const isSelected = value === o.v;
+        return (
+          <button
+            key={o.v}
+            type="button"
+            onClick={() => onChange(o.v)}
+            className={`px-3.5 py-2 rounded-lg text-xs font-mono font-semibold transition-all flex items-center gap-1.5 cursor-pointer select-none ${
+              isSelected
+                ? 'bg-white shadow-xs font-bold ring-1 ring-slate-200/80 scale-[1.02]'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+            style={isSelected ? { color: accentHex } : {}}
+          >
+            {isSelected && (
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: accentHex }}
+              />
+            )}
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -124,21 +222,21 @@ export default function CircuitInspector() {
           <div className="hidden sm:block h-10 w-px bg-slate-200"></div>
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-6">
             {[
-              { label: 'Diagnostic Token', value: 'Case #QDX-8842', cls: 'text-blue-700 font-mono' },
-              { label: 'Active Qubits',    value: `${qubits} Qubits`, cls: 'font-mono' },
-              { label: 'Circuit Depth',    value: `${depth} Layers`, cls: 'font-mono' },
-              { label: 'State Purity (γ)', value: '0.984', cls: 'text-emerald-700 font-mono font-bold' },
+              { label: 'Diagnostic Token', value: isDataFed ? `Case #${config.patientUuid}` : 'Case: Standby (No Ingress)', cls: 'font-mono font-bold', style: { color: isDataFed ? config.theme.primaryHex : '#94a3b8' } },
+              { label: 'Active Qubits',    value: isDataFed ? `${qubits} Qubits` : '-- Qubits', cls: 'font-mono' },
+              { label: 'Circuit Depth',    value: isDataFed ? `${depth} Layers` : '-- Layers', cls: 'font-mono' },
+              { label: 'State Purity (γ)', value: isDataFed ? '0.984' : '--', cls: isDataFed ? 'text-emerald-700 font-mono font-bold' : 'text-slate-400 font-mono' },
             ].map(m => (
               <div key={m.label} className="flex flex-col">
                 <span className="text-xs text-slate-500 font-mono">{m.label}</span>
-                <span className={`text-base font-semibold text-slate-900 ${m.cls ?? ''}`}>{m.value}</span>
+                <span className={`text-base font-semibold text-slate-900 ${m.cls ?? ''}`} style={m.style}>{m.value}</span>
               </div>
             ))}
           </div>
         </div>
         <div className="flex items-center gap-3 self-stretch xl:self-auto justify-end">
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold font-mono">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Fidelity Validated
+          <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold font-mono ${isDataFed ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-100 border border-slate-200 text-slate-500'}`}>
+            <CheckCircle2 className={`w-4 h-4 ${isDataFed ? 'text-emerald-600' : 'text-slate-400'}`} /> {isDataFed ? 'Fidelity Validated' : 'Fidelity Standby'}
           </div>
           <div className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-mono font-medium">
             Entanglement: Full Ladder
@@ -146,36 +244,119 @@ export default function CircuitInspector() {
         </div>
       </div>
 
-      {/* Controls Bar */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6">
-        <div className="flex flex-wrap items-center gap-6">
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">Allocated Qubits</label>
-            <ToggleGroup value={qubits} options={[{v:4,label:'4 Qubits'},{v:8,label:'8 Qubits'},{v:12,label:'12 Qubits'}]} onChange={setQubits} />
+      {/* Controls Bar - Allocated via Mode (Read-Only) */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
+        {/* Mode Allocation Header / Status Ribbon */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-2xl flex items-center justify-center text-white shadow-sm shrink-0"
+              style={{ backgroundColor: config.theme.primaryHex }}
+            >
+              <Cpu className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">
+                  Autonomous Circuit Allocation
+                </h3>
+                <span
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider text-white"
+                  style={{ backgroundColor: config.theme.primaryHex }}
+                >
+                  Mode: {config.name}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-mono font-semibold flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-slate-400" /> Mode Topology &bull; Tunable Depth
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-sans mt-0.5">
+                {allocation.reason}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">Variational Layers</label>
-            <ToggleGroup value={depth} options={[{v:1,label:'1 Layer'},{v:2,label:'2 Layers'},{v:3,label:'3 Layers'}]} onChange={setDepth} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">Quantum Feature Map</label>
-            <ToggleGroup value={encoding} options={[{v:'ry',label:'Angle Embedding (Ry)'},{v:'zz',label:'ZZ-Feature Map'}]} onChange={setEncoding} />
+
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Zero-Trust Verified</span>
+            </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 pt-2 lg:pt-0">
-          <button onClick={() => {setQubits(4); setDepth(3); setEncoding('ry');}}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-all border border-slate-200">
-            <RotateCcw className="w-4 h-4" /> Reset Parameters
-          </button>
-          <button onClick={copyQasm}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition-all border border-blue-200">
-            <Code2 className="w-4 h-4" /> Export QASM 3.0
-          </button>
-          <button onClick={runSim}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 active:scale-95 transition-all">
-            <Play className={`w-4 h-4 fill-current ${simState === 'running' ? 'animate-spin' : ''}`} />
-            {simState === 'running' ? 'Simulating...' : simState === 'done' ? 'Unitary Converged' : 'Run Unitary Simulation'}
-          </button>
+
+        {/* Parameters Row & Execution Controls */}
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6">
+          <div className="flex flex-wrap items-center gap-6">
+            {/* Allocated Qubits */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <label className="text-xs font-mono font-bold uppercase tracking-wider text-slate-600">
+                  Allocated Qubits
+                </label>
+                <Lock className="w-3 h-3 text-slate-400" />
+              </div>
+              <ReadOnlyToggleGroup
+                value={qubits}
+                options={[{v:4,label:'4 Qubits'},{v:8,label:'8 Qubits'},{v:12,label:'12 Qubits'}]}
+                accentHex={config.theme.primaryHex}
+              />
+            </div>
+
+            {/* Variational Layers (User Tunable) */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <label className="text-xs font-mono font-bold uppercase tracking-wider text-slate-800">
+                  Variational Layers
+                </label>
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold bg-blue-50 text-blue-700 border border-blue-200/60 lowercase">
+                  tunable
+                </span>
+              </div>
+              <InteractiveToggleGroup
+                value={depth}
+                options={[{v:1,label:'1 Layer'},{v:2,label:'2 Layers'},{v:3,label:'3 Layers'}]}
+                onChange={setDepth}
+                accentHex={config.theme.primaryHex}
+              />
+            </div>
+
+            {/* Quantum Feature Map */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <label className="text-xs font-mono font-bold uppercase tracking-wider text-slate-600">
+                  Quantum Feature Map
+                </label>
+                <Lock className="w-3 h-3 text-slate-400" />
+              </div>
+              <ReadOnlyToggleGroup
+                value={encoding}
+                options={[{v:'ry',label:'Angle Embedding (Ry)'},{v:'zz',label:'ZZ-Feature Map'}]}
+                accentHex={config.theme.primaryHex}
+              />
+            </div>
+          </div>
+
+          {/* Action Operations */}
+          <div className="flex flex-wrap items-center gap-3 pt-2 lg:pt-0">
+            <button
+              onClick={copyQasm}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-all border border-slate-200 shadow-2xs"
+            >
+              <Code2 className="w-4 h-4" /> Export QASM 3.0
+            </button>
+            <button
+              onClick={runSim}
+              disabled={!isDataFed || simState === 'running'}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-xs font-bold shadow-md active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{
+                backgroundColor: isDataFed ? config.theme.primaryHex : '#64748b',
+                boxShadow: isDataFed ? `0 4px 14px ${config.theme.ambientGlow}` : undefined,
+              }}
+            >
+              <Play className={`w-4 h-4 fill-current ${simState === 'running' ? 'animate-spin' : ''}`} />
+              {!isDataFed ? 'Standby (Feed Data First)' : simState === 'running' ? 'Simulating...' : simState === 'done' ? 'Unitary Converged' : 'Run Unitary Simulation'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -245,10 +426,10 @@ export default function CircuitInspector() {
 
             {/* Ry gates */}
             {[
-              {key:'ry-q0', y:66, label:'Ry(2.14)', sub:'θ₀ = 2.14 rad'},
-              {key:'ry-q1', y:141,label:'Ry(0.78)', sub:'θ₁ = 0.78 rad'},
-              {key:'ry-q2', y:216,label:'Ry(1.42)', sub:'θ₂ = 1.42 rad'},
-              {key:'ry-q3', y:291,label:'Ry(2.89)', sub:'θ₃ = 2.89 rad'},
+              {key:'ry-q0', y:66, label: isDataFed ? 'Ry(2.14)' : 'Ry(θ₀)', sub: isDataFed ? 'θ₀ = 2.14 rad' : 'θ₀ = -- rad'},
+              {key:'ry-q1', y:141,label: isDataFed ? 'Ry(0.78)' : 'Ry(θ₁)', sub: isDataFed ? 'θ₁ = 0.78 rad' : 'θ₁ = -- rad'},
+              {key:'ry-q2', y:216,label: isDataFed ? 'Ry(1.42)' : 'Ry(θ₂)', sub: isDataFed ? 'θ₂ = 1.42 rad' : 'θ₂ = -- rad'},
+              {key:'ry-q3', y:291,label: isDataFed ? 'Ry(2.89)' : 'Ry(θ₃)', sub: isDataFed ? 'θ₃ = 2.89 rad' : 'θ₃ = -- rad'},
             ].map(g=>(
               <g key={g.key} className="cursor-pointer" onMouseEnter={e=>showFlyout(g.key,e)}>
                 <rect fill="url(#gateGrad)" rx="6" stroke="#003592" strokeWidth="1.5" x="140" y={g.y} width="100" height="48"/>
@@ -363,31 +544,37 @@ export default function CircuitInspector() {
             <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-slate-200/80 flex flex-col gap-5">
               <div className="flex items-center justify-between">
                 <span className="text-base font-bold text-slate-900">State Purity Metric</span>
-                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 font-mono text-xs font-semibold border border-emerald-200">Near-Coherent</span>
+                <span className={`px-3 py-1 rounded-full font-mono text-xs font-semibold border ${isDataFed ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
+                  {isDataFed ? 'Near-Coherent' : 'Standby'}
+                </span>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="font-mono text-5xl font-bold text-emerald-700 tracking-tight">0.984</span>
+                <span className={`font-mono text-5xl font-bold tracking-tight ${isDataFed ? 'text-emerald-700' : 'text-slate-400'}`}>
+                  {isDataFed ? '0.984' : '--'}
+                </span>
                 <span className="font-mono text-sm text-slate-500 font-semibold">Tr(ρ²)</span>
               </div>
               <div className="w-full flex flex-col gap-2 pt-2">
                 <div className="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/60">
-                  <div className="h-full bg-emerald-600 rounded-full transition-all duration-500" style={{ width: '98.4%' }}></div>
+                  <div className="h-full bg-emerald-600 rounded-full transition-all duration-500" style={{ width: isDataFed ? '98.4%' : '0%' }}></div>
                 </div>
                 <div className="flex justify-between text-xs font-mono text-slate-500 pt-1">
                   <span>Mixed (0.25)</span><span>Threshold (0.95)</span><span>Pure (1.00)</span>
                 </div>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed pt-2 border-t border-slate-100">
-                Quantum decoherence remains within optimal tolerance limits for multi-qubit gradient evaluation via symmetric parameter-shift.
+                {isDataFed
+                  ? 'Quantum decoherence remains within optimal tolerance limits for multi-qubit gradient evaluation via symmetric parameter-shift.'
+                  : 'Awaiting patient clinical array ingestion to evaluate state purity and multi-qubit decoherence.'}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
-                { title: 'Shot Noise Variance', val: '0.042', sub: 'σ² (8192 shots)', badge: '-14% vs MC', badgeCls: 'text-emerald-700', icon: TrendingDown },
-                { title: 'CNOT Gate Error',     val: '0.012', sub: 'ε_cx avg',        badge: 'CR Tuned',     badgeCls: 'text-blue-700',   icon: CheckCircle2 },
-                { title: 'Execution Latency',   val: '38.4',  sub: 'ms / epoch',      badge: 'AVX-512 Vec',  badgeCls: 'text-emerald-700', icon: Zap },
-                { title: 'Shift Rule Stencil',  val: '2N = 8',sub: 'evals',           badge: 'Analytic Shift', badgeCls: 'text-blue-700',   icon: ArrowLeftRight },
+                { title: 'Shot Noise Variance', val: isDataFed ? '0.042' : '--', sub: 'σ² (8192 shots)', badge: isDataFed ? '-14% vs MC' : 'Standby', badgeCls: isDataFed ? 'text-emerald-700' : 'text-slate-400', icon: TrendingDown },
+                { title: 'CNOT Gate Error',     val: isDataFed ? '0.012' : '--', sub: 'ε_cx avg',        badge: isDataFed ? 'CR Tuned' : 'Standby',     badgeCls: isDataFed ? 'text-blue-700' : 'text-slate-400',   icon: CheckCircle2 },
+                { title: 'Execution Latency',   val: isDataFed ? '38.4' : '--',  sub: 'ms / epoch',      badge: isDataFed ? 'AVX-512 Vec' : 'Standby',  badgeCls: isDataFed ? 'text-emerald-700' : 'text-slate-400', icon: Zap },
+                { title: 'Shift Rule Stencil',  val: isDataFed ? '2N = 8' : '--',sub: 'evals',           badge: isDataFed ? 'Analytic Shift' : 'Standby', badgeCls: isDataFed ? 'text-blue-700' : 'text-slate-400',   icon: ArrowLeftRight },
               ].map(({ title, val, sub, badge, badgeCls, icon: Icon }) => (
                 <div key={title} className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 flex flex-col gap-2">
                   <span className="text-xs font-mono uppercase tracking-wider text-slate-500 font-bold">{title}</span>
@@ -410,11 +597,13 @@ export default function CircuitInspector() {
                 </div>
                 <div className="flex flex-col">
                   <span className="text-sm font-bold text-slate-900">Pathology Consensus Match</span>
-                  <span className="text-xs text-slate-500 font-mono">Classifier converged to Benign / Hyperplastic</span>
+                  <span className="text-xs text-slate-500 font-mono">
+                    {isDataFed ? 'Classifier converged to Benign / Hyperplastic' : 'Classifier awaits patient ingress stream'}
+                  </span>
                 </div>
               </div>
-              <span className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-mono text-blue-700 font-bold shadow-xs">
-                95.5% Agreement
+              <span className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold shadow-xs ${isDataFed ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-slate-100 border-slate-200 text-slate-500'}`}>
+                {isDataFed ? '95.5% Agreement' : '-- Agreement'}
               </span>
             </div>
           </div>

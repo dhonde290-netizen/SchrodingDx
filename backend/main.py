@@ -75,9 +75,10 @@ ALLOWED_ORIGINS = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "Accept"],
 )
 
 # ── In-memory Rate Limiter (improvement ③) ──────────────────────────────────
@@ -363,6 +364,7 @@ class QuantumPredictRequest(BaseModel):
     patient_id:      str                   = Field(..., description="Patient / case identifier")
     angular_features: List[float]          = Field(..., description="Z-score mapped angular features")
     cleaned_features: Dict[str, float]     = Field(..., description="Cleaned feature map without PII")
+    raw_features:    Optional[Dict[str, Any]] = Field(default_factory=dict, description="Raw feature map before cleaning")
     task_id:         Optional[str]         = Field(None, description="Idempotent re-submission ID")
 
 
@@ -380,6 +382,7 @@ async def quantum_predict(req: QuantumPredictRequest, background_tasks: Backgrou
     """
     state = QuantumDiagnosticPipeline.initialize_state(
         patient_id=req.patient_id,
+        raw_features=req.raw_features or req.cleaned_features,
         angular_features=req.angular_features,
         cleaned_features=req.cleaned_features,
         task_id=req.task_id,
