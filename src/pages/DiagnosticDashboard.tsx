@@ -1777,19 +1777,19 @@ export default function DiagnosticDashboard() {
                 <div className="p-2.5 rounded-xl bg-white border border-blue-100 text-center">
                   <div className="text-[10px] sm:text-[11px] text-slate-500 font-mono leading-tight">Purity Tr(ρ²)</div>
                   <div className="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">
-                    {hasRun ? config.consensus.purity : '--'}
+                    {dynamicResults?.state_purity !== undefined ? dynamicResults.state_purity.toFixed(3) : '--'}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-white border border-blue-100 text-center">
                   <div className="text-[10px] sm:text-[11px] text-slate-500 font-mono leading-tight">Pauli |⟨Z⟩|</div>
                   <div className="text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5">
-                    {hasRun ? config.consensus.pauli : '--'}
+                    {dynamicResults?.pauli_z_expectations !== undefined ? (dynamicResults.pauli_z_expectations.length > 0 ? (dynamicResults.pauli_z_expectations.reduce((a: number, b: number) => a + Math.abs(b), 0) / dynamicResults.pauli_z_expectations.length).toFixed(3) : '0.000') : '--'}
                   </div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-white border border-blue-100 text-center">
                   <div className="text-[10px] sm:text-[11px] text-slate-500 font-mono leading-tight">Ansatz</div>
                   <div className="text-sm sm:text-base font-bold font-mono text-blue-700 mt-0.5">
-                    {hasRun ? config.consensus.ansatz : '--'}
+                    {dynamicResults?.vqc_ansatz || '--'}
                   </div>
                 </div>
               </div>
