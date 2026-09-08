@@ -129,7 +129,7 @@ interface AppConfigContextType {
 
 const AppConfigContext = createContext<AppConfigContextType | undefined>(undefined);
 
-const DX_BASE = import.meta.env.VITE_API_URL || '';
+
 
 export function AppConfigProvider({ children }: { children: React.ReactNode }) {
   const [globalConfig, setGlobalConfig] = useState<GlobalConfig | null>(null);
@@ -141,7 +141,7 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
   const [activeDataStream, setActiveDataStream] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${DX_BASE}/api/frontend-config`)
+    fetch('/config.json')
       .then((res) => {
         if (!res.ok) throw new Error('Failed to load configuration');
         return res.json();
