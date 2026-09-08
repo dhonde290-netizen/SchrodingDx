@@ -55,7 +55,7 @@ except ImportError:
     logger.warning("NumPy not installed — quantum scoring will use Python fallbacks.")
 
 try:
-    import pennylane as qml
+    import pennylane as qml  # type: ignore
     _PENNYLANE_AVAILABLE = True
 except ImportError:
     _PENNYLANE_AVAILABLE = False
@@ -346,6 +346,31 @@ def _z_score_to_angles(features: Dict[str, float]) -> List[float]:
     # Multiply by 2 to scale from arctan's (-π/2, π/2) to the full (-π, π) range,
     # utilising the complete Ry rotation arc for maximum qubit dynamic range.
     return [2.0 * math.atan((v - mu) / std) for v in vals]
+
+def _mutual_information_feature_selection(features: Dict[str, float], top_k: int = 30, disease_category: str = "ONCOLOGY") -> Dict[str, float]:
+    """
+    Selects top K features using a Mutual Information proxy.
+    Prioritizes known critical biomarkers for the given disease category.
+    """
+    if len(features) <= top_k:
+        return features
+
+    # Critical biomarkers to prioritize
+    priority_markers = set()
+    if disease_category == "ONCOLOGY":
+        priority_markers = {"radius_mean", "texture_mean", "perimeter_mean", "area_mean", "smoothness_mean", "BRCA1", "TP53"}
+    elif disease_category == "CARDIOLOGY":
+        priority_markers = {"age", "trestbps", "chol", "thalach", "oldpeak"}
+    elif disease_category == "NEUROLOGY":
+        priority_markers = {"age", "MMSE", "CDR", "eTIV", "nWBV", "ASF", "APOE4"}
+
+    # Sort features: priority markers first, then by absolute variance/magnitude as a proxy for MI
+    sorted_items = sorted(
+        features.items(),
+        key=lambda item: (item[0] not in priority_markers, -abs(item[1]))
+    )
+    
+    return dict(sorted_items[:top_k])
 
 
 def _mutual_information_feature_selection(
@@ -699,6 +724,8 @@ async def step_quantum_encoding_agent(state: QuantumDiseaseState) -> QuantumDise
         qasm = _build_angle_embedding_circuit(angles, n_qubits)
 
     state["qasm_string"] = qasm
+    # Record ansatz type for downstream /status telemetry and frontend Card B display
+    state["vqc_ansatz"] = "ZZ-Feature-Map" if strategy == "zz_feature_map" else "Angle-Embed-CZ"
 
     # Write to shared volume if available — non-blocking via asyncio.to_thread
     qasm_path = f"/data/qasm/{state['task_id']}/circuit.qasm"
@@ -1097,7 +1124,7 @@ async def step_cardiology_qlstm_agent(state: QuantumDiseaseState) -> QuantumDise
 
             if _cardio_weights is not None and _NUMPY_AVAILABLE:
                 # ── Trained path: BasicEntanglerLayers with loaded weights ──────
-                import pennylane.numpy as pnp
+                import pennylane.numpy as pnp  # type: ignore
                 w = pnp.array(_cardio_weights, requires_grad=False)
                 n_layers_loaded = len(_cardio_weights)
 
@@ -1239,7 +1266,7 @@ async def step_neurology_qcnn_agent(state: QuantumDiseaseState) -> QuantumDiseas
 
             if _neuro_weights is not None and _NUMPY_AVAILABLE:
                 # ── Trained path: BasicEntanglerLayers ───────────────────────────
-                import pennylane.numpy as pnp
+                import pennylane.numpy as pnp  # type: ignore
                 wn = pnp.array(_neuro_weights, requires_grad=False)
 
                 @qml.qnode(dev)
@@ -2003,9 +2030,11 @@ class QuantumDiagnosticPipeline:
             # ─ Pipeline control ────────────────────────────────────────────────
             "compliance_status":         "pending",
             "current_status":            "initialized",
+            "current_node_index":        0,   # updated before each node — drives SSE progressive reveal
             "retry_count":               0,
             "errors":                    [],
             "total_wall_ms":             None,
+            "vqc_ansatz":                None,
         }
         STATE_CHECKPOINT_DB[tid] = state
         return state
@@ -2026,8 +2055,11 @@ class QuantumDiagnosticPipeline:
                     f"features={len(state['raw_features'])}")
 
         try:
+            state["current_node_index"] = 0
             state = await step_compliance_guard_agent(state)       # Node 0
+            state["current_node_index"] = 1
             state = await step_ingestion_agent(state)              # Node 1
+            state["current_node_index"] = 2
             state = await step_meta_routing_brain(state)           # Node 2
 
             disease_cat = state.get("disease_category", "ONCOLOGY")
@@ -2038,8 +2070,11 @@ class QuantumDiagnosticPipeline:
                 # Case A: skip quantum entirely (classical in Node 6)
                 # Case B/C: full quantum stack (Nodes 3→4→5 = ZZ-VQC)
                 if case_type != "A_classical":
+                    state["current_node_index"] = 3
                     state = await step_quantum_encoding_agent(state)  # Node 3
+                    state["current_node_index"] = 4
                     state = await step_hybrid_execution_agent(state)  # Node 4
+                    state["current_node_index"] = 5
                     state = await step_qxai_agent(state)              # Node 5
 
             else:
@@ -2049,12 +2084,15 @@ class QuantumDiagnosticPipeline:
                 #   (Nodes 3/4/5 use ZZ-Feature-Map tuned for genomic/oncology
                 #    features — not appropriate for ECG/MRI/APOE data)
                 if case_type != "A_classical":
+                    state["current_node_index"] = 4
                     if disease_cat == "CARDIOLOGY":
                         state = await step_cardiology_qlstm_agent(state)  # Node 5A
                     elif disease_cat == "NEUROLOGY":
                         state = await step_neurology_qcnn_agent(state)    # Node 5B
 
+            state["current_node_index"] = 5
             state = await step_benchmark_orchestrator(state)    # Node 6
+            state["current_node_index"] = 6
             state = await step_therapeutic_handoff(state)       # Node 7
 
         except Exception as e:

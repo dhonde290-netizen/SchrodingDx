@@ -432,7 +432,7 @@ async def quantum_status(task_id: str):
         "total_wall_ms":             state.get("total_wall_ms"),
         "state_purity":              state.get("state_purity", 0.0),
         "pauli_z_expectations":      state.get("pauli_z_expectations", []),
-        "vqc_ansatz":                state.get("vqc_ansatz", "CZ-Ring"),
+        "vqc_ansatz":                state.get("vqc_ansatz") or "CZ-Ring",
     }
 
 
