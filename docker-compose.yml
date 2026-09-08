@@ -3,6 +3,11 @@
 # Phase 0 Single-Node Orchestration
 # "One command to run the entire Hybrid Quantum-Classical CRISPR Platform"
 #
+# Build contexts (post-reorganisation):
+#   langgraph-engine  → ./backend/langgraph-engine
+#   qml-engine        → ./backend/qml-engine/src
+#   All others        → ./backend/<container-name>
+#
 # Usage (from repo root):
 #   docker-compose up --build      ← cold start, builds all images
 #   docker-compose up              ← hot start (images already built)
@@ -233,7 +238,7 @@ services:
   # ── 6. QML Engine (no exposed port — imported as Python module by langgraph) ──
   qml-engine:
     build:
-      context: ./backend/src/quantum
+      context: ./backend/qml-engine/src
       dockerfile: Dockerfile
     container_name: schrodingdx-qml
     restart: unless-stopped
@@ -368,7 +373,7 @@ services:
   # ── 9. LangGraph Engine (7-node QML orchestrator + FastAPI) ─────────────────
   langgraph-engine:
     build:
-      context: ./backend
+      context: ./backend/langgraph-engine
       dockerfile: Dockerfile
     container_name: schrodingdx-langgraph
     restart: unless-stopped

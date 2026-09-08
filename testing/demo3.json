@@ -1,0 +1,17 @@
+{
+  "patient_id": "patient-caseB-bypass",
+  "angular_features": [1.5, -1.8, 2.1, 1.6],
+  "cleaned_features": {
+    "rs28897696": 1.0,
+    "radius_mean": 22.3,
+    "texture_mean": 28.5,
+    "smoothness_mean": 0.15
+  },
+  "raw_features": {
+    "rs28897696": 1.0,
+    "radius_mean": 22.3,
+    "texture_mean": 28.5,
+    "smoothness_mean": 0.15,
+    "notes": "Known pathogenic variant present. Should trigger Case B bypass."
+  }
+}
