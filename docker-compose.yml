@@ -235,10 +235,10 @@ services:
         limits:
           memory: 1G
 
-  # ── 6. QML Engine (no exposed port — imported as Python module by langgraph) ──
+  # ── 6. QML Engine ─────────────────────────────────────────────────────────────
   qml-engine:
     build:
-      context: ./backend/qml-engine/src
+      context: ./backend/qml-engine
       dockerfile: Dockerfile
     container_name: schrodingdx-qml
     restart: unless-stopped
@@ -253,16 +253,15 @@ services:
       QPU_ABSTRACTION_URL: "http://qpu-abstraction:8005"
     networks:
       - crispr-net
+    expose:
+      - "8001"
     volumes:
       - crispr-data-vol:/data
     depends_on:
       qpu-abstraction:
         condition: service_healthy
     healthcheck:
-      # qml_engine.py uses src.quantum.* imports not present in the container
-      # filesystem (only qml_engine.py is copied, not the full src/ tree).
-      # As a minimal sanity check, validate the module parses/compiles.
-      test: ["CMD", "python", "-c", "import py_compile; py_compile.compile('qml_engine.py', doraise=True)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -425,21 +424,17 @@ services:
         limits:
           memory: 1G
 
-  # ── 10. Frontend (Next.js 14 + Tauri shell) ───────────────────────────────────
+  # ── 10. Frontend (Vite SPA) ───────────────────────────────────────────────────
   frontend:
     build:
       context: .
       dockerfile: Dockerfile.frontend
       args:
-        NEXT_PUBLIC_API_URL: "http://langgraph-engine:8000"
-        NEXT_PUBLIC_WS_URL:  "ws://langgraph-engine:8000"
+        VITE_API_URL: "http://langgraph-engine:8000"
     container_name: schrodingdx-frontend
     restart: unless-stopped
     ports:
       - "3000:3000"
-    environment:
-      NEXT_PUBLIC_API_URL: "http://localhost:8000"
-      NODE_ENV: "production"
     networks:
       - crispr-net
     depends_on:

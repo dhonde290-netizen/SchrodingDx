@@ -46,9 +46,6 @@ from langgraph_qml import (
     STATE_CHECKPOINT_DB as QML_CHECKPOINT_DB,
     _get_redis,
 )
-from src.clients.therapeutic_client import check_therapeutic_health
-import frontend_config
-
 # ── Structured Logger ───────────────────────────────────────────────────────
 logging.basicConfig(
     level=logging.INFO,
@@ -57,6 +54,15 @@ logging.basicConfig(
 )
 logger = logging.getLogger("crispr.api")
 _START_TIME = time.time()
+
+try:
+    from src.clients.therapeutic_client import check_therapeutic_health
+except ImportError:  # pragma: no cover
+    logger.error("therapeutic_client unavailable — /api/therapeutic/status will report down")
+    async def check_therapeutic_health():
+        return {"status": "unavailable", "reason": "client_module_missing"}
+
+import frontend_config
 
 # ── FastAPI App ─────────────────────────────────────────────────────────────
 app = FastAPI(

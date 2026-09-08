@@ -1010,25 +1010,46 @@ def _compute_cq_score(purity: float, z_expectations: List[float]) -> float:
 async def step_qxai_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
     """
     Node 5 — QXaiAgent
-    Fast path  (always, <1ms): compute Cq score
-    Lazy path  (deferred, ~2s): parameter-shift gradient attribution
-                                 triggered only on POST /api/quantum/explain
+    Calls qml-engine microservice over HTTP to get final QML predictions and Cq.
     """
     state["current_status"] = "xai_scoring"
     t0 = time.perf_counter()
 
-    # ── Fast path: Cq ────────────────────────────────────────────────────────
-    cq = _compute_cq_score(
-        state.get("state_purity", 0.0),
-        state.get("pauli_z_expectations", []),
-    )
-    state["cq_score"] = cq
+    import httpx
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(
+                "http://qml-engine:8001/api/qml/inference",
+                json={
+                    "angular_features": state.get("angular_features", []),
+                    "n_qubits": state.get("n_qubits", 4),
+                    "encoding_strategy": state.get("encoding_strategy", "angle"),
+                    "case_type": state.get("case_type", "A_classical"),
+                    "modality": state.get("disease_category", "ONCOLOGY").lower(),
+                    "model_override": None
+                },
+                timeout=10.0
+            )
+            resp.raise_for_status()
+            qml_result = resp.json()
+            
+            # Extract Cq score and final prediction from qml-engine
+            state["cq_score"] = qml_result.get("final_cq", 0.0)
+            state["qml_prediction"] = qml_result.get("final_p_malignant", 0.0)
+            
+            # Extract gradients if available
+            if "vqc" in qml_result and qml_result["vqc"] and "gradients" in qml_result["vqc"]:
+                state["xai_gradients"] = qml_result["vqc"]["gradients"]
+
+    except Exception as e:
+        logger.error(f"[{state['task_id']}] qml-engine HTTP call failed: {e}")
+        # Fallback to local computation if API is unavailable
+        state["cq_score"] = _compute_cq_score(
+            state.get("state_purity", 0.0),
+            state.get("pauli_z_expectations", []),
+        )
 
     # ── Lazy path: gradients only if pre-computed and stored ─────────────────
-    # The actual parameter-shift computation is done by POST /api/quantum/explain
-    # endpoint in main.py — this node reads from state if already available.
-    
-    # Initialize an empty report to be safe
     state["xai_report"] = {
         "status": "not_requested",
         "classical_shap": {},
@@ -1037,16 +1058,16 @@ async def step_qxai_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
     
     if state.get("xai_gradients"):
         gradients = state["xai_gradients"]
+        # Ensure gradients is a dict
+        if isinstance(gradients, list):
+            gradients = {str(i): v for i, v in enumerate(gradients)}
         n         = min(len(_BIOMARKER_LABELS), len(gradients))
         
-        # Populate biomarker attribution for backwards compatibility
         state["biomarker_attribution"] = {
             _BIOMARKER_LABELS[i]: round(abs(list(gradients.values())[i]), 4)
             for i in range(n)
         }
         
-        # Populate the new deep xai_report
-        # Surrogate SHAP (Classical) - mock derivation based on raw feature magnitude
         shap_mock = {}
         for k, v in state.get("cleaned_features", {}).items():
             shap_mock[k] = round(abs(v) * 0.15, 4)  # synthetic surrogate SHAP
@@ -1061,7 +1082,7 @@ async def step_qxai_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
     state["current_status"] = "xai_done"
     await _checkpoint(state)
     logger.info(f"[{state['task_id']}] Node5 done in {(time.perf_counter()-t0)*1000:.1f}ms "
-                f"Cq={cq:.4f}")
+                f"Cq={state.get('cq_score', 0.0):.4f}")
     return state
 
 
