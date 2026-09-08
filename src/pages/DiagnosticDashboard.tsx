@@ -633,7 +633,7 @@ export default function DiagnosticDashboard() {
           patient_id, 
           angular_features, 
           cleaned_features: finalCleaned,
-          features: finalCleaned
+          raw_features: finalCleaned
         }),
       });
 
