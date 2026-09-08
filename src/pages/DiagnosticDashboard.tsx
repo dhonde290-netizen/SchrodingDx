@@ -441,6 +441,7 @@ export default function DiagnosticDashboard() {
   const [pipelineWidth, setPipelineWidth] = useState<number>(0);
   const [copiedFasta, setCopiedFasta] = useState(false);
   const [dynamicResults, setDynamicResults] = useState<any>(null);
+  const [uploadedJsonData, setUploadedJsonData] = useState<any>(null);
 
   /**
    * revealedSection tracks progressive disclosure:
@@ -560,7 +561,10 @@ export default function DiagnosticDashboard() {
       try {
         if (file.name.toLowerCase().endsWith('.json')) {
           const data = JSON.parse(content);
-          // Look for array or object values
+          setUploadedJsonData(data); // Save the actual JSON to be used later
+          if (data.specialty) {
+            detected = Object.values(ClinicalSpecialty).find((s) => s === data.specialty) || undefined;
+          }
           const extractNumbers = (obj: any): number[] => {
             if (Array.isArray(obj)) return obj.filter((v) => typeof v === 'number');
             if (typeof obj === 'object' && obj !== null) {
@@ -568,7 +572,7 @@ export default function DiagnosticDashboard() {
             }
             return [];
           };
-          const nums = extractNumbers(data);
+          const nums = extractNumbers(data.features || data);
           if (nums.length >= 5) customMetrics = nums.slice(0, 5);
         } else if (file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.txt')) {
           const lines = content.split('\n');
@@ -609,7 +613,7 @@ export default function DiagnosticDashboard() {
     setRevealedSection(1);
 
     try {
-      const raw = {
+      const raw = uploadedJsonData?.features || {
         radius_mean: radius ?? 14.12,
         concave_points_worst: concave ?? 0.088,
         area_mean: area ?? 654.8,
@@ -617,12 +621,20 @@ export default function DiagnosticDashboard() {
         smoothness_mean: smoothness ?? 0.096,
       };
       const { angular_features, cleaned_features } = preprocessPatientData(raw, 'US');
-      const patient_id = crypto.randomUUID();
+      
+      // Ensure all raw features are present in cleaned_features (so string keys or bypass variants aren't stripped)
+      const finalCleaned = { ...cleaned_features, ...raw };
+      const patient_id = uploadedJsonData?.patient_id || crypto.randomUUID();
 
       const res = await fetch(`${DX_BASE}/api/quantum/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ patient_id, angular_features, cleaned_features }),
+        body: JSON.stringify({ 
+          patient_id, 
+          angular_features, 
+          cleaned_features: finalCleaned,
+          features: finalCleaned
+        }),
       });
 
       if (!res.ok) throw new Error(`Prediction request failed: ${res.status}`);
