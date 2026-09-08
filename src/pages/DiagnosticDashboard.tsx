@@ -20,7 +20,7 @@ import {
   Terminal,
   Zap,
 } from 'lucide-react';
-import { useSpecialty, SPECIALTIES, ClinicalSpecialty } from '../context/SpecialtyContext';
+import { useSpecialty, ClinicalSpecialty } from '../context/SpecialtyContext';
 
 const DX_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -416,7 +416,7 @@ function PipelineNode({
 }
 
 export default function DiagnosticDashboard() {
-  const { specialty, config, isDataFed, activeDataStream, feedDataStream } = useSpecialty();
+  const { specialty, config, globalConfig, isDataFed, activeDataStream, feedDataStream } = useSpecialty();
 
   /* Feature sliders initialized: null when !isDataFed */
   const [radius, setRadius] = useState<number | null>(isDataFed ? config.metrics.val1 : null);
@@ -509,7 +509,7 @@ export default function DiagnosticDashboard() {
 
     setTimeout(() => {
       feedDataStream(streamName, detected);
-      const target = SPECIALTIES[detected];
+      const target = globalConfig.specialties[detected];
       setRadius(customMetrics && customMetrics.length >= 5 ? customMetrics[0] : target.metrics.val1);
       setConcave(customMetrics && customMetrics.length >= 5 ? customMetrics[1] : target.metrics.val2);
       setArea(customMetrics && customMetrics.length >= 5 ? customMetrics[2] : target.metrics.val3);
@@ -1301,7 +1301,9 @@ export default function DiagnosticDashboard() {
                 }}
               >
                 {isDataFed && activeNodeIdx >= 0
-                  ? `Active: Node ${activeNodeIdx} (${PIPELINE_NODES_SPEC[activeNodeIdx].label})`
+                  ? (activeNodeIdx < PIPELINE_NODES_SPEC.length 
+                      ? `Active: Node ${activeNodeIdx} (${PIPELINE_NODES_SPEC[activeNodeIdx].label})`
+                      : 'Completed: Pipeline Finished')
                   : 'Active: Standby'}
               </span>
             </div>
@@ -1359,7 +1361,9 @@ export default function DiagnosticDashboard() {
               <span className="text-slate-400">Active State:</span>
               <strong className="text-slate-800">
                 {isDataFed && activeNodeIdx >= 0
-                  ? `Node ${activeNodeIdx} (${PIPELINE_NODES_SPEC[activeNodeIdx].label} • ${PIPELINE_NODES_SPEC[activeNodeIdx].agent})`
+                  ? (activeNodeIdx < PIPELINE_NODES_SPEC.length
+                      ? `Node ${activeNodeIdx} (${PIPELINE_NODES_SPEC[activeNodeIdx].label} • ${PIPELINE_NODES_SPEC[activeNodeIdx].agent})`
+                      : 'Terminal State: Quantum Enclave Execution Complete')
                   : 'Standby (Awaiting Stream Ingress)'}
               </strong>
             </span>
