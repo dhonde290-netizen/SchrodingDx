@@ -117,7 +117,7 @@ def _load_v3_ensemble():
     try:
         import torch, json
         import torch.quantization
-        from models.off_target_predictor_v3 import OffTargetPredictorV3
+        from src.models.off_target_predictor_v3 import OffTargetPredictorV3
 
         seeds = [42, 123, 777]
         models = []
@@ -163,7 +163,7 @@ def _load_repair_model():
         return _REPAIR_MODEL
     try:
         import torch
-        from models.repair_outcome_predictor import RepairOutcomePredictor
+        from src.models.repair_outcome_predictor import RepairOutcomePredictor
         m = RepairOutcomePredictor()
         if os.path.exists(_REPAIR_CKPT):
             m.load_state_dict(torch.load(_REPAIR_CKPT, map_location="cpu", weights_only=True))
@@ -676,7 +676,7 @@ class LangGraphCRISPRPipeline:
             return state
 
         try:
-            from models.repair_outcome_predictor import predict_repair_outcome
+            from src.models.repair_outcome_predictor import predict_repair_outcome
             model = _load_repair_model()
             if model:
                 prediction = predict_repair_outcome(model, cut_site)

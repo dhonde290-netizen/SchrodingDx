@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
-COPY requirements.txt .
+COPY backend/crispr-engine/requirements.txt .
 
 # Install into /install (separate layer for Docker cache)
 RUN pip install --upgrade pip \
@@ -26,8 +26,11 @@ WORKDIR /app
 # Copy installed packages from builder
 COPY --from=builder /install /usr/local
 
+# Copy shared infra package
+COPY backend/infra /app/infra
+
 # Copy application code
-COPY . .
+COPY backend/crispr-engine /app
 
 # Volume mount point for model checkpoints
 RUN mkdir -p /data/checkpoints /data/v3_ensemble /data/grna \

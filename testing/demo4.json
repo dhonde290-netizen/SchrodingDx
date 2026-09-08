@@ -1,9 +1,0 @@
-{
-    "benchmark_report":{
-        "case_type": "B_quantum", 
-        "p_qml": 0.89,
-        "cq_score": 0.92,
-        "consensus": true,
-        "note": "VERIFIED QUANTUM CONSENSUS | ONCOLOGY | B_quantum"
-    }
-}

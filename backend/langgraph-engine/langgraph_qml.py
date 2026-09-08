@@ -221,11 +221,12 @@ async def _checkpoint(state: QuantumDiseaseState) -> None:
         try:
             await redis.set(f"task:{task_id}", json.dumps(state, default=str), ex=3600)
             await redis.publish(f"stream:{task_id}", json.dumps({
-                "task_id":   task_id,
-                "status":    state["current_status"],
-                "cq_score":  state.get("cq_score", 0.0),
-                "p_malign":  state.get("final_disease_probability", 0.0),
-                "errors":    state.get("errors", [])[-3:],  # last 3 only
+                "task_id":    task_id,
+                "node_index": state.get("current_node_index", 0),
+                "status":     state["current_status"],
+                "cq_score":   state.get("cq_score", 0.0),
+                "p_malign":   state.get("final_disease_probability", 0.0),
+                "errors":     state.get("errors", [])[-3:],  # last 3 only
             }, default=str))
         except Exception as e:
             logger.warning(f"Redis checkpoint failed: {e}")

@@ -99,6 +99,15 @@ func Register(
 		},
 	)
 
+	// ── Predict: poll status (alternate route) ──────────────────────────────
+	app.Get("/api/quantum/status/:task_id",
+		middleware.Guard(cb.LangGraph),
+		func(c *fiber.Ctx) error {
+			tid := c.Params("task_id")
+			return up.LangGraph.Do(c, "/api/pipeline/status/"+tid)
+		},
+	)
+
 	// ── SSE stream: real-time pipeline progress ────────────────────────────
 	// Note: We do NOT apply the circuit breaker here so SSE connections are
 	// never dropped mid-stream. Instead we let the upstream terminate naturally.

@@ -278,8 +278,8 @@ services:
   # Called by langgraph-engine Node 7 (CRISPRTherapeuticHandoff).
   crispr-engine:
     build:
-      context: ./backend/crispr-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/crispr-engine/Dockerfile
     container_name: schrodingdx-crispr-engine
     restart: unless-stopped
     env_file: .env
@@ -372,8 +372,8 @@ services:
   # ── 9. LangGraph Engine (7-node QML orchestrator + FastAPI) ─────────────────
   langgraph-engine:
     build:
-      context: ./backend/langgraph-engine
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/langgraph-engine/Dockerfile
     container_name: schrodingdx-langgraph
     restart: unless-stopped
     env_file: .env

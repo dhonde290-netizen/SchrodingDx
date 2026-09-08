@@ -9,8 +9,13 @@ echo "Starting PostgreSQL..."
 sudo systemctl start postgresql
 sudo systemctl enable postgresql
 
+if [ -z "$CRISPR_DB_PASSWORD" ]; then
+    echo "Error: CRISPR_DB_PASSWORD environment variable not set."
+    exit 1
+fi
+
 echo "Setting up database and user..."
-sudo -u postgres psql -c "CREATE USER crispr_user WITH PASSWORD 'NeCuzXsX6E6UheV';" || echo "User already exists"
+sudo -u postgres psql -c "CREATE USER crispr_user WITH PASSWORD '${CRISPR_DB_PASSWORD}';" || echo "User already exists"
 sudo -u postgres psql -c "CREATE DATABASE crispr_platform OWNER crispr_user;" || echo "Database already exists"
 
 echo "Configuring remote access..."
