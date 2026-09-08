@@ -118,7 +118,8 @@ graph TD
     N7 --> RiskCard
     N5 --> XaiView
     N4 --> CircViz
-    RiskCard & XaiView & BenchView --> User
+    RiskCard & XaiView & BenchVie
+    w --> User
 ```
 
 ---
