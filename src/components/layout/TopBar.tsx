@@ -26,7 +26,7 @@ export default function TopBar() {
       ? 'from-rose-700 via-rose-600 to-red-600 shadow-rose-500/25'
       : specialty === 'neuro'
       ? 'from-purple-700 via-violet-600 to-indigo-600 shadow-purple-500/25'
-      : 'from-blue-700 via-blue-600 to-indigo-600 shadow-blue-500/25';
+      : 'from-blue-700 via-blue-600 to-indigo-600 shadow-blue-500/25'; //hello
 
   const dxColor =
     specialty === 'cardio'
