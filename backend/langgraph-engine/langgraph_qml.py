@@ -68,7 +68,7 @@ except ImportError:
     # Upgrade: use fakeredis for full Redis API compatibility (no server needed)
     try:
         import fakeredis  # type: ignore
-        from fakeredis import FakeAsyncRedis as _FakeAsyncRedis  # type: ignore
+        from fakeredis import FakeAsyncRedis as _FakeAsyncRedis
         _REDIS_AVAILABLE = True
         logger.info("redis-py not installed — using fakeredis (full Redis API, in-process).")
     except ImportError:

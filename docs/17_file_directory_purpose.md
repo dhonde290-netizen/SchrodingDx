@@ -17,7 +17,8 @@ These files at the root directory handle project-wide dependencies, environment 
 * **`postcss.config.js`**: PostCSS configuration, required for processing Tailwind CSS.
 * **`tailwind.config.js`**: Configuration for the Tailwind CSS framework, defining themes, custom colors, and responsive breakpoints.
 * **`tsconfig.json`**: TypeScript compiler configuration defining rules and strictness for the frontend codebase.
-* **`vite.config.ts`**: Vite configuration file, primarily used as the bundler for the Tauri desktop application.
+* **`vercel.json`**: Deployment configuration for Vercel, specifically handling URL rewrites to proxy frontend `/api/` traffic directly to the EC2 backend instance to avoid CORS issues.
+* **`vite.config.ts`**: Vite configuration file, primarily used as the bundler for the frontend application.
 * **`README.md`**: Main project overview, installation instructions, and quick-start guide.
 * **`project_repositories.md`**: Documentation containing information or links to associated repositories or submodules.
 

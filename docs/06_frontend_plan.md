@@ -3,7 +3,7 @@
 
 > **Purpose**: Complete UI/UX design specification for the SchrodingDx hybrid quantum-classical early disease detection platform. This document is the **primary design brief for Google Stitch**. Every screen, component, state, and interaction is fully specified here with live API contracts.
 >
-> **Backend status**: All APIs are **live and production-ready** at `http://localhost:8000` (Dx) and `http://localhost:8002` (Tx). Frontend is the only remaining deliverable.
+> **Backend status**: All APIs are **live and production-ready** on the EC2 instance (Dx and Tx). Frontend is the only remaining deliverable.
 
 ---
 
@@ -32,23 +32,21 @@
 
 ---
 
-## 🏠 App vs PWA vs Website — Decision
+## 🏠 App vs Website — Decision
 
 > [!CAUTION]
-> **The backend runs at `localhost:8000` and `localhost:8002`.** This single constraint eliminates two of the three options.
+> **The backend runs on an EC2 instance at `13.233.102.149` (ports 8000 and 8002).** The frontend must route traffic to this server without hitting CORS or mixed-content issues.
 
-| Option | Can reach `localhost:8000`? | Verdict |
+| Option | Can reach EC2 backend easily? | Verdict |
 |---|---|---|
-| **Deployed Website** (e.g. Vercel) | ❌ No — HTTPS origin blocked from hitting HTTP localhost (mixed-content policy) | **Eliminated** |
-| **PWA** (installed from browser) | ❌ No when deployed; ⚠️ Yes only if served locally — but gives nothing over Tauri | **Eliminated** |
-| **Tauri Native Desktop App** | ✅ Yes — webview runs in same OS context as backend, full localhost access | **✅ Chosen** |
+| **Tauri Native Desktop App** | ⚠️ Yes — but requires users to install the app locally | **Eliminated** |
+| **Deployed Website (Vercel)** | ✅ Yes — using `vercel.json` to rewrite `/api/` paths to the EC2 IP | **✅ Chosen** |
 
-**Additional reasons Tauri wins:**
-- Backend FastAPI services can be launched as **Tauri sidecars** (automatic lifecycle management)
-- App works fully **offline** after install
-- `~600KB` Rust shell vs Electron's `~50MB`
-- Clinical feel: native window chrome, native file dialogs for CSV upload
-- Tauri v2 scaffold is **already in the repo**
+**Why Vercel wins:**
+- Zero-install web experience for users.
+- Vercel's Edge network automatically handles HTTPS for the frontend.
+- `vercel.json` rewrites (`/api/(.*)` to `http://13.233.102.149:8002/api/$1`) act as a reverse proxy, bypassing browser mixed-content and CORS restrictions.
+- Auto-deploy on `git push`.
 
 ---
 
@@ -677,12 +675,13 @@ See [Section 7](#7-therapeutic-crispr-panel--overlay-on-dashboard) for complete 
 
 ## 9. Live API Contract (All Endpoints)
 
-All endpoints are live at `http://localhost:8000` (Dx LangGraph engine).
+All endpoints are live on the backend and accessed via relative paths (`/api/...`) routed through Vercel.
 
 ### Dx Pipeline
 
 ```typescript
-const DX_BASE = "http://localhost:8000";
+// Relative path to avoid hardcoding localhost or EC2 IP in the frontend source
+const DX_BASE = "/api";
 
 // Health check
 GET  /health

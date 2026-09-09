@@ -45,11 +45,29 @@ We have configured a workspace-level configuration. When you open this repositor
 
 ## 🚀 Production Deployment
 
-### Vercel Deprecation & Ingress Requirements
+### Vercel Deployment & API Rewrites
 
-Due to Vercel's strict HTTPS-only rewrite requirements, the legacy `vercel.json` rewrite strategy to HTTP EC2 instances is not supported in production.
+The frontend is configured for deployment on Vercel. To ensure proper routing to the backend services (which run on AWS EC2), the API calls are made using relative paths (`/api/...`) instead of absolute URLs. 
 
-For production ingress, it is required to use **NGINX** or **Caddy** as a reverse proxy on Port 443 with Let's Encrypt SSL certificates. The reverse proxy should route API traffic (e.g., `/api/*`) to the `langgraph-engine` and `quantum-gateway` services over HTTPS.
+A `vercel.json` file is placed at the root of the frontend to rewrite these API paths to the target EC2 IP address:
+
+```json
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "http://13.233.102.149:8002/api/$1"
+    }
+  ]
+}
+```
+
+This bypasses CORS issues by proxying traffic through Vercel directly to the EC2 backend on port 8002.
+
+**Deployment Steps:**
+1. Commit the `vercel.json` configuration and the relative path updates in `src/`.
+2. Push to `main`.
+3. Vercel will automatically redeploy the Vite frontend.
 
 ---
 
