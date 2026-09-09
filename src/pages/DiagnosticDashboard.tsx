@@ -742,6 +742,19 @@ export default function DiagnosticDashboard() {
 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
+      {/* ── Link to Tx Platform ────────────────────────── */}
+      <div className="flex justify-end">
+        <a
+          href="/therapeutics"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-6 py-2.5 bg-emerald-600 text-white rounded-full font-bold flex items-center gap-2 hover:bg-emerald-700 transition-colors shadow-lg border border-emerald-500"
+        >
+          <Dna className="w-5 h-5 text-emerald-100" />
+          Launch SchrodingTx Platform
+        </a>
+      </div>
+
       {/* ── Top Micro-Telemetry Ticker Ribbon ────────────────────────── */}
       <div className="w-full bg-white/90 backdrop-blur-md px-6 py-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-6 text-slate-600 text-xs font-mono">

@@ -5,6 +5,7 @@ import CircuitInspector from './pages/CircuitInspector';
 import BenchmarkBattleground from './pages/BenchmarkBattleground';
 import AuditHistory from './pages/AuditHistory';
 import ClinicianProfile from './pages/ClinicianProfile';
+import TherapeuticDashboard from './pages/TherapeuticDashboard';
 import { AppConfigProvider, useAppConfig } from './context/AppConfigContext';
 
 function Footer() {
@@ -51,6 +52,7 @@ function AppLayout() {
           <Route path="/benchmark" element={<BenchmarkBattleground />} />
           <Route path="/audit"     element={<AuditHistory />} />
           <Route path="/profile"   element={<ClinicianProfile />} />
+          <Route path="/therapeutics" element={<TherapeuticDashboard />} />
         </Routes>
       </main>
       <Footer />
