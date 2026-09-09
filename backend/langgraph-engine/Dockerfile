@@ -15,7 +15,7 @@ WORKDIR /app
 # ── Install Python dependencies ───────────────────────────────────────────────
 COPY backend/langgraph-engine/requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 
 # ── Copy application source ───────────────────────────────────────────────────
 COPY backend/langgraph-engine/ .
