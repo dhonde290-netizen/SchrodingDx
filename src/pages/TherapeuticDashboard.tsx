@@ -31,11 +31,13 @@ export default function TherapeuticDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<CandidateGuide[]>([]);
   const [selectedGuide, setSelectedGuide] = useState<string | null>(null);
+  const [approvedGuide, setApprovedGuide] = useState<string | null>(null);
 
   const fetchCandidates = async () => {
     if (!taskId) return;
     setLoading(true);
     setError(null);
+    setApprovedGuide(null);
     try {
       const response = await fetch(`/api/therapeutic/candidates/${taskId}`);
       if (!response.ok) {
@@ -52,11 +54,20 @@ export default function TherapeuticDashboard() {
 
   const handleApprove = async (guideId: string) => {
     try {
-      // In a real app, this would be a POST to approve the guide
-      alert(`Approved guide ${guideId} for task ${taskId}`);
-      setSelectedGuide(null);
+      const response = await fetch(`/api/therapeutic/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task_id: taskId, guide_id: guideId })
+      });
+      
+      if (!response.ok) {
+        throw new Error('Approval failed on the server');
+      }
+      
+      setApprovedGuide(guideId);
     } catch (err: any) {
       console.error(err);
+      setError(err.message);
     }
   };
 
@@ -193,13 +204,21 @@ export default function TherapeuticDashboard() {
                           )}
                         </div>
 
-                        <button 
-                          onClick={() => handleApprove(guide.id)}
-                          className="w-full py-4 bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-bold rounded-2xl flex items-center justify-center gap-2 transition-colors"
-                        >
-                          <CheckCircle2 className="w-5 h-5" />
-                          Approve Design for Synthesis
-                        </button>
+                        {approvedGuide === guide.id ? (
+                          <div className="w-full py-4 bg-emerald-900/50 text-emerald-400 border border-emerald-500/30 font-bold rounded-2xl flex items-center justify-center gap-2">
+                            <CheckCircle2 className="w-5 h-5" />
+                            Approved for Synthesis
+                          </div>
+                        ) : (
+                          <button 
+                            onClick={() => handleApprove(guide.id)}
+                            disabled={!!approvedGuide}
+                            className="w-full py-4 bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-bold rounded-2xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <CheckCircle2 className="w-5 h-5" />
+                            Approve Design for Synthesis
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

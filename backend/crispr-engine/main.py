@@ -34,6 +34,8 @@ from schemas import (
     TherapeuticDesignResponse,
     HealthResponse,
     StatusResponse,
+    ApproveRequest,
+    ApproveResponse,
 )
 from src.pipeline.tx_orchestrator import TxOrchestrator, _redis_get
 
@@ -158,6 +160,26 @@ async def get_candidates(task_id: str) -> StatusResponse:
         return StatusResponse(task_id=task_id, found=False)
     import json
     return StatusResponse(task_id=task_id, found=True, data=json.loads(data))
+
+
+@app.post(
+    "/api/therapeutic/approve",
+    response_model=ApproveResponse,
+    tags=["Therapeutic Pipeline"],
+)
+async def approve_guide(request: ApproveRequest) -> ApproveResponse:
+    """
+    Approve a specific candidate guide for a task.
+    In a full production environment, this would trigger downstream wet-lab or clinical trial workflows.
+    """
+    logger.info("Approving guide %s for task %s", request.guide_id, request.task_id)
+    
+    # In a real scenario, we might update a database record here.
+    # We can also store the approved status in Redis.
+    from src.pipeline.tx_orchestrator import _redis_set
+    await _redis_set(f"tx:{request.task_id}:approved", request.guide_id, expire=86400)
+    
+    return ApproveResponse(task_id=request.task_id, guide_id=request.guide_id)
 
 
 @app.get("/api/therapeutic/metrics", tags=["Health"])

@@ -501,3 +501,34 @@ services:
   #     resources:
   #       limits:
   #         memory: 768M
+
+  # ── 13. API Gateway (NGINX Production Proxy) ──────────────────────────────────
+  api-gateway:
+    image: nginx:alpine
+    container_name: schrodingdx-gateway-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./backend/infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - crispr-net
+    depends_on:
+      langgraph-engine:
+        condition: service_healthy
+      crispr-engine:
+        condition: service_healthy
+
+  # ── 14. Init Weights (One-shot Downloader) ────────────────────────────────────
+  init-weights:
+    image: python:3.10-alpine
+    container_name: schrodingdx-init-weights
+    restart: "no"
+    volumes:
+      - ./backend/scripts/download_weights.py:/app/download_weights.py:ro
+      - crispr-data-vol:/data
+    environment:
+      - DATA_DIR=/data
+    networks:
+      - crispr-net
+    command: python /app/download_weights.py

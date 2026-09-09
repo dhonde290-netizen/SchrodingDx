@@ -91,3 +91,15 @@ class StatusResponse(BaseModel):
     task_id: str
     found:   bool
     data:    Optional[Dict[str, Any]] = None
+
+
+class ApproveRequest(BaseModel):
+    task_id: str = Field(..., description="The task ID associated with the candidates")
+    guide_id: str = Field(..., description="The ID or sequence of the guide to approve")
+
+
+class ApproveResponse(BaseModel):
+    status: str = "success"
+    task_id: str
+    guide_id: str
+    message: str = "Guide approved successfully"
