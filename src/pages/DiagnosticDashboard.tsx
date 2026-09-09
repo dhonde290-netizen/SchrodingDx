@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useAppConfig, type ClinicalSpecialty } from '../context/AppConfigContext';
 
-const DX_BASE = import.meta.env.VITE_API_URL || '';
+
 
 /* ── Slider Card Component (Read-Only 2-Column Grid Item) ─────────── */
 interface SliderCardProps {
@@ -626,7 +626,7 @@ export default function DiagnosticDashboard() {
       const finalCleaned = { ...cleaned_features, ...raw };
       const patient_id = uploadedJsonData?.patient_id || crypto.randomUUID();
 
-      const res = await fetch(`${DX_BASE}/api/quantum/predict`, {
+      const res = await fetch(`/api/quantum/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -644,7 +644,7 @@ export default function DiagnosticDashboard() {
 
       // currentNode tracks the highest node index we've seen — drives progressive reveal
       let currentNode = 0;
-      const es = new EventSource(`${DX_BASE}${data.stream_url}`);
+      const es = new EventSource(`${data.stream_url}`);
 
       es.onmessage = (e) => {
         let payload: Record<string, any>;
@@ -696,7 +696,7 @@ export default function DiagnosticDashboard() {
           setRevealedSection(7); // reveal everything
 
           // Fetch real dynamic backend telemetry
-          fetch(`${DX_BASE}/api/quantum/status/${payload.task_id}`)
+          fetch(`/api/quantum/status/${payload.task_id}`)
             .then(res => res.json())
             .then(data => {
               if (data && !data.error && data.task_id) {
