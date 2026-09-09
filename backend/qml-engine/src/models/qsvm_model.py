@@ -1,4 +1,4 @@
-﻿"""
+"""
 qsvm_model.py ΓÇö Quantum Kernel SVM (QSVM)
 ==========================================
 
@@ -54,7 +54,7 @@ except ImportError:
     _SKLEARN = False
     logger.warning("scikit-learn not installed ΓÇö QSVM classification unavailable.")
 
-from src.quantum.quantum_confidence import compute_cq, estimate_purity
+from src.quantum_confidence import compute_cq, estimate_purity
 
 QB_MAX     = int(os.getenv("QPU_QUBITS_MAX", "12"))
 QB_MIN     = int(os.getenv("QPU_QUBITS_MIN", "4"))

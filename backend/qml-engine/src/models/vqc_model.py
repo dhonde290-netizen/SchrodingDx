@@ -1,4 +1,4 @@
-﻿"""
+"""
 vqc_model.py ΓÇö Variational Quantum Classifier (VQC)
 ====================================================
 
@@ -58,7 +58,7 @@ except ImportError:
     _PENNYLANE = False
     logger.warning("PennyLane not installed ΓÇö VQC will use classical surrogate fallback.")
 
-from src.quantum.quantum_confidence import compute_cq, estimate_purity
+from src.quantum_confidence import compute_cq, estimate_purity
 
 # ΓöÇΓöÇ Constants ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
 QB_MAX     = int(os.getenv("QPU_QUBITS_MAX", "12"))

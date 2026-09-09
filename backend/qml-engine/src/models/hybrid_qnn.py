@@ -1,4 +1,4 @@
-﻿"""
+"""
 hybrid_qnn.py ΓÇö Hybrid Quantum Neural Network (HQNN) ΓÇö v2 Roadmap
 ==================================================================
 
@@ -53,7 +53,7 @@ try:
 except ImportError:
     _PENNYLANE = False
 
-from src.quantum.quantum_confidence import compute_cq, estimate_purity
+from src.quantum_confidence import compute_cq, estimate_purity
 
 QB_MAX   = int(os.getenv("QPU_QUBITS_MAX", "12"))
 QB_MIN   = int(os.getenv("QPU_QUBITS_MIN", "4"))
@@ -164,7 +164,7 @@ class HQNNModel:
         """
         if not _TORCH or not _PENNYLANE or not self._trained:
             # Phase 0: delegate to VQC
-            from src.quantum.models.vqc_model import VQCModel
+            from src.models.vqc_model import VQCModel
             vqc = VQCModel(n_qubits=self.n_qubits)
             r   = vqc.predict(features)
             r["model"] = "HQNNΓåÆVQC_fallback"

@@ -1,4 +1,4 @@
-﻿"""
+"""
 qml_engine.py ΓÇö QML Engine Orchestrator
 ========================================
 
@@ -27,11 +27,11 @@ from typing import Dict, List, Optional, Any
 
 logger = logging.getLogger("qml.engine")
 
-from src.quantum.models.vqc_model          import VQCModel
-from src.quantum.models.qsvm_model         import QSVMModel
-from src.quantum.models.hybrid_qnn         import HQNNModel
-from src.quantum.models.classical_baselines import ClassicalBaselines
-from src.quantum.quantum_confidence        import compute_cq, estimate_purity, format_cq_report
+from src.models.vqc_model          import VQCModel
+from src.models.qsvm_model         import QSVMModel
+from src.models.hybrid_qnn         import HQNNModel
+from src.models.classical_baselines import ClassicalBaselines
+from src.quantum_confidence        import compute_cq, estimate_purity, format_cq_report
 
 import os
 
