@@ -22,6 +22,9 @@ else
     echo "Docker is already installed."
 fi
 
+echo "Building shared PyTorch base image to save disk space..."
+sudo docker build -t schrodingdx-base:latest ./backend/base-image
+
 echo "Deploying the SchrodingDx platform using Docker Compose..."
 sudo docker compose up -d --build
 
