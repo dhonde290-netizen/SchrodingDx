@@ -33,8 +33,12 @@
   ],
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "http://13.233.102.149:8002/api/$1"
+      "source": "/api/quantum/(.*)",
+      "destination": "http://13.233.102.149:8000/api/quantum/$1"
+    },
+    {
+      "source": "/api/therapeutic/(.*)",
+      "destination": "http://13.233.102.149:8002/api/therapeutic/$1"
     },
     {
       "source": "/((?!api/).*)",
