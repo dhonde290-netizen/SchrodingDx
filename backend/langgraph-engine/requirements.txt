@@ -8,7 +8,7 @@ safetensors>=0.4.0
 pydantic>=2.6.0
 
 # PyTorch & ML Model Dependencies
-torch>=2.0.0
+torch==2.3.0+cpu
 pytorch-lightning>=2.0.0
 pandas
 scikit-learn

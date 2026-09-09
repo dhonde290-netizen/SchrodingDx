@@ -1,7 +1,7 @@
-﻿pennylane>=0.38.0
+pennylane>=0.38.0
 pennylane-lightning>=0.38.0        # C++ AVX-512 local simulator
 pennylane-qiskit>=0.35.0           # IBM Quantum Runtime bridge
-torch>=2.0.0                       # TorchLayer autograd + HQNN
+torch==2.3.0+cpu
 numpy>=1.26.0
 scikit-learn>=1.4.0                # SVM, RF, MLP, StandardScaler
 xgboost>=2.0.0                     # XGBoost classifier
