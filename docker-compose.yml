@@ -358,7 +358,7 @@ services:
       preprocessor:
         condition: service_healthy
     healthcheck:
-      test: ["/quantum-gateway", "--health-check"]
+      test: ["CMD", "/quantum-gateway", "--health-check"]
       interval: 10s
       timeout: 5s
       retries: 3
