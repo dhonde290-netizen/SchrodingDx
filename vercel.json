@@ -30,6 +30,7 @@
         }
       ]
     }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
