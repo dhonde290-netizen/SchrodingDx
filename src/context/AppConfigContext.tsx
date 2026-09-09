@@ -125,6 +125,8 @@ interface AppConfigContextType {
   clearDataStream: () => void;
   isLoading: boolean;
   error: string | null;
+  showTechView: boolean;
+  setShowTechView: (show: boolean) => void;
 }
 
 const AppConfigContext = createContext<AppConfigContextType | undefined>(undefined);
@@ -139,6 +141,7 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
   const [specialty, setSpecialty] = useState<ClinicalSpecialty>('oncology');
   const [isDataFed, setIsDataFed] = useState<boolean>(false);
   const [activeDataStream, setActiveDataStream] = useState<string | null>(null);
+  const [showTechView, setShowTechView] = useState<boolean>(false);
 
   useEffect(() => {
     fetch('/config.json')
@@ -202,7 +205,9 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
         feedDataStream,
         clearDataStream,
         isLoading,
-        error
+        error,
+        showTechView,
+        setShowTechView
       }}
     >
       {children}

@@ -94,6 +94,10 @@ app.add_middleware(
 
 app.include_router(frontend_config.router)
 
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
 # ── In-memory Rate Limiter (improvement ③) ──────────────────────────────────
 _request_log: Dict[str, list] = defaultdict(list)
 RATE_LIMIT  = 10   # max requests

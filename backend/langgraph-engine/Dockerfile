@@ -19,4 +19,4 @@ RUN useradd -m -s /bin/bash lguser && chown -R lguser:lguser /app
 USER lguser
 
 # Run server
-CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

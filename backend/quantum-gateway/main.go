@@ -111,7 +111,7 @@ func main() {
 
 	// CORS: only the internal frontend and the langgraph-engine may call this gateway.
 	app.Use(cors.New(cors.Config{
-		AllowOrigins: "http://localhost:3000,http://127.0.0.1:3000,http://langgraph-engine:8000,tauri://localhost,https://tauri.localhost",
+		AllowOrigins: "http://localhost:3000,http://127.0.0.1:3000,http://langgraph-engine:8000,https://tauri.localhost",
 		AllowMethods: "GET,POST",
 		AllowHeaders: "Content-Type,Authorization,X-Request-ID",
 	}))

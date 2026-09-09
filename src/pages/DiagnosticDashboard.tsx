@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Info,
-  Copy,
   Check,
   Dna,
   HeartPulse,
@@ -416,7 +415,7 @@ function PipelineNode({
 }
 
 export default function DiagnosticDashboard() {
-  const { specialty, config, isDataFed, activeDataStream, feedDataStream, globalConfig } = useAppConfig();
+  const { specialty, config, isDataFed, activeDataStream, feedDataStream, globalConfig, showTechView } = useAppConfig();
 
   /* Feature sliders initialized: null when !isDataFed */
   const [radius, setRadius] = useState<number | null>(isDataFed && config ? config.metrics.val1 : null);
@@ -439,7 +438,6 @@ export default function DiagnosticDashboard() {
   const [prob, setProb] = useState<string>(isDataFed ? config.consensus.initialRisk : '--%');
   const [patientUuid, setPatientUuid] = useState<string>(isDataFed ? config.patientUuid : 'None (Awaiting Ingress Stream)');
   const [pipelineWidth, setPipelineWidth] = useState<number>(0);
-  const [copiedFasta, setCopiedFasta] = useState(false);
   const [dynamicResults, setDynamicResults] = useState<any>(null);
   const [uploadedJsonData, setUploadedJsonData] = useState<any>(null);
 
@@ -593,13 +591,6 @@ export default function DiagnosticDashboard() {
     reader.readAsText(file);
   };
 
-  const copyFasta = () => {
-    if (!isDataFed) return;
-    navigator.clipboard?.writeText(config.crispr.grnaSequence);
-    setCopiedFasta(true);
-    setTimeout(() => setCopiedFasta(false), 2000);
-  };
-
   const runQuantum = useCallback(async () => {
     if (!isDataFed) return;
     setRunning(true);
@@ -622,8 +613,6 @@ export default function DiagnosticDashboard() {
       };
       const { angular_features, cleaned_features } = preprocessPatientData(raw, 'US');
       
-      // Ensure all raw features are present in cleaned_features (so string keys or bypass variants aren't stripped)
-      const finalCleaned = { ...cleaned_features, ...raw };
       const patient_id = uploadedJsonData?.patient_id || crypto.randomUUID();
 
       const res = await fetch(`/api/quantum/predict`, {
@@ -632,8 +621,8 @@ export default function DiagnosticDashboard() {
         body: JSON.stringify({ 
           patient_id, 
           angular_features, 
-          cleaned_features: finalCleaned,
-          raw_features: finalCleaned
+          cleaned_features,
+          raw_features: raw
         }),
       });
 
@@ -743,7 +732,7 @@ export default function DiagnosticDashboard() {
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
       {/* ── Link to Tx Platform ────────────────────────── */}
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-3">
         <a
           href="/therapeutics"
           target="_blank"
@@ -755,36 +744,6 @@ export default function DiagnosticDashboard() {
         </a>
       </div>
 
-      {/* ── Top Micro-Telemetry Ticker Ribbon ────────────────────────── */}
-      <div className="w-full bg-white/90 backdrop-blur-md px-6 py-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-6 text-slate-600 text-xs font-mono">
-          <div className="flex items-center gap-2">
-            <span className="font-bold tracking-wide" style={{ color: config.theme.primaryHex }}>
-              Q-KERNEL ENGINE
-            </span>
-            <span className="text-slate-300">/</span>
-            <span className="text-slate-700 font-medium">Pennylane-Lightning.C++ (v0.36)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className={`inline-block w-2 h-2 rounded-full ${hasRun ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`}></span>
-            <span className="text-slate-700 font-medium">Coherence T2*: {dynamicResults?.vqc_ansatz ? '128 μs' : (hasRun ? '112 μs' : '-- μs')}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-slate-500">State Fidelity:</span>
-            <span className="font-bold" style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }}>
-              {dynamicResults?.state_purity !== undefined ? `${(dynamicResults.state_purity * 100).toFixed(1)}%` : (hasRun ? '--' : '--%')}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 text-xs font-mono">
-          <span className="text-slate-500">ENCRYPT_ZERO_TRUST:</span>
-          <span className="text-emerald-700 font-semibold flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            HOMOMORPHIC_ACTIVE
-          </span>
-        </div>
-      </div>
 
       {/* ── TOP CARD: Zero-Trust Clinical Data Ingress & Stream Feeder ──────────────── */}
       <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-8 sm:p-10 shadow-sm space-y-6 transition-all duration-500">
@@ -1144,7 +1103,7 @@ export default function DiagnosticDashboard() {
       </div>
 
       {/* ── VERTICAL CARD 1: Zero-Trust Clinical Data Ingestion & Array Matrix ── */}
-      {revealedSection >= 1 && (
+      {showTechView && revealedSection >= 1 && (
       <div key="card-features" className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 lg:p-12 shadow-xs space-y-8 section-reveal">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div className="space-y-1">
@@ -1285,7 +1244,7 @@ export default function DiagnosticDashboard() {
       )}
 
       {/* ── VERTICAL CARD 2: LangGraph Clinical Diagnostic Pipeline ── */}
-      {revealedSection >= 1 && (
+      {showTechView && revealedSection >= 1 && (
       <div
         key="card-pipeline"
         className="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-10 lg:p-12 shadow-sm space-y-6 transition-all duration-500 section-reveal"
@@ -1943,7 +1902,7 @@ export default function DiagnosticDashboard() {
       )}
 
       {/* ── VERTICAL CARD 4: QPU Backend Allocation & Infrastructure ── */}
-      {revealedSection >= 4 && (
+      {showTechView && revealedSection >= 4 && (
       <div key="card-qpu" className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-6 section-reveal">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
           <div>
@@ -1997,140 +1956,6 @@ export default function DiagnosticDashboard() {
       </div>
       )}
 
-      {/* ── VERTICAL CARD 5: Therapeutic Synthesis Engine (EDI-CRISPR / Stem Cell) ── */}
-      {revealedSection >= 6 && (
-      <div key="card-crispr" className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 lg:p-12 shadow-xs space-y-8 section-reveal">
-        <div className="space-y-1 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: hasRun ? config.theme.primaryHex : '#64748b' }}>
-            <Dna className="w-4 h-4" />
-            Therapeutic Synthesis Engine
-          </div>
-          <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
-            {dynamicResults?.therapeutic_guides?.[0]?.type === 'Stem Cell Induction' ? 'Egreen Quanta Stem Cell Induction Plan' : 'EDI-CRISPR Diagnostic Handoff'}: {dynamicResults?.primary_oncogene || dynamicResults?.stem_cell_target || 'Standby'}
-          </h3>
-          <p className="text-sm text-slate-500">
-            {dynamicResults
-              ? `Downstream therapeutic action plan automatically generated from VQC epistatic attribution on target ${dynamicResults?.primary_oncogene || dynamicResults?.stem_cell_target}.`
-              : 'Downstream molecular synthesis will be automatically generated upon VQC consensus.'}
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-6">
-          {/* Sequence/Factor viewer */}
-          <div className="p-8 sm:p-10 bg-slate-50/70 rounded-3xl border border-slate-200/90 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-700">
-                {dynamicResults
-                  ? `SELECTED ${dynamicResults?.therapeutic_guides?.[0]?.type === 'Stem Cell Induction' ? 'PROTOCOL' : 'CANDIDATE'} (${dynamicResults?.primary_oncogene || dynamicResults?.stem_cell_target})`
-                  : 'SELECTED CANDIDATE (STANDBY • AWAITING INGRESS)'}
-              </span>
-              <span className={`px-3.5 py-1 rounded-full font-mono text-xs font-bold self-start sm:self-auto ${
-                dynamicResults ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'
-              }`}>
-                {dynamicResults?.therapeutic_guides?.[0]?.type === 'Stem Cell Induction' 
-                  ? `Efficiency: ${dynamicResults.therapeutic_guides[0].efficiency ? (dynamicResults.therapeutic_guides[0].efficiency * 100).toFixed(1) + '%' : '--%'}`
-                  : `Off-Target Risk: <0.02%`}
-              </span>
-            </div>
-
-            <div className="p-6 bg-white rounded-2xl border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-5 overflow-x-auto shadow-2xs">
-              <div className="font-mono text-lg font-bold tracking-widest select-all">
-                {dynamicResults?.therapeutic_guides?.[0] ? (
-                  dynamicResults.therapeutic_guides[0].type === 'Stem Cell Induction' ? (
-                    <span className="text-emerald-700 font-sans text-base leading-relaxed tracking-normal">
-                      Induction Factors: {dynamicResults.therapeutic_guides[0].factors?.join(', ')}
-                    </span>
-                  ) : (
-                    <>
-                      {(dynamicResults.therapeutic_guides[0].sequence || 'ATCGTAGCATGCTAGCATGC').split('').map((nt: string, i: number) => {
-                        const cls = nt === 'A' ? 'text-blue-600' : nt === 'T' ? 'text-rose-600' : nt === 'C' ? 'text-emerald-600' : 'text-purple-600';
-                        return <span key={i} className={cls}>{nt}</span>;
-                      })}
-                      <span className="ml-4 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-normal">
-                        PAM: {dynamicResults.therapeutic_guides[0].pam || 'NGG'}
-                      </span>
-                    </>
-                  )
-                ) : (
-                  <>
-                    <span className="text-slate-400 font-mono tracking-widest select-none">
-                      - - - - - - - - - - - - - - - - - - - -
-                    </span>
-                    <span className="ml-4 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 text-xs font-normal">
-                      PAM: ---
-                    </span>
-                  </>
-                )}
-              </div>
-
-              {dynamicResults?.therapeutic_guides?.[0]?.type !== 'Stem Cell Induction' && (
-                <button
-                  onClick={copyFasta}
-                  disabled={!isDataFed}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono text-xs font-bold flex items-center gap-2 transition-all self-start sm:self-auto border border-slate-200/80 shadow-2xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  {copiedFasta ? <><Check className="w-4 h-4 text-emerald-600" /> Copied!</> : <><Copy className="w-4 h-4" /> Copy FASTA</>}
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono text-slate-700 pt-2">
-              <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
-                <span className="text-slate-500 block text-xs">Quantum Kernel Score</span>
-                <span className={`font-bold block text-base font-mono ${dynamicResults?.cq_score ? '' : 'text-slate-400'}`} style={{ color: dynamicResults?.cq_score ? config.theme.primaryHex : undefined }}>
-                  {dynamicResults?.cq_score ? dynamicResults.cq_score.toFixed(3) : '--'}
-                </span>
-              </div>
-              <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
-                <span className="text-slate-500 block text-xs">Therapeutic Target</span>
-                <span className={`font-bold block text-base font-mono ${dynamicResults ? 'text-emerald-700' : 'text-slate-400'}`}>
-                  {dynamicResults?.therapeutic_guides?.[0]?.target || '--'}
-                </span>
-              </div>
-              <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-1">
-                <span className="text-slate-500 block text-xs">Delivery Protocol</span>
-                <span className={`font-bold block text-base font-mono ${dynamicResults ? 'text-slate-900' : 'text-slate-400'}`}>
-                  {dynamicResults?.therapeutic_guides?.[0]?.delivery || '-- / Standby'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Repair Forecast Donut */}
-          <div className="p-8 sm:p-10 bg-slate-50/70 rounded-3xl border border-slate-200/90 flex flex-col sm:flex-row items-center justify-around gap-8">
-            <div className="relative w-28 h-28 shrink-0">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                <path className="text-slate-200" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="4" />
-                <path style={{ stroke: dynamicResults ? config.theme.primaryHex : '#cbd5e1' }} d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" strokeDasharray={dynamicResults?.therapeutic_guides?.[0]?.efficiency ? `${Math.round(dynamicResults.therapeutic_guides[0].efficiency * 100)}, 100` : '0, 100'} strokeLinecap="round" strokeWidth="4" />
-                <path className="text-emerald-500" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeDasharray={dynamicResults?.therapeutic_guides?.[0]?.efficiency ? `${100 - Math.round(dynamicResults.therapeutic_guides[0].efficiency * 100)}, 100` : '0, 100'} strokeDashoffset={`-${dynamicResults?.therapeutic_guides?.[0]?.efficiency ? Math.round(dynamicResults.therapeutic_guides[0].efficiency * 100) : 0}`} strokeLinecap="round" strokeWidth="4" />
-              </svg>
-              <div className={`absolute inset-0 flex flex-col items-center justify-center font-mono text-xl font-bold ${dynamicResults ? 'text-slate-900' : 'text-slate-400'}`}>
-                {dynamicResults?.therapeutic_guides?.[0]?.efficiency ? `${Math.round(dynamicResults.therapeutic_guides[0].efficiency * 100)}%` : '--%'}
-              </div>
-            </div>
-
-            <div className="space-y-3 text-sm font-mono">
-              <span className="text-sm font-bold text-slate-800 uppercase tracking-wider block font-sans">
-                {dynamicResults ? `${config.name} Therapeutic Repair Action` : 'Therapeutic Repair Action (Standby)'}
-              </span>
-              <div className="text-slate-600 text-xs font-sans max-w-md leading-relaxed pb-1">
-                {dynamicResults?.therapeutic_guides?.[0]
-                  ? `Recommended Action: ${dynamicResults.therapeutic_guides[0].type || 'CRISPR HDR'} targeting ${dynamicResults.therapeutic_guides[0].target || dynamicResults.primary_oncogene}. Protocol: ${dynamicResults.therapeutic_guides[0].protocol || 'Standard'}.`
-                  : 'Awaiting clinical data feed to calculate CRISPR therapeutic repair action and homology template fidelity.'}
-              </div>
-              <div className={`flex items-center gap-3 font-semibold ${dynamicResults ? '' : 'text-slate-400'}`} style={{ color: dynamicResults ? config.theme.primaryHex : undefined }}>
-                <span className={`w-3 h-3 rounded-full ${dynamicResults ? '' : 'bg-slate-300'}`} style={{ backgroundColor: dynamicResults ? config.theme.primaryHex : undefined }}></span>
-                Protocol Target: {dynamicResults?.therapeutic_guides?.[0]?.target || '--'}
-              </div>
-              <div className={`flex items-center gap-3 font-semibold ${dynamicResults ? 'text-emerald-700' : 'text-slate-400'}`}>
-                <CheckCircle2 className="w-4 h-4" />
-                Action Validated
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      )}
     </div>
   );
 }
