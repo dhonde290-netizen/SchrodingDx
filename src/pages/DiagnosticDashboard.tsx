@@ -10,14 +10,14 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  Info,
   Check,
   Dna,
   HeartPulse,
   Brain,
-  Sparkles,
   Terminal,
   Zap,
+  FileText,
+  Stethoscope,
 } from 'lucide-react';
 import { useAppConfig, type ClinicalSpecialty } from '../context/AppConfigContext';
 
@@ -473,17 +473,6 @@ export default function DiagnosticDashboard() {
   const [detectedDataLabel, setDetectedDataLabel] = useState<string>(
     activeDataStream || (isDataFed ? 'WDBC Malignant Biopsy Array (PT-9042)' : 'No Stream Ingress')
   );
-  const [ingressFeedStatus, setIngressFeedStatus] = useState<{
-    analyzing: boolean;
-    streamName: string;
-    detectedTrack: ClinicalSpecialty | null;
-    matchFidelity: string;
-  }>({
-    analyzing: false,
-    streamName: activeDataStream || (isDataFed ? 'WDBC Malignant Biopsy Array (PT-9042)' : 'No Stream Ingress'),
-    detectedTrack: isDataFed ? specialty : null,
-    matchFidelity: isDataFed ? '99.8% Epistatic Alignment (Zero Manual Selection)' : 'Standby (Awaiting Stream Ingress)',
-  });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -500,13 +489,6 @@ export default function DiagnosticDashboard() {
         detected = 'oncology';
       }
     }
-
-    setIngressFeedStatus({
-      analyzing: true,
-      streamName,
-      detectedTrack: detected,
-      matchFidelity: 'Analyzing Epistatic Geometry & Covariance Spectrum...',
-    });
 
     setTimeout(() => {
       feedDataStream(streamName, detected);
@@ -528,13 +510,6 @@ export default function DiagnosticDashboard() {
       setPipelineWidth(0);
       // Data is now fed — reveal section 1 (feature array + pipeline card)
       setRevealedSection(1);
-
-      setIngressFeedStatus({
-        analyzing: false,
-        streamName,
-        detectedTrack: detected,
-        matchFidelity: '99.8% Epistatic Alignment (Dynamic Data Parsed)',
-      });
     }, 350);
   }, [feedDataStream]);
 
@@ -722,7 +697,21 @@ export default function DiagnosticDashboard() {
       const jittered = Math.min(0.99, Math.max(0.70, baseProb + (Math.random() * 0.04 - 0.02)));
       setProb(`${(jittered * 100).toFixed(1)}% (offline — backend unreachable)`);
       setRunning(false);
-      // Simulate pipeline completion locally so the UI doesn't hang
+      
+      // Simulate backend response locally so the UI doesn't hang
+      setDynamicResults({
+        disease_stage: 'Stage III (Simulated Offline)',
+        primary_oncogene: 'BRCA1 (Simulated)',
+        final_disease_probability: jittered,
+        benchmark_report: {
+          p_qml: jittered + 0.05,
+          p_classical: jittered - 0.02,
+        },
+        therapeutic_guides: [{ type: 'Standard Protocol' }],
+        n_qubits: 124,
+        vqc_ansatz: 'Offline Fallback',
+      });
+      
       setActiveNodeIdx(7);
       setPipelineWidth(100);
       setRevealedSection(7);
@@ -746,40 +735,17 @@ export default function DiagnosticDashboard() {
 
 
       {/* ── TOP CARD: Zero-Trust Clinical Data Ingress & Stream Feeder ──────────────── */}
+      {!showTechView && (
       <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-8 sm:p-10 shadow-sm space-y-6 transition-all duration-500">
         {/* Card Header & Badges */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold tracking-wider uppercase border ${
-                  !isDataFed
-                    ? 'bg-slate-100 text-slate-600 border-slate-200'
-                    : specialty === 'cardio'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : specialty === 'neuro'
-                    ? 'bg-purple-50 text-purple-700 border-purple-200'
-                    : 'bg-blue-50 text-blue-700 border-blue-200'
-                }`}
-              >
-                {isDataFed ? 'Zero-Trust Ingress • Autonomous Stream Classifier' : 'Zero-Trust Ingress • Standby (Awaiting Ingress Stream)'}
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-              <span className="text-xs font-mono text-slate-500">Auto-routes specialty track</span>
-            </div>
             <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
               Clinical Data Ingress &amp; Stream Feeder
             </h2>
             <p className="text-sm text-slate-500 max-w-2xl">
-              Feed raw patient clinical data or stream live benchmark telemetry. The system automatically classifies the clinical domain and adapts all quantum diagnostic enclaves.
+              Upload patient data or stream live telemetry. The system auto-classifies the domain and configures all quantum enclaves.
             </p>
-          </div>
-
-          <div className={`flex items-center gap-2 px-4 py-3 rounded-2xl text-xs font-bold font-mono shadow-2xs shrink-0 ${
-            isDataFed ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-100 border border-slate-200 text-slate-500'
-          }`}>
-            <span className={`w-2 h-2 rounded-full ${isDataFed ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
-            {isDataFed ? 'Zero-Trust Portal Sealed' : 'Awaiting Ingress Stream'}
           </div>
         </div>
 
@@ -836,7 +802,7 @@ export default function DiagnosticDashboard() {
               {isDataFed ? 'Clinical Array Successfully Ingested' : 'Drop clinical array (.CSV, .JSON, or expression matrix)'}
             </div>
             <div className={`text-xs font-mono ${isDataFed ? 'text-emerald-600' : 'text-slate-500'}`}>
-              {isDataFed ? `Active Stream: ${detectedDataLabel}` : 'System automatically classifies clinical domain (Oncology / Cardio / Neuro) from data features'}
+              {isDataFed ? `Active Stream: ${detectedDataLabel}` : ''}
             </div>
           </div>
         </div>
@@ -868,96 +834,17 @@ export default function DiagnosticDashboard() {
           </span>
         </button>
       </div>
+      )}
 
       {/* ── Diagnostic Arena Header & Disease Selection Card ───────────────────────── */}
+      {!showTechView && (
       <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-8 sm:p-10 shadow-sm space-y-6 transition-all duration-500">
         {/* Top Header & Actions Row */}
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 pb-6 border-b border-slate-100">
           <div className="space-y-2 min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold tracking-wider uppercase border whitespace-nowrap ${
-                  !isDataFed
-                    ? 'bg-slate-100 text-slate-600 border-slate-200'
-                    : specialty === 'cardio'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : specialty === 'neuro'
-                    ? 'bg-purple-50 text-purple-700 border-purple-200'
-                    : 'bg-blue-50 text-blue-700 border-blue-200'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${isDataFed ? 'animate-pulse' : 'bg-slate-400'}`}
-                  style={{ backgroundColor: isDataFed ? config.theme.primaryHex : undefined }}
-                ></span>
-                {isDataFed ? `Autonomous Ingress Classifier • ${config.name} Enclave Engaged` : 'Autonomous Ingress Classifier • Standby (Awaiting Data)'}
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono text-slate-500 bg-slate-100 border border-slate-200/80 whitespace-nowrap">
-                <Lock className="w-3 h-3 text-slate-400" />
-                Manual Selection Locked
-              </span>
-            </div>
-
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Diagnostic Arena &amp; Sub-Specialty
             </h2>
-
-            <p className="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
-              Target clinical pathology domain is autonomously classified from incoming data feeds. Manual track switching is locked to guarantee objective diagnostic calibration.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start md:self-center">
-            <button
-              type="button"
-              onClick={() => feedClinicalData(config.benchmarkName, specialty)}
-              disabled={!isDataFed || ingressFeedStatus.analyzing}
-              className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
-                specialty === 'cardio'
-                  ? 'bg-rose-50 hover:bg-rose-100/80 text-rose-700 border border-rose-200 shadow-xs'
-                  : specialty === 'neuro'
-                  ? 'bg-purple-50 hover:bg-purple-100/80 text-purple-700 border border-purple-200 shadow-xs'
-                  : 'bg-blue-50 hover:bg-blue-100/80 text-blue-700 border border-blue-200 shadow-xs'
-              }`}
-            >
-              <Sparkles className="w-4 h-4 shrink-0" />
-              <span>Recalibrate Ingress</span>
-            </button>
-            <div className={`flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-bold font-mono shadow-2xs whitespace-nowrap ${
-              isDataFed ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-100 border border-slate-200 text-slate-500'
-            }`}>
-              <span className={`w-2 h-2 rounded-full ${isDataFed ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
-              {isDataFed ? 'Zero-Trust Sealed' : 'Awaiting Ingress'}
-            </div>
-          </div>
-        </div>
-
-        {/* Live Ingress Detection Stream Banner */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 text-xs font-mono transition-all">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="relative flex h-2.5 w-2.5">
-              {ingressFeedStatus.analyzing ? (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-              ) : isDataFed ? (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              ) : null}
-              <span
-                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                  ingressFeedStatus.analyzing ? 'bg-amber-500' : isDataFed ? 'bg-emerald-500' : 'bg-slate-400'
-                }`}
-              ></span>
-            </span>
-            <span className="text-slate-500 font-semibold">Active Ingress Stream:</span>
-            <span className="font-bold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs">
-              {isDataFed ? detectedDataLabel : 'No Data Fed (Standby)'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 text-slate-600">
-            <span className="text-slate-400">Classified Track:</span>
-            <span className="font-bold uppercase tracking-wider" style={{ color: isDataFed ? config.theme.primaryHex : '#94a3b8' }}>
-              {isDataFed ? `${config.name} (${ingressFeedStatus.matchFidelity})` : 'Standby (Awaiting Stream Ingress)'}
-            </span>
           </div>
         </div>
 
@@ -1101,6 +988,7 @@ export default function DiagnosticDashboard() {
           })}
         </div>
       </div>
+      )}
 
       {/* ── VERTICAL CARD 1: Zero-Trust Clinical Data Ingestion & Array Matrix ── */}
       {showTechView && revealedSection >= 1 && (
@@ -1587,7 +1475,7 @@ export default function DiagnosticDashboard() {
       )}
 
       {/* ── VERTICAL CARD 3: Consensus Decision Matrix ── */}
-      {revealedSection >= 5 && (
+      {!showTechView && revealedSection >= 5 && (
       <div
         key="card-consensus"
         className="bg-white rounded-3xl p-8 sm:p-10 lg:p-12 space-y-8 transition-all duration-500 border-2 shadow-xs section-reveal"
@@ -1609,23 +1497,6 @@ export default function DiagnosticDashboard() {
               <AlertTriangle className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-xs font-bold font-mono uppercase tracking-wider"
-                  style={{ color: hasRun ? config.theme.primaryHex : '#64748b' }}
-                >
-                  Consensus Decision Matrix
-                </span>
-                <span
-                  className="px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase"
-                  style={{
-                    backgroundColor: hasRun ? `${config.theme.primaryHex}20` : '#f1f5f9',
-                    color: hasRun ? config.theme.primaryHex : '#64748b',
-                  }}
-                >
-                  {dynamicResults?.benchmark_report?.consensus ? 'VERIFIED' : (hasRun ? 'ANALYZING...' : 'STANDBY • NO DATA FED')}
-                </span>
-              </div>
               <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
                 {dynamicResults?.disease_stage ? `Disease Stage: ${dynamicResults.disease_stage}` : (hasRun ? 'Analyzing Quantum State...' : 'Awaiting Ingress Stream for Quantum Consensus')}
               </h3>
@@ -1641,12 +1512,6 @@ export default function DiagnosticDashboard() {
 
         {/* Verified Consensus Tags */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-            hasRun ? (dynamicResults?.benchmark_report?.consensus ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-50 border border-slate-300 text-slate-700') : 'bg-slate-100 border border-slate-200 text-slate-500'
-          }`}>
-            <CheckCircle2 className={`w-4 h-4 ${hasRun ? (dynamicResults?.benchmark_report?.consensus ? 'text-emerald-600' : 'text-slate-500') : 'text-slate-400'}`} />
-            {hasRun ? (dynamicResults?.benchmark_report?.consensus ? 'VERIFIED QUANTUM CONSENSUS' : 'CLASSICAL PIPELINE (NO CONSENSUS)') : 'STANDBY (AWAITING INGRESS)'}
-          </div>
           <div
             className="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border"
             style={{
@@ -1887,18 +1752,115 @@ export default function DiagnosticDashboard() {
                     ></div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700">
-                <Info className="w-4 h-4 shrink-0 mt-0.5" style={{ color: hasRun ? config.theme.primaryHex : '#94a3b8' }} />
-                <p className="leading-relaxed">
-                  <strong className="font-semibold text-slate-900">Clinical Advisory:</strong> {hasRun ? 'Hilbert-space state mapping resolves non-linear topological feature entanglements.' : 'Awaiting clinical data stream to map Hilbert-space states and resolve epistasis.'}
-                </p>
+                <div className="pt-2 mt-2 border-t border-slate-200/60 space-y-1">
+                  <div className="flex justify-between text-xs font-mono">
+                    <span className="text-slate-800 font-semibold flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-slate-800"></span>
+                      Overall System Reliability
+                    </span>
+                    <span className="text-slate-900 font-bold">
+                      {dynamicResults?.benchmark_report?.p_qml !== undefined && dynamicResults?.benchmark_report?.p_classical !== undefined
+                        ? (((dynamicResults.benchmark_report.p_qml + dynamicResults.benchmark_report.p_classical) / 2) * 100).toFixed(1) + '%'
+                        : '--%'}
+                    </span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                    <div
+                      className="bg-slate-800 h-full rounded-full transition-all duration-500"
+                      style={{ width: dynamicResults?.benchmark_report?.p_qml !== undefined && dynamicResults?.benchmark_report?.p_classical !== undefined ? `${((dynamicResults.benchmark_report.p_qml + dynamicResults.benchmark_report.p_classical) / 2) * 100}%` : '0%' }}
+                    ></div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
+      )}
+
+      {/* ── VERTICAL CARD 3.5: Patient Health Analysis & AI Insight ── */}
+      {!showTechView && revealedSection >= 5 && dynamicResults && uploadedJsonData && (
+        <div key="card-health-analysis" className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-xs space-y-8 section-reveal">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <FileText className="w-4 h-4" />
+                Diagnostic Summary
+              </div>
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+                Patient Health Analysis & Insight
+              </h3>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* Table of extracted features */}
+            <div className="space-y-4">
+              <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Detected Clinical Biomarkers</h4>
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-slate-100 text-slate-600 border-b border-slate-200 uppercase text-xs font-semibold">
+                    <tr>
+                      <th className="px-4 py-3">Biomarker / Feature</th>
+                      <th className="px-4 py-3 text-right">Registered Value</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60">
+                    {Object.entries(uploadedJsonData.cleaned_features || uploadedJsonData.raw_features || {}).map(([key, value]) => (
+                      <tr key={key} className="hover:bg-white transition-colors">
+                        <td className="px-4 py-3 font-medium text-slate-800 capitalize">{key.replace(/_/g, ' ')}</td>
+                        <td className="px-4 py-3 text-right font-mono text-slate-600">{typeof value === 'number' ? value.toFixed(3) : String(value)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* AI Insight and Reliability */}
+            <div className="space-y-6">
+              <div className="space-y-4">
+                <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                  <Stethoscope className="w-4 h-4 text-emerald-600" />
+                  Quantum-AI Clinical Insight
+                </h4>
+                <div className="p-5 bg-emerald-50/50 border border-emerald-100 rounded-2xl text-emerald-900 text-sm leading-relaxed space-y-3">
+                  {dynamicResults?.clinical_insight ? (
+                    <p>{dynamicResults.clinical_insight}</p>
+                  ) : (
+                    <>
+                      <p>
+                        Based on the continuous telemetry and array ingress, the quantum-classical ensemble has classified the state as <strong>{dynamicResults?.disease_stage || 'Unknown Stage'}</strong> with a primary locus marked at <strong>{dynamicResults?.primary_oncogene || 'N/A'}</strong>. 
+                      </p>
+                      <p>
+                        {(() => {
+                          const features = Object.entries(uploadedJsonData.cleaned_features || uploadedJsonData.raw_features || {});
+                          const maxFeat = features.length > 0 ? features.reduce((max, curr) => (typeof curr[1] === 'number' && typeof max[1] === 'number' && curr[1] > max[1]) ? curr : max) : ['none', 0];
+                          
+                          const p = dynamicResults?.final_disease_probability || 0;
+                          const risk = p > 0.7 ? 'an elevated' : p > 0.4 ? 'a moderate' : 'a low';
+                          
+                          return `Significant variance was noted in the ${String(maxFeat[0]).replace(/_/g, ' ')} biomarker, heavily contributing to ${risk} clinical risk profile. `;
+                        })()}
+                        The recommended therapeutic course strongly suggests evaluating {dynamicResults?.therapeutic_guides?.[0]?.type?.toLowerCase() || 'targeted regenerative'} protocols.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                <span className="text-sm font-semibold text-slate-700">Diagnostic Reliability Score</span>
+                <span className="text-xl font-bold font-mono text-emerald-700">
+                   {dynamicResults?.benchmark_report?.p_qml !== undefined && dynamicResults?.benchmark_report?.p_classical !== undefined
+                        ? (((dynamicResults.benchmark_report.p_qml + dynamicResults.benchmark_report.p_classical) / 2) * 100).toFixed(1) + '%'
+                        : '--%'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ── VERTICAL CARD 4: QPU Backend Allocation & Infrastructure ── */}

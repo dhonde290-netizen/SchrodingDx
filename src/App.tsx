@@ -27,7 +27,7 @@ function Footer() {
 }
 
 function AppLayout() {
-  const { config, isLoading, error } = useAppConfig();
+  const { config, isLoading, error, showTechView } = useAppConfig();
 
   if (isLoading) {
     return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500">Loading Configuration...</div>;
@@ -45,7 +45,7 @@ function AppLayout() {
       }}
     >
       <TopBar />
-      <main className="flex-1 w-full pt-28 sm:pt-32 pb-24">
+      <main className={`flex-1 w-full ${showTechView ? 'pt-40 sm:pt-44' : 'pt-28 sm:pt-32'} pb-24 transition-all duration-300`}>
         <Routes>
           <Route path="/"          element={<DiagnosticDashboard />} />
           <Route path="/circuit"   element={<CircuitInspector />} />

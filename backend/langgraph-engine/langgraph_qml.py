@@ -37,6 +37,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import lru_cache
 from typing import Annotated, Any, Dict, List, Optional, TypedDict
 import operator
+from google import genai
 
 # ── Structured logger ────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -170,6 +171,9 @@ class QuantumDiseaseState(TypedDict):
     stem_cell_target:       Optional[str]          # "cardiomyocyte" | "neural_stem_cell" (NEW — Stream C)
     scrna_profile:          Optional[Dict[str, Any]]     # scRNA-seq summary if provided (NEW — Stream C)
     stem_cell_guidance:     Optional[Dict[str, Any]]     # iPSC differentiation plan (NEW — Stream C)
+
+    # Node 8 clinical insight (Gemini LLM)
+    clinical_insight:       Optional[str]          # AI-generated insight text
 
     # Pipeline control
     current_status:         str
@@ -1966,6 +1970,71 @@ def _build_stem_cell_guidance(state: QuantumDiseaseState) -> Dict[str, Any]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# ── Node 8: ClinicalInsightAgent ─────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def step_clinical_insight_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
+    """
+    Node 8 - ClinicalInsightAgent
+    Calls Gemini 2.5 Flash to generate a clinical insight summary based on the quantum diagnostic results.
+    """
+    state["current_status"] = "generating_insight"
+    
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        logger.warning("GEMINI_API_KEY not found. Skipping Clinical Insight generation.")
+        state["clinical_insight"] = "AI Insight generation skipped: API key missing."
+        await _checkpoint(state)
+        return state
+
+    try:
+        # We need to run synchronous Gemini client in a thread pool to avoid blocking the async event loop
+        loop = asyncio.get_running_loop()
+        
+        def call_gemini():
+            client = genai.Client(api_key=api_key)
+            cat = state.get("disease_category", "ONCOLOGY")
+            stage = state.get("disease_stage", "Unknown Stage")
+            prob = state.get("final_disease_probability", 0.0)
+            p_qml = state.get("benchmark_report", {}).get("p_qml", prob)
+            oncogene = state.get("primary_oncogene", "Unknown Locus")
+            risk_level = "High" if prob > 0.8 else ("Moderate" if prob > 0.5 else "Low")
+            
+            prompt = f"""
+You are a highly advanced quantum-classical ensemble AI diagnostic system. 
+Generate a concise, 2-3 sentence clinical insight paragraph summarizing the patient's diagnostic results.
+Do not use conversational filler, just provide the direct clinical summary.
+
+Patient Parameters:
+- Disease Category: {cat}
+- Classified Stage: {stage}
+- Primary Locus/Oncogene: {oncogene}
+- Final Disease Probability: {prob * 100:.1f}%
+- Quantum Model Probability: {p_qml * 100:.1f}%
+- Risk Level: {risk_level}
+
+The summary should mention the continuous telemetry and array ingress, the classified state, the locus, 
+and strongly suggest evaluating standard protocols based on the risk level. Keep it highly professional and medical.
+            """
+            response = client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=prompt,
+            )
+            return response.text.strip()
+            
+        result = await loop.run_in_executor(None, call_gemini)
+        state["clinical_insight"] = result
+        logger.info(f"[{state['task_id']}] Successfully generated clinical insight via Gemini.")
+        
+    except Exception as e:
+        logger.error(f"[{state['task_id']}] Failed to generate clinical insight: {e}")
+        state["clinical_insight"] = "AI Insight unavailable at this time due to an upstream error."
+        
+    await _checkpoint(state)
+    return state
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # ── QuantumDiagnosticPipeline — orchestrates all 7 nodes ────────────────────
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -2049,6 +2118,7 @@ class QuantumDiagnosticPipeline:
             "stem_cell_target":          None,
             "scrna_profile":             None,
             "stem_cell_guidance":        None,
+            "clinical_insight":          None,
             # ─ Pipeline control ────────────────────────────────────────────────
             "compliance_status":         "pending",
             "current_status":            "initialized",
@@ -2116,6 +2186,8 @@ class QuantumDiagnosticPipeline:
             state = await step_benchmark_orchestrator(state)    # Node 6
             state["current_node_index"] = 6
             state = await step_therapeutic_handoff(state)       # Node 7
+            state["current_node_index"] = 7
+            state = await step_clinical_insight_agent(state)    # Node 8
 
         except Exception as e:
             state["current_status"] = "error"

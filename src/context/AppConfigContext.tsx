@@ -127,6 +127,8 @@ interface AppConfigContextType {
   error: string | null;
   showTechView: boolean;
   setShowTechView: (show: boolean) => void;
+  activeTechSection: 'workspace' | 'circuit' | 'benchmark';
+  setActiveTechSection: (section: 'workspace' | 'circuit' | 'benchmark') => void;
 }
 
 const AppConfigContext = createContext<AppConfigContextType | undefined>(undefined);
@@ -142,6 +144,7 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
   const [isDataFed, setIsDataFed] = useState<boolean>(false);
   const [activeDataStream, setActiveDataStream] = useState<string | null>(null);
   const [showTechView, setShowTechView] = useState<boolean>(false);
+  const [activeTechSection, setActiveTechSection] = useState<'workspace' | 'circuit' | 'benchmark'>('workspace');
 
   useEffect(() => {
     fetch('/config.json')
@@ -207,7 +210,9 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         error,
         showTechView,
-        setShowTechView
+        setShowTechView,
+        activeTechSection,
+        setActiveTechSection
       }}
     >
       {children}
