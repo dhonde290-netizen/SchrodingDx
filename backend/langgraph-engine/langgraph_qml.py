@@ -2030,6 +2030,7 @@ and strongly suggest evaluating standard protocols based on the risk level. Keep
         logger.error(f"[{state['task_id']}] Failed to generate clinical insight: {e}")
         state["clinical_insight"] = "AI Insight unavailable at this time due to an upstream error."
         
+    state["current_status"] = "completed"
     await _checkpoint(state)
     return state
 
