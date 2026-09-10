@@ -2017,7 +2017,7 @@ The summary should mention the continuous telemetry and array ingress, the class
 and strongly suggest evaluating standard protocols based on the risk level. Keep it highly professional and medical.
             """
             response = client.models.generate_content(
-                model='gemini-2.5-flash',
+                model='gemini-3.6-flash',
                 contents=prompt,
             )
             return response.text.strip()
