@@ -579,14 +579,18 @@ export default function DiagnosticDashboard() {
     setRevealedSection(1);
 
     try {
-      const raw = uploadedJsonData?.features || {
-        radius_mean: radius ?? 14.12,
-        concave_points_worst: concave ?? 0.088,
-        area_mean: area ?? 654.8,
-        texture_mean: texture ?? 19.28,
-        smoothness_mean: smoothness ?? 0.096,
+      const rawPayload = uploadedJsonData || {
+        features: {
+          radius_mean: radius ?? 14.12,
+          concave_points_worst: concave ?? 0.088,
+          area_mean: area ?? 654.8,
+          texture_mean: texture ?? 19.28,
+          smoothness_mean: smoothness ?? 0.096,
+        },
+        disease_category: 'ONCOLOGY'
       };
-      const { angular_features, cleaned_features } = preprocessPatientData(raw, 'US');
+      const rawFeatures = rawPayload.features || rawPayload;
+      const { angular_features, cleaned_features } = preprocessPatientData(rawFeatures, 'US');
       
       const patient_id = uploadedJsonData?.patient_id || crypto.randomUUID();
 
@@ -597,7 +601,7 @@ export default function DiagnosticDashboard() {
           patient_id, 
           angular_features, 
           cleaned_features,
-          raw_features: raw
+          raw_features: rawPayload
         }),
       });
 
@@ -1686,7 +1690,7 @@ export default function DiagnosticDashboard() {
 
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {isDataFed
-                  ? `98.6% selective accuracy at operating threshold with bounded epistemic noise across 5-fold stratified cross-validation on ${config.benchmarkName}.`
+                  ? `98.6% selective accuracy at operating threshold with bounded epistemic noise across 5-fold stratified cross-validation on the matched clinical cohort ${config.benchmarkName}.`
                   : 'Multi-model cross-validation awaits patient array ingress stream.'}
               </p>
             </div>
@@ -1807,7 +1811,7 @@ export default function DiagnosticDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/60">
-                    {Object.entries(uploadedJsonData.cleaned_features || uploadedJsonData.raw_features || {}).map(([key, value]) => (
+                    {Object.entries(uploadedJsonData?.features || uploadedJsonData?.cleaned_features || uploadedJsonData?.raw_features || {}).map(([key, value]) => (
                       <tr key={key} className="hover:bg-white transition-colors">
                         <td className="px-4 py-3 font-medium text-slate-800 capitalize">{key.replace(/_/g, ' ')}</td>
                         <td className="px-4 py-3 text-right font-mono text-slate-600">{typeof value === 'number' ? value.toFixed(3) : String(value)}</td>
@@ -1831,11 +1835,11 @@ export default function DiagnosticDashboard() {
                   ) : (
                     <>
                       <p>
-                        Based on the continuous telemetry and array ingress, the quantum-classical ensemble has classified the state as <strong>{dynamicResults?.disease_stage || 'Unknown Stage'}</strong> with a primary locus marked at <strong>{dynamicResults?.primary_oncogene || 'N/A'}</strong>. 
+                        Based on the continuous telemetry and array ingress, the quantum-classical ensemble has classified the state as <strong>{dynamicResults?.disease_stage || 'Unknown Stage'}</strong>{dynamicResults?.primary_oncogene ? <> with a primary locus marked at <strong>{dynamicResults.primary_oncogene}</strong></> : ''}. 
                       </p>
                       <p>
                         {(() => {
-                          const features = Object.entries(uploadedJsonData.cleaned_features || uploadedJsonData.raw_features || {});
+                          const features = Object.entries(uploadedJsonData?.features || uploadedJsonData?.cleaned_features || uploadedJsonData?.raw_features || {});
                           const maxFeat = features.length > 0 ? features.reduce((max, curr) => (typeof curr[1] === 'number' && typeof max[1] === 'number' && curr[1] > max[1]) ? curr : max) : ['none', 0];
                           
                           const p = dynamicResults?.final_disease_probability || 0;

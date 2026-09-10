@@ -1717,7 +1717,7 @@ async def step_benchmark_orchestrator(state: QuantumDiseaseState) -> QuantumDise
             oncogene = gene
             break
     # Fallback: use pathway scores to infer oncogene
-    if not oncogene and state.get("pathway_scores"):
+    if not oncogene and state.get("pathway_scores") and state.get("disease_category", "ONCOLOGY") == "ONCOLOGY":
         pw = state["pathway_scores"]
         top_pathway = max(pw, key=lambda k: pw[k])
         fallback_map = {

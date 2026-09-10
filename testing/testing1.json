@@ -1,0 +1,12 @@
+{
+  "patient_id": "PT-84729103",
+  "patient_name": "Jane Doe",
+  "clinical_notes": "Routine screening. Slight anomaly detected in recent scan.",
+  "features": {
+    "radius_mean": 17.99,
+    "texture_mean": 10.38,
+    "area_mean": 1001.0,
+    "smoothness_mean": 0.1184,
+    "concave_points_worst": 0.2654
+  }
+}
