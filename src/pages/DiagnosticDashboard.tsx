@@ -1831,25 +1831,14 @@ export default function DiagnosticDashboard() {
                 </h4>
                 <div className="p-5 bg-emerald-50/50 border border-emerald-100 rounded-2xl text-emerald-900 text-sm leading-relaxed space-y-3">
                   {dynamicResults?.clinical_insight ? (
-                    <p>{dynamicResults.clinical_insight}</p>
+                    <div className="space-y-2 whitespace-pre-wrap">
+                      {dynamicResults.clinical_insight}
+                    </div>
                   ) : (
-                    <>
-                      <p>
-                        Based on the continuous telemetry and array ingress, the quantum-classical ensemble has classified the state as <strong>{dynamicResults?.disease_stage || 'Unknown Stage'}</strong>{dynamicResults?.primary_oncogene ? <> with a primary locus marked at <strong>{dynamicResults.primary_oncogene}</strong></> : ''}. 
-                      </p>
-                      <p>
-                        {(() => {
-                          const features = Object.entries(uploadedJsonData?.features || uploadedJsonData?.cleaned_features || uploadedJsonData?.raw_features || {});
-                          const maxFeat = features.length > 0 ? features.reduce((max, curr) => (typeof curr[1] === 'number' && typeof max[1] === 'number' && curr[1] > max[1]) ? curr : max) : ['none', 0];
-                          
-                          const p = dynamicResults?.final_disease_probability || 0;
-                          const risk = p > 0.7 ? 'an elevated' : p > 0.4 ? 'a moderate' : 'a low';
-                          
-                          return `Significant variance was noted in the ${String(maxFeat[0]).replace(/_/g, ' ')} biomarker, heavily contributing to ${risk} clinical risk profile. `;
-                        })()}
-                        The recommended therapeutic course strongly suggests evaluating {dynamicResults?.therapeutic_guides?.[0]?.type?.toLowerCase() || 'targeted regenerative'} protocols.
-                      </p>
-                    </>
+                    <div className="flex items-center gap-2 text-emerald-600/70 animate-pulse">
+                      <div className="w-4 h-4 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin"></div>
+                      Generating AI clinical insight...
+                    </div>
                   )}
                 </div>
               </div>

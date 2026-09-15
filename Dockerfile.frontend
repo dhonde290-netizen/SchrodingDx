@@ -16,8 +16,8 @@ COPY tsconfig.json vite.config.ts tailwind.config.js postcss.config.js index.htm
 COPY src ./src
 COPY public ./public
 
-# build:vercel skips `tsc --noEmit` (already gated in CI)
-RUN npm run build:vercel
+# Build the Vite SPA
+RUN npm run build
 
 # ─────────────────────────────────────────────────────────────────────────────
 FROM nginx:1.27-alpine AS runtime

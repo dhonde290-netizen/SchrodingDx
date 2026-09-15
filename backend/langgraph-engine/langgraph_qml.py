@@ -403,6 +403,8 @@ async def step_ingestion_agent(state: QuantumDiseaseState) -> QuantumDiseaseStat
     t0 = time.perf_counter()
 
     raw = state.get("raw_features", {})
+    if isinstance(raw, dict) and "features" in raw and isinstance(raw["features"], dict):
+        raw = raw["features"]
     warnings: List[str] = []
 
     # ── Guard: empty feature dict ────────────────────────────────────────────
@@ -591,12 +593,18 @@ async def step_meta_routing_brain(state: QuantumDiseaseState) -> QuantumDiseaseS
     state["clinvar_bypasses"]  = bypasses
 
     # ④ Case routing based on clinical signal profile
+    feature_vals = list(features.values())
+    variance = 0.0
+    if feature_vals:
+        mu = sum(feature_vals) / len(feature_vals)
+        variance = sum((v - mu) ** 2 for v in feature_vals) / len(feature_vals)
+
     signal_entropy = -sum(
         p * math.log(p + 1e-9) for p in pathway_scores.values() if p > 0
     )
     cross_correlation = max(pathway_scores.values()) - min(pathway_scores.values())
 
-    if signal_entropy > 1.2 or bypasses:
+    if signal_entropy > 1.2 or variance > 2.0 or len(features) >= 5 or bypasses:
         # Case B: high epistasis / confirmed variant → full quantum
         case = "B_quantum"
         encoding = "zz_feature_map"  # Enforced expressive mapping for QML
@@ -1844,7 +1852,6 @@ async def step_therapeutic_handoff(state: QuantumDiseaseState) -> QuantumDisease
         if prob < 0.85 or not oncogene or oncogene not in ACTIONABLE_ONCOGENES:
             state["therapeutic_status"] = "not_triggered"
             state["therapeutic_guides"] = None
-            state["current_status"]     = "completed"
             await _checkpoint(state)
             logger.info(f"[{state['task_id']}] Node7 not triggered "
                         f"(P(M)={prob:.4f}, oncogene={oncogene})")
@@ -1885,7 +1892,6 @@ async def step_therapeutic_handoff(state: QuantumDiseaseState) -> QuantumDisease
         if prob < STEM_CELL_TRIGGER:
             state["therapeutic_status"] = "not_triggered"
             state["therapeutic_guides"] = None
-            state["current_status"]     = "completed"
             await _checkpoint(state)
             logger.info(f"[{state['task_id']}] Node7 stem-cell not triggered for "
                         f"{disease_category} (P={prob:.4f} < {STEM_CELL_TRIGGER})")
@@ -1909,7 +1915,6 @@ async def step_therapeutic_handoff(state: QuantumDiseaseState) -> QuantumDisease
             "delivery":   sc_guide.get("delivery_route"),
         }]
 
-    state["current_status"] = "completed"
     elapsed_ms = (time.perf_counter() - t0) * 1000
     await _checkpoint(state)
     logger.info(f"[{state['task_id']}] Node7 done in {elapsed_ms:.1f}ms "
