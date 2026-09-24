@@ -1981,7 +1981,7 @@ def _build_stem_cell_guidance(state: QuantumDiseaseState) -> Dict[str, Any]:
 async def step_clinical_insight_agent(state: QuantumDiseaseState) -> QuantumDiseaseState:
     """
     Node 8 - ClinicalInsightAgent
-    Calls Gemini 2.5 Flash to generate a clinical insight summary based on the quantum diagnostic results.
+    Calls Gemini 2.5 Flash (gemini-2.5-flash) to generate a clinical insight summary based on the quantum diagnostic results.
     """
     state["current_status"] = "generating_insight"
     
@@ -2022,7 +2022,7 @@ The summary should mention the continuous telemetry and array ingress, the class
 and strongly suggest evaluating standard protocols based on the risk level. Keep it highly professional and medical.
             """
             response = client.models.generate_content(
-                model='gemini-3.6-flash',
+                model='gemini-2.5-flash',
                 contents=prompt,
             )
             return response.text.strip()
