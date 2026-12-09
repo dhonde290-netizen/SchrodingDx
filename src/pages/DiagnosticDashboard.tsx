@@ -722,14 +722,14 @@ export default function DiagnosticDashboard() {
     }
   }, [radius, concave, area, texture, smoothness, config, isDataFed]);
 
+  const TX_URL = import.meta.env.VITE_TX_URL || 'http://localhost:3000';
+
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
       {/* ── Link to Tx Platform ────────────────────────── */}
       <div className="flex justify-end gap-3">
         <a
-          href="/therapeutics"
-          target="_blank"
-          rel="noopener noreferrer"
+          href={TX_URL}
           className="px-6 py-2.5 bg-emerald-600 text-white rounded-full font-bold flex items-center gap-2 hover:bg-emerald-700 transition-colors shadow-lg border border-emerald-500"
         >
           <Dna className="w-5 h-5 text-emerald-100" />
